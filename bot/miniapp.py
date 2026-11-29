@@ -561,42 +561,19 @@ async def ksi_webhook(request: web.Request) -> web.Response:
             if digits(row["number"]) == digits(number)
         ]
 
+    relayed = False
     if assigned:
-        import re
-        match = re.search(r"(?<!\\d)(\\d{3}-\\d{3}|\\d{4,8})(?!\\d)", message)
-        code = match.group(1) if match else "not detected"
-        country = str(data.get("country") or data.get("country_name") or data.get("range_name") or "N/A")
-        values = {
-            "{language}": "English / دری",
-            "{service}": source,
-            "{country}": country,
-            "{number}": number,
-            "{code}": code,
-            "{time}": received or "N/A",
-            "{message}": message[:2500],
-        }
-        template = await db.get_setting(
-            "otp_template",
-            "🔐 <b>PRO+PRO</b>\\n📱 {service}\\n🌍 {country}\\n📞 <code>{number}</code>\\n🔢 Code: <code>{code}</code>\\n🕒 {time}\\n🗣 {language}\\n<pre>{message}</pre>",
+        # One shared delivery pipeline with the Augestel polling loop:
+        # corrected code extraction (the previous inline copy double-escaped
+        # \\d and never matched real digits), a copyable-code button, the
+        # live WAITING-OTP status edit and the Nexus-style mirror post
+        # (setting otp_mirror_chat or the OTP_CHANNEL_ID environment variable).
+        from .otp_api import deliver_otp
+        relayed = await deliver_otp(
+            telegram_app.bot, db, number, message, received or "N/A", source=source or "SMS"
         )
-        import html
-        text_message = template
-        for token, value in values.items():
-            text_message = text_message.replace(token, html.escape(value))
-        for uid in set(assigned):
-            try:
-                await telegram_app.bot.send_message(chat_id=uid, text=text_message)
-            except Exception as exc:
-                log.warning("Could not deliver KSI webhook OTP to user %s (%s).", uid, type(exc).__name__)
 
-        channel_id = os.getenv("OTP_CHANNEL_ID", "").strip()
-        if channel_id:
-            try:
-                await telegram_app.bot.send_message(chat_id=int(channel_id), text=text_message)
-            except Exception as exc:
-                log.warning("Could not post KSI webhook OTP to channel (%s).", type(exc).__name__)
-
-    return _json({"ok": True, "event": event, "relayed": bool(assigned)})
+    return _json({"ok": True, "event": event, "relayed": relayed})
 
 async def start_web_server(telegram_app) -> web.AppRunner | None:
     """Start the Mini App server on Railway's PORT (or WEB_PORT locally)."""
