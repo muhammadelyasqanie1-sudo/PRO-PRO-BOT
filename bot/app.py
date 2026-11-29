@@ -48,12 +48,19 @@ async def _post_init(app: Application) -> None:
     log.info("Started as @%s (db: %s)", me.username, settings.db_path)
     # The Mini App and Telegram bot share the same database and process.
     app.bot_data["miniapp_runner"] = await start_web_server(app)
+    # Augestel OTP polling runs as a background task in this same process;
+    # the poller is cancelled again in _post_shutdown.
+    from .otp_api import start_polling
+    app.bot_data["otp_poller"] = await start_polling(app)
 
 
 async def _post_shutdown(app: Application) -> None:
     runner = app.bot_data.get("miniapp_runner")
     if runner:
         await runner.cleanup()
+    poller = app.bot_data.get("otp_poller")
+    if poller:
+        poller.cancel()
     db: Database | None = app.bot_data.get("db")
     if db:
         await db.close()
@@ -84,10 +91,10 @@ async def open_mini_app(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         )
         return
     keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton("🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ", web_app=WebAppInfo(url=url.rstrip("/") + "/"))
+        InlineKeyboardButton("\U0001F680 Open NUM BOT Mini App / \u0628\u0627\u0632 \u06A9\u0631\u062F\u0646 \u0645\u06CC\u0646\u06CC\u200C\u0627\u067E", web_app=WebAppInfo(url=url.rstrip("/") + "/"))
     ]])
     await update.effective_message.reply_text(
-        "Open your premium number workspace / فضای مدیریت شماره‌های خود را باز کنید:",
+        "Open your premium number workspace / \u0641\u0636\u0627\u06CC \u0645\u062F\u06CC\u0631\u06CC\u062A \u0634\u0645\u0627\u0631\u0647\u200C\u0647\u0627\u06CC \u062E\u0648\u062F \u0631\u0627 \u0628\u0627\u0632 \u06A9\u0646\u06CC\u062F:",
         reply_markup=keyboard,
     )
 
@@ -111,6 +118,11 @@ def build_application(settings: Settings) -> Application:
     app.add_handler(CommandHandler("cancel", user.cancel, filters=private))
     app.add_handler(CommandHandler("admin", admin.open_panel, filters=private))
     app.add_handler(CommandHandler("app", open_mini_app, filters=private))
+    from . import otp_api
+    app.add_handler(CommandHandler("setotpchannel", otp_api.cmd_set_otp_channel, filters=private))
+    # Registered BEFORE the generic router so the OTP-channel setup reply is
+    # consumed here first; the handler only acts while that state is active.
+    app.add_handler(MessageHandler(private & filters.UpdateType.MESSAGE & ~filters.COMMAND, otp_api.on_otp_channel_text))
 
     app.add_handler(CallbackQueryHandler(user.on_verify, pattern=r"^verify_join$"))
     app.add_handler(CallbackQueryHandler(user.on_set_language, pattern=r"^(setlang|lang):"))

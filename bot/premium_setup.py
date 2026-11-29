@@ -7,9 +7,14 @@ install() must run before build_application(): it
   * makes the bot object a PremiumBot (animated emoji in all outgoing messages),
   * fills the animated-emoji map automatically from Telegram's official animated emoji, and
   * registers the Premium Emoji admin handlers.
+
+New in this revision: an honest "Test animated emoji" button that actually sends a message
+and reports whether Telegram accepted the custom-emoji entities (so the owner knows what
+viewers without Premium will see), plus a truthful explanation in the panel text.
 """
 from __future__ import annotations
 
+from telegram.error import TelegramError
 from telegram.ext import (
     ApplicationHandlerStop,
     CallbackQueryHandler,
@@ -68,8 +73,7 @@ def _wrap_admin_keyboard() -> None:
 
 async def autoseed(bot, db) -> int:
     """Fill the emoji map automatically from Telegram's official animated emoji.
-
-    Uses getForumTopicIconStickers (official custom emoji, available to every bot, no pack names
+    Uses getForumTopicIconStickers (official custom emoji, available to every bot, no pack names
     needed) plus any packs listed in the `premium_emoji_packs` setting (comma separated).
     Emoji the admin already saved are never overwritten. Returns how many were added.
     """
@@ -106,6 +110,34 @@ async def _pe_callback(update, context) -> None:
             added = await autoseed(context.bot, get_db(context))
             await q.answer(f"Added {added} animated emoji. Total: {len(pe.REGISTRY.map)}", show_alert=True)
             await emoji_admin._edit(q, emoji_admin._home_text(), emoji_admin._home_markup())
+    elif (q.data or "") == "adm:pe_test":
+        from .utils import is_admin
+
+        if not await is_admin(context, q.from_user.id):
+            await q.answer("Not authorized.", show_alert=True)
+        elif not pe.REGISTRY.map:
+            await q.answer("No animated emoji saved yet - add some first.", show_alert=True)
+        else:
+            sample = " ".join(list(pe.REGISTRY.map)[:6])
+            try:
+                sent = await context.bot.send_message(
+                    q.message.chat_id,
+                    "\U0001F9EA Animated emoji test / \u062A\u0633\u062A \u0627\u06CC\u0645\u0648\u062C\u06CC \u0632\u0646\u062F\u0647:\n\n" + sample,
+                )
+                kinds = [entity.type for entity in (sent.entities or [])]
+                if "custom_emoji" in kinds:
+                    await q.answer(
+                        "\u2705 Telegram accepted the animated emoji - every viewer sees them animate, Premium or not.",
+                        show_alert=True,
+                    )
+                else:
+                    await q.answer(
+                        "\u26A0\uFE0F Telegram rejected the custom emoji, so the static fallback was sent. "
+                        "Official topic-icon emoji usually work; full custom packs need a Fragment username on the bot.",
+                        show_alert=True,
+                    )
+            except TelegramError as exc:
+                await q.answer(f"\u26A0\uFE0F Telegram error: {str(exc)[:180]}", show_alert=True)
     else:
         await emoji_admin.on_callback(update, context)
     raise ApplicationHandlerStop  # never let the generic admin callback handle it again
@@ -117,10 +149,28 @@ def _wrap_pe_home() -> None:
     def home_markup():
         markup = original()
         rows = [list(r) for r in markup.inline_keyboard]
-        rows.insert(0, [keyboards._btn("\U0001FA84 Auto-fill official animated emoji", "adm:pe_auto")])
+        rows.insert(0, [
+            keyboards._btn("\U0001FA84 Auto-fill official animated emoji", "adm:pe_auto"),
+            keyboards._btn("\U0001F9EA Test animated emoji", "adm:pe_test"),
+        ])
         return type(markup)(rows)
 
     emoji_admin._home_markup = home_markup
+
+
+def _wrap_pe_home_text() -> None:
+    original = emoji_admin._home_text
+
+    def home_text() -> str:
+        return original() + (
+            "\n\n<i>How animation works for viewers without Premium: the bot sends matching emoji as "
+            "custom-emoji entities. Telegram's official topic-icon emoji usually work for every bot; "
+            "full custom packs require the bot to own a Fragment username. The \U0001F9EA Test button sends "
+            "a real message and tells you exactly what Telegram accepted - if it fails, the bot "
+            "automatically falls back to normal emoji.</i>"
+        )
+
+    emoji_admin._home_text = home_text
 
 
 async def _pe_message(update, context) -> None:
@@ -153,6 +203,7 @@ def install() -> None:
     _style_menu()
     _wrap_admin_keyboard()
     _wrap_pe_home()
+    _wrap_pe_home_text()
     original_build = app_module.build_application
 
     def build_application(settings):
