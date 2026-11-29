@@ -1,301 +1,1026 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1020">
-<title>NUM BOT • Premium</title>
+<meta name="theme-color" content="#080b14">
+<title>NUM BOT · Control</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#131b30;--panel2:#18233c;--line:rgba(255,255,255,.09);--text:#f4f7ff;--muted:#a7b2cc;--blue:#7c9cff;--mint:#5de0c0;--gold:#f4c66a;--danger:#ff8795;--radius:22px}
-#app{visibility:hidden}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% -10%,#263d71 0,transparent 38%),radial-gradient(ellipse at 100% 5%,#183e43 0,transparent 30%),var(--bg);color:var(--text);font:15px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom))}
-button,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:wait}.shell{width:min(100%,760px);margin:auto;padding:18px 16px 0}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 22px}.brand{display:flex;align-items:center;gap:11px}.logo{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(140deg,#8ba7ff,#5de0c0);color:#0b1020;font-size:24px;font-weight:900;box-shadow:0 8px 30px #5c87ff33}.brand h1{font-size:18px;margin:0;letter-spacing:.04em}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.lang{border:1px solid var(--line);background:#ffffff0a;color:var(--text);border-radius:12px;padding:9px 11px}.hero{border:1px solid #9db4ff25;background:linear-gradient(135deg,#25365a 0%,#182a3c 55%,#183e42 100%);border-radius:28px;padding:22px;position:relative;overflow:hidden;box-shadow:0 18px 48px #0003}.hero:after{content:"✦";position:absolute;right:18px;top:-30px;font-size:145px;color:#ffffff0a;pointer-events:none}.eyebrow{color:#b7c8ff;text-transform:uppercase;font-size:11px;letter-spacing:.14em;font-weight:800}.hero h2{font-size:25px;line-height:1.2;margin:9px 0}.hero p{margin:8px 0 18px;color:#d0d9ef;max-width:440px;font-size:13px}.wallet{display:flex;justify-content:space-between;align-items:end;gap:12px;padding-top:15px;border-top:1px solid #ffffff20}.wallet small{display:block;color:#c4cee5;font-size:12px}.balance{font-size:26px;font-weight:850;letter-spacing:-.03em}.coin{color:var(--gold)}.pill{border:1px solid #ffffff24;background:#ffffff0d;padding:8px 11px;border-radius:12px;color:#f6f8ff;font-size:12px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 26px}.stat{background:#ffffff08;border:1px solid var(--line);border-radius:17px;padding:13px}.stat strong{display:block;font-size:19px;overflow-wrap:anywhere}.stat span{font-size:11px;color:var(--muted)}.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:25px 2px 12px}.section-head h3{font-size:17px;margin:0}.section-head p{font-size:12px;color:var(--muted);margin:3px 0 0}.refresh{background:transparent;color:var(--blue);border:0;font-weight:700;padding:8px}.search{width:100%;border:1px solid var(--line);background:#ffffff08;border-radius:15px;color:var(--text);padding:13px 14px;margin:0 0 12px;outline:none}.search:focus,select:focus{border-color:#7c9cff88}.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.service{background:linear-gradient(155deg,#18233b,#11192c);border:1px solid var(--line);border-radius:19px;padding:15px;text-align:left;color:var(--text);min-width:0;transition:transform .15s,border-color .15s}.service:active{transform:scale(.985)}.service.selected{border-color:#7c9cffb0;box-shadow:0 0 0 1px #7c9cff44 inset}.service-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.service-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:12px;background:#7c9cff1d;font-size:19px}.count{font-size:11px;color:var(--mint);white-space:nowrap}.service strong{display:block;margin:11px 0 3px;font-size:14px}.service small{display:block;color:var(--muted);font-size:11px}.select-wrap{display:grid;gap:8px;margin-top:14px}.select-wrap label{font-size:12px;color:var(--muted)}select{width:100%;padding:13px 14px;border-radius:14px;background:#121b30;color:var(--text);border:1px solid var(--line);outline:none}.primary{width:100%;border:0;border-radius:15px;padding:14px 16px;font-weight:850;color:#07141a;background:linear-gradient(100deg,var(--mint),#a8f0d6);box-shadow:0 9px 25px #5de0c01a;margin-top:12px}.hint{color:var(--muted);font-size:12px;margin:9px 2px 0}.sessions{display:grid;gap:10px}.session{background:#ffffff07;border:1px solid var(--line);border-radius:18px;padding:15px}.session-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.session strong{font-size:14px}.number{font-size:17px;font-weight:800;letter-spacing:.02em;margin-top:7px}.meta{color:var(--muted);font-size:11px;margin-top:3px}.otp{background:#0a1426;border:1px dashed #5de0c055;border-radius:13px;padding:12px;margin-top:12px;overflow-wrap:anywhere;font-size:12px;white-space:pre-wrap}.otp b{color:var(--mint)}.empty{border:1px dashed var(--line);border-radius:18px;padding:24px 18px;text-align:center;color:var(--muted);font-size:13px}.empty span{display:block;font-size:28px;margin-bottom:8px}.toast{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:10;max-width:520px;margin:auto;background:#202b43;border:1px solid var(--line);box-shadow:0 12px 36px #0008;padding:13px 15px;border-radius:15px;display:none;font-size:13px}.toast.show{display:block}.loading{opacity:.55;pointer-events:none}.admin-panel{margin-top:26px;padding:18px;background:linear-gradient(145deg,#202b42,#131b2e);border:1px solid #f4c66a33;border-radius:22px}.admin-panel h3{margin:0 0 5px;font-size:17px}.admin-panel p{margin:0 0 14px;color:var(--muted);font-size:12px}.admin-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px}.admin-stat{background:#ffffff08;border:1px solid var(--line);border-radius:13px;padding:11px}.admin-stat b{display:block;font-size:18px}.admin-stat span{color:var(--muted);font-size:11px}.admin-form{display:grid;gap:9px}.admin-form input{width:100%;padding:12px 13px;background:#0d1527;color:var(--text);border:1px solid var(--line);border-radius:13px;outline:none;font:inherit}.admin-check{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}.admin-check input{width:auto}.service-toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0;font-size:13px}.service-toggle button{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#ffffff0a;color:var(--text);font-size:11px}.footer{text-align:center;color:#7f8ba6;font-size:11px;padding:24px 0 8px}.skeleton{height:90px;border-radius:18px;background:linear-gradient(100deg,#ffffff08,#ffffff14,#ffffff08);background-size:200% 100%;animation:shine 1.3s infinite}@keyframes shine{to{background-position:-200% 0}}[dir=rtl] .section-head,[dir=rtl] .top{direction:rtl}[dir=rtl] .service{text-align:right}[dir=rtl] .hero:after{right:auto;left:18px}@media(min-width:620px){.shell{padding:24px 22px 0}.hero{padding:28px}.hero h2{font-size:30px}.services{grid-template-columns:repeat(3,minmax(0,1fr))}.stats{gap:13px}.stat{padding:16px}}
+:root{
+  color-scheme:dark;
+  --bg:#080b14;
+  --bg-glow-1:rgba(88,110,255,.20);
+  --bg-glow-2:rgba(45,212,168,.14);
+  --surface:rgba(255,255,255,.045);
+  --surface-2:rgba(255,255,255,.075);
+  --line:rgba(255,255,255,.085);
+  --line-strong:rgba(255,255,255,.16);
+  --text:#eef2ff;
+  --muted:#94a0bd;
+  --accent:#7c9cff;
+  --accent-soft:rgba(124,156,255,.16);
+  --mint:#39e0b0;
+  --mint-soft:rgba(57,224,176,.14);
+  --gold:#f2c76b;
+  --gold-soft:rgba(242,199,107,.14);
+  --danger:#ff7d8f;
+  --danger-soft:rgba(255,125,143,.14);
+  --r-lg:20px;
+  --r-md:14px;
+  --r-sm:10px;
+  --tabbar:76px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans","Noto Naskh Arabic",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  font-size:15px;
+  line-height:1.45;
+  min-height:100dvh;
+  padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom,0px));
+  overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:-20% -20% auto -20%;height:70vh;pointer-events:none;z-index:0;
+  background:radial-gradient(closest-side,var(--bg-glow-1),transparent 70%),
+             radial-gradient(closest-side,var(--bg-glow-2),transparent 65%);
+  background-position:15% 0,90% 20%;background-repeat:no-repeat;filter:blur(10px);
+}
+#app{position:relative;z-index:1;padding:18px 16px 8px;max-width:560px;margin:0 auto;visibility:hidden}
+#app.ready{visibility:visible}
+h1,h2,h3,h4,p{margin:0}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:inherit}
 
-/* Video-inspired neon premium finish; reduced-motion users keep a calm interface. */
-:root{--bg:#080b18;--panel:#11172a;--panel2:#171f38;--line:rgba(130,157,255,.18);--blue:#7c8dff;--mint:#48f0c4;--gold:#ffd36a;--danger:#ff668b;--radius:22px}
-body{background:radial-gradient(ellipse at 12% -8%,#49318a55 0,transparent 36%),radial-gradient(ellipse at 95% 8%,#007cbd35 0,transparent 31%),radial-gradient(ellipse at 52% 110%,#0a6c6950 0,transparent 42%),var(--bg)}
-.logo{background:linear-gradient(135deg,#8d6bff,#42e8dc);box-shadow:0 0 24px #765eff55,0 8px 30px #5c87ff33;animation:logoPulse 3.4s ease-in-out infinite}
-.hero{border-color:#8d75ff55;background:linear-gradient(135deg,#29204e 0%,#172744 55%,#103c48 100%);box-shadow:0 18px 48px #0005,0 0 34px #6548ff12}
-.hero:before{content:"";position:absolute;inset:-80% -30%;background:linear-gradient(110deg,transparent 42%,#ffffff09 50%,transparent 58%);transform:translateX(-45%);animation:heroSweep 8s ease-in-out infinite;pointer-events:none}
-.service{background:linear-gradient(145deg,#1a2140,#101729);border-color:#8b9eff25;box-shadow:0 8px 24px #0002;transition:transform .2s,border-color .2s,box-shadow .2s}
-.service:hover,.service.selected{border-color:#8d7bffbb;box-shadow:0 0 0 1px #8d7bff33 inset,0 0 22px #765eff1b}
-.service-icon{background:linear-gradient(135deg,#7e66ff30,#38dfce20);border:1px solid #9b8aff28}
-.primary{color:#0b1020;background:linear-gradient(100deg,#45f0c5,#8bd8ff 52%,#b6a0ff);box-shadow:0 0 22px #5de0c022;transition:filter .18s,transform .18s}
-.primary:active{transform:scale(.99);filter:brightness(1.08)}
-.pill,.lang{border-color:#9aaaff30;background:#ffffff0a}
-.session{border-color:#6e8eff30;background:linear-gradient(140deg,#ffffff0b,#ffffff04)}
-.otp{border-color:#48f0c477;box-shadow:inset 0 0 22px #48f0c008}
-.admin-panel{border-color:#ffd36a55;box-shadow:0 0 30px #ffd36a0a}
-.skeleton{background:linear-gradient(100deg,#ffffff08,#8b9cff20,#ffffff08);background-size:200% 100%}
-@keyframes logoPulse{0%,100%{box-shadow:0 0 18px #765eff35,0 8px 30px #5c87ff22}50%{box-shadow:0 0 30px #48f0c455,0 8px 30px #5c87ff33}}
-@keyframes heroSweep{0%,35%{transform:translateX(-55%)}70%,100%{transform:translateX(55%)}}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.avatar{
+  width:44px;height:44px;flex:0 0 44px;border-radius:14px;display:grid;place-items:center;
+  font-weight:700;font-size:17px;color:#08111f;
+  background:linear-gradient(145deg,var(--mint),#59c8ff);
+  box-shadow:0 6px 18px rgba(57,224,176,.28);
+}
+.who{flex:1;min-width:0}
+.who .name{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{
+  width:40px;height:40px;flex:0 0 40px;border-radius:13px;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--line);color:var(--text);
+  transition:background .18s,transform .12s;
+}
+.icon-btn:active{transform:scale(.94);background:var(--surface-2)}
+.icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 
+/* ---------- hero / balance ---------- */
+.hero{
+  position:relative;overflow:hidden;border-radius:var(--r-lg);padding:18px 18px 16px;margin-bottom:14px;
+  background:linear-gradient(150deg,rgba(124,156,255,.22),rgba(57,224,176,.10) 55%,rgba(255,255,255,.04));
+  border:1px solid var(--line-strong);
+}
+.hero::after{
+  content:"";position:absolute;width:180px;height:180px;right:-60px;top:-90px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.16),transparent);pointer-events:none;
+}
+.hero .label{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.66)}
+.hero .value{font-size:30px;font-weight:750;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+.hero .foot{display:flex;gap:14px;margin-top:10px;font-size:12.5px;color:rgba(255,255,255,.72);flex-wrap:wrap}
+.hero .foot b{color:#fff;font-variant-numeric:tabular-nums}
+
+/* ---------- metrics ---------- */
+.grid{display:grid;gap:10px;grid-template-columns:repeat(2,1fr)}
+.metric{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);
+  padding:14px 14px 12px;display:flex;flex-direction:column;gap:2px;
+}
+.metric .k{font-size:11.5px;color:var(--muted);letter-spacing:.03em}
+.metric .v{font-size:22px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.metric.accent .v{color:var(--mint)}
+.metric.gold .v{color:var(--gold)}
+.metric.danger .v{color:var(--danger)}
+
+/* ---------- sections ---------- */
+.section{margin:22px 0 0}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.section-head h2{font-size:13px;font-weight:650;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.link-btn{font-size:12.5px;color:var(--accent);font-weight:600;padding:4px 2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .title{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.row .mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
+
+/* ---------- chips & badges ---------- */
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-size:11.5px;font-weight:600;background:var(--surface-2);color:var(--text);white-space:nowrap;
+}
+.chip.mint{background:var(--mint-soft);color:var(--mint)}
+.chip.gold{background:var(--gold-soft);color:var(--gold)}
+.chip.danger{background:var(--danger-soft);color:var(--danger)}
+.chip.off{background:rgba(255,255,255,.06);color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+
+/* ---------- switch ---------- */
+.switch{position:relative;width:44px;height:26px;flex:0 0 44px;border-radius:999px;background:rgba(255,255,255,.12);transition:background .2s}
+.switch.on{background:var(--mint)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.switch.on::after{transform:translateX(18px)}
+
+/* ---------- forms ---------- */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.input,textarea.input,select.input{
+  width:100%;padding:12px 13px;border-radius:var(--r-sm);background:rgba(255,255,255,.05);
+  border:1px solid var(--line);color:var(--text);outline:none;transition:border-color .15s,background .15s;
+}
+.input:focus{border-color:rgba(124,156,255,.6);background:rgba(124,156,255,.08)}
+.input::placeholder{color:rgba(148,160,189,.7)}
+textarea.input{min-height:104px;resize:vertical;line-height:1.5}
+select.input{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;
+  padding:13px 16px;border-radius:var(--r-sm);font-weight:650;font-size:14.5px;
+  background:linear-gradient(145deg,var(--accent),#5f7cf5);color:#fff;
+  transition:filter .15s,transform .12s;border:1px solid rgba(255,255,255,.12);
+}
+.btn:active{transform:scale(.985);filter:brightness(1.06)}
+.btn.mint{background:linear-gradient(145deg,var(--mint),#25b892);color:#04231b;border-color:rgba(255,255,255,.18)}
+.btn.ghost{background:var(--surface);color:var(--text);border-color:var(--line)}
+.btn.danger{background:linear-gradient(145deg,var(--danger),#e85f73);color:#2a0208}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+.hint{font-size:12px;color:var(--muted);margin-top:-4px}
+
+/* ---------- search ---------- */
+.search{position:relative;margin-bottom:12px}
+.search svg{position:absolute;top:50%;left:13px;transform:translateY(-50%);width:17px;height:17px;stroke:var(--muted);fill:none;stroke-width:1.9}
+.search .input{padding-left:38px}
+
+/* ---------- empty / loading ---------- */
+.empty{padding:26px 18px;text-align:center;color:var(--muted);font-size:13.5px}
+.empty .big{font-size:26px;margin-bottom:6px;opacity:.8}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.13),rgba(255,255,255,.06));background-size:200% 100%;animation:shimmer 1.2s infinite}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skel-row{padding:14px}
+.skel-row .skel + .skel{margin-top:8px}
+
+/* ---------- tab bar ---------- */
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
+  background:rgba(10,14,24,.86);backdrop-filter:blur(18px) saturate(140%);
+  border-top:1px solid var(--line);
+}
+.tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;
+  color:var(--muted);font-size:10.5px;font-weight:600;letter-spacing:.02em;border-radius:12px;
+  transition:color .15s,background .15s;
+}
+.tab svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.active{color:var(--accent);background:var(--accent-soft)}
+.tab[hidden]{display:none}
+
+/* ---------- toast ---------- */
+#toast{
+  position:fixed;left:50%;bottom:calc(var(--tabbar) + 22px + env(safe-area-inset-bottom,0px));
+  transform:translate(-50%,16px);opacity:0;pointer-events:none;z-index:40;
+  max-width:88vw;padding:11px 16px;border-radius:12px;font-size:13.5px;font-weight:600;
+  background:rgba(22,28,44,.96);border:1px solid var(--line-strong);color:var(--text);
+  box-shadow:0 10px 30px rgba(0,0,0,.45);transition:opacity .2s,transform .2s;
+  display:flex;align-items:center;gap:8px;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.ok{border-color:rgba(57,224,176,.5)}
+#toast.err{border-color:rgba(255,125,143,.55)}
+
+/* ---------- gate (auth / fatal errors) ---------- */
+.gate{padding:38px 20px;text-align:center}
+.gate .emoji{font-size:40px;margin-bottom:12px}
+.gate h3{font-size:17px;margin-bottom:8px}
+.gate p{color:var(--muted);font-size:13.5px;max-width:340px;margin:0 auto 14px}
+.gate a{display:inline-block;margin:4px 4px 0;padding:9px 14px;border-radius:10px;background:var(--accent-soft);color:var(--accent);text-decoration:none;font-weight:650;font-size:13px}
+
+[dir="rtl"] .search svg{left:auto;right:13px}
+[dir="rtl"] .search .input{padding-left:13px;padding-right:38px}
+[dir="rtl"] select.input{background-position:17px 50%,12px 50%;padding-right:13px;padding-left:34px}
+[dir="rtl"] .switch::after{left:auto;right:3px}
+[dir="rtl"] .switch.on::after{transform:translateX(-18px)}
 </style>
 </head>
 <body>
-<div class="shell" id="app">
-  <header class="top">
-    <div class="brand"><div class="logo">N</div><div><h1>NUM BOT</h1><p data-i18n="subtitle">Premium number hub</p></div></div>
-    <button class="lang" id="langBtn" type="button">دری / EN</button>
+<div id="app">
+  <header class="topbar">
+    <div class="avatar" id="avatar">·</div>
+    <div class="who">
+      <div class="name" id="firstName">Loading…</div>
+      <div class="sub" id="userSub">Control console</div>
+    </div>
+    <button class="icon-btn" id="langBtn" aria-label="Language" title="Language">
+      <svg viewBox="0 0 24 24"><path d="M3 5h12M9 3v2c0 4-2 7-6 9M5 9c1 3 3 5 6 6"/><path d="M12 21l4.5-10L21 21M14 17h5"/></svg>
+    </button>
+    <button class="icon-btn" id="refreshBtn" aria-label="Refresh" title="Refresh">
+      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg>
+    </button>
   </header>
-  <section class="hero">
-    <div class="eyebrow" data-i18n="eyebrow">YOUR NUMBER WORKSPACE</div>
-    <h2><span data-i18n="hello">Welcome back</span><span id="firstName"></span> ✦</h2>
-    <p data-i18n="heroText">Choose a service, pick a country, and manage your assigned numbers in one place.</p>
-    <div class="wallet"><div><small data-i18n="wallet">BUY COIN WALLET</small><div class="balance"><span class="coin">◈</span> <span id="balance">—</span></div></div><button class="pill" id="refreshBtn" type="button" data-i18n="refresh">↻ Refresh data</button></div>
-  </section>
-  <div class="stats">
-    <div class="stat"><strong id="availableCount">—</strong><span data-i18n="available">Numbers available</span></div>
-    <div class="stat"><strong id="serviceCount">—</strong><span data-i18n="services">Active services</span></div>
-    <div class="stat"><strong id="sessionCount">—</strong><span data-i18n="myNumbers">My numbers</span></div>
-  </div>
-  <section>
-    <div class="section-head"><div><h3 data-i18n="catalogTitle">Explore services</h3><p data-i18n="catalogSub">Only live inventory is shown</p></div></div>
-    <input class="search" id="search" type="search" placeholder="Search services…" aria-label="Search services">
-    <div class="services" id="services"><div class="skeleton"></div><div class="skeleton"></div></div>
-    <div class="select-wrap"><label for="country" data-i18n="countryLabel">Choose a country</label><select id="country" disabled><option data-i18n="chooseService">Choose a service first</option></select></div>
-    <button class="primary" id="getNumber" type="button" disabled data-i18n="getNumber">↗ Get a number</button>
-    <p class="hint" data-i18n="inventoryHint">Inventory depends on the connected provider and numbers approved by the administrator.</p>
-  </section>
-  <section>
-    <div class="section-head"><div><h3 data-i18n="sessionsTitle">My number sessions</h3><p data-i18n="sessionsSub">OTP updates appear here when received</p></div><button class="refresh" id="sessionsRefresh" type="button" data-i18n="refresh">Refresh</button></div>
-    <div class="sessions" id="sessions"><div class="skeleton"></div></div>
-  </section>
-  <section class="admin-panel" id="adminSection" hidden>
-    <div class="section-head" style="margin-top:0"><div><h3 data-i18n="adminTitle">Admin workspace</h3><p data-i18n="adminSub">Restricted controls for administrators</p></div><button class="refresh" id="adminRefresh" type="button" data-i18n="refresh">Refresh</button></div>
-    <div class="admin-stats" id="adminStats"></div>
-    <button class="primary" id="providerSync" type="button" data-i18n="providerSync">↻ Sync countries and numbers from API</button>
-    <p class="hint" data-i18n="providerSyncHint">Uses the active provider API key. Newly imported numbers become shared inventory.</p>
-    <h3 style="margin-top:18px">🧩 Create service / ساخت سرویس</h3>
-    <p>Create a service first, then assign numbers to it. / اول سرویس بسازید، بعد شماره‌ها را به آن اختصاص دهید.</p>
-    <div class="admin-form">
-      <input id="adminNewService" maxlength="40" autocomplete="off" placeholder="New service name / نام سرویس جدید">
-      <button class="primary" id="adminCreateService" type="button">＋ Create service / ساخت سرویس</button>
+
+  <!-- ============ OVERVIEW ============ -->
+  <section data-view="overview">
+    <div class="hero">
+      <div class="label" id="heroLabel">Available inventory</div>
+      <div class="value" id="heroValue">—</div>
+      <div class="foot">
+        <span id="heroServices">—</span>
+        <span id="heroPending">—</span>
+      </div>
     </div>
-    <h3 data-i18n="addStockTitle">Add inventory number</h3>
-    <p data-i18n="addStockSub">The number will be added to the shared bot inventory.</p>
-    <div class="admin-form">
-      <input id="adminService" maxlength="40" autocomplete="off" data-i18n-placeholder="servicePlaceholder" placeholder="Service (e.g. WhatsApp)">
-      <input id="adminCountry" maxlength="60" autocomplete="off" data-i18n-placeholder="countryPlaceholder" placeholder="Country (e.g. Afghanistan)">
-      <input id="adminNumber" type="tel" maxlength="30" autocomplete="off" data-i18n-placeholder="numberPlaceholder" placeholder="+93700000000">
-      <label class="admin-check"><input id="adminActivate" type="checkbox" checked> <span data-i18n="activateService">Enable this service for users</span></label>
-      <button class="primary" id="adminAddNumber" type="button" data-i18n="addStock">＋ Add number to inventory</button>
+    <div class="grid" id="metrics"></div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2 id="hServices">Services</h2>
+        <button class="link-btn" data-admin-only id="syncProvider">Provider sync</button>
+      </div>
+      <div class="card" id="serviceStatus"><div class="skel-row"><div class="skel" style="width:62%"></div><div class="skel" style="width:38%"></div></div></div>
     </div>
-    <h3 style="margin-top:20px" data-i18n="serviceVisibility">Service visibility</h3>
-    <p data-i18n="serviceVisibilitySub">Turn inventory services on or off for users.</p>
-    <div id="adminServices"></div>
-    <h3 style="margin-top:24px">⚙️ Global settings</h3>
-    <div class="admin-form">
-      <label class="admin-check"><input id="settingMaintenance" type="checkbox"> Maintenance mode</label>
-      <input id="settingSupport" placeholder="Support URL">
-      <input id="settingOfficial" placeholder="Official channel URL">
-      <label for="settingOtp">OTP message template</label>
-      <textarea id="settingOtp" rows="6" style="width:100%;padding:12px;background:#0d1527;color:var(--text);border:1px solid var(--line);border-radius:13px;font:inherit"></textarea>
-      <label for="settingButtons">Menu buttons JSON (labels and premium emoji IDs)</label>
-      <textarea id="settingButtons" rows="8" style="width:100%;padding:12px;background:#0d1527;color:var(--text);border:1px solid var(--line);border-radius:13px;font:inherit"></textarea>
-      <button class="primary" id="saveSettings" type="button">💾 Save global settings</button>
-    </div>
-    <h3 style="margin-top:24px">👤 Individual user controls</h3>
-    <div class="admin-form">
-      <input id="userQuery" placeholder="Telegram user ID or @username">
-      <button class="primary" id="findUser" type="button">🔎 Find user</button>
-      <div id="userResult" class="empty">No user selected.</div>
-      <input id="userPointsDelta" type="number" step="1" placeholder="Buy Coin change (+/-)">
-      <button class="primary" id="applyUserPoints" type="button">⭐ Apply Buy Coin change</button>
-      <button class="primary" id="toggleUserBan" type="button">🚫 Ban / Unban user</button>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hStock">Stock by service</h2></div>
+      <div class="card" id="stockList"><div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></div>
     </div>
   </section>
-  <footer class="footer" data-i18n="footer">Secure Telegram Mini App · Buy Coin is an in-bot points balance, not cash.</footer>
+
+  <!-- ============ INVENTORY ============ -->
+  <section data-view="inventory" hidden>
+    <div class="section" style="margin-top:0">
+      <div class="section-head"><h2 id="hCatalog">Catalog</h2><span class="chip" id="catalogTotal">—</span></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="search" placeholder="Search service or country" autocomplete="off">
+      </div>
+      <div class="card" id="catalog"><div class="skel-row"><div class="skel" style="width:55%"></div><div class="skel" style="width:72%"></div><div class="skel" style="width:40%"></div></div></div>
+    </div>
+
+    <div class="section" data-admin-only>
+      <div class="section-head"><h2 id="hAddNumber">Add number</h2></div>
+      <div class="card" style="padding:14px">
+        <div class="field"><label for="adminService">Service</label><input class="input" id="adminService" list="serviceOptions" placeholder="e.g. WhatsApp"></div>
+        <datalist id="serviceOptions"></datalist>
+        <div class="field"><label for="adminCountry">Country</label><input class="input" id="adminCountry" placeholder="e.g. Sweden"></div>
+        <div class="field"><label for="adminNumber">Number</label><input class="input" id="adminNumber" inputmode="tel" placeholder="+46 000 000 000"></div>
+        <label class="row" style="border:0;padding:0 0 12px;background:none">
+          <span class="grow"><span class="title">Activate service</span><span class="meta">Enable it for users immediately</span></span>
+          <span class="switch on" id="adminActivate" role="switch" aria-checked="true" tabindex="0"></span>
+        </label>
+        <button class="btn mint" id="adminAddNumberBtn">Add to inventory</button>
+      </div>
+    </div>
+
+    <div class="section" data-admin-only>
+      <div class="section-head"><h2 id="hNewService">New service</h2></div>
+      <div class="card" style="padding:14px">
+        <div class="field"><label for="adminNewService">Service name</label><input class="input" id="adminNewService" placeholder="e.g. Telegram"></div>
+        <button class="btn ghost" id="adminCreateService">Create service</button>
+        <div class="hint" style="margin-top:8px">New services start disabled. Turn one on from the overview.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SESSIONS ============ -->
+  <section data-view="sessions" hidden>
+    <div class="section" style="margin-top:0">
+      <div class="section-head"><h2 id="hSessions">Assigned numbers &amp; OTP</h2><button class="link-btn" id="sessionsRefresh">Refresh</button></div>
+      <div class="card" id="sessions"><div class="skel-row"><div class="skel" style="width:48%"></div><div class="skel" style="width:66%"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ PEOPLE ============ -->
+  <section data-view="people" hidden data-admin-only>
+    <div class="section" style="margin-top:0">
+      <div class="section-head"><h2 id="hPeople">User lookup</h2></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="userQuery" placeholder="Telegram ID or @username" autocomplete="off">
+      </div>
+      <button class="btn" id="findUser">Find user</button>
+      <div id="userResult" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section data-view="settings" hidden data-admin-only>
+    <div class="section" style="margin-top:0">
+      <div class="section-head"><h2 id="hRuntime">Runtime</h2></div>
+      <div class="card">
+        <div class="row">
+          <div class="grow"><div class="title" id="maintenanceTitle">Maintenance mode</div><div class="meta" id="maintenanceMeta">Users see a maintenance notice</div></div>
+          <span class="switch" id="settingMaintenance" role="switch" aria-checked="false" tabindex="0"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hLinks">Links</h2></div>
+      <div class="card" style="padding:14px">
+        <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" placeholder="https://t.me/…"></div>
+        <div class="field"><label for="settingOfficial">Official channel URL</label><input class="input" id="settingOfficial" placeholder="https://t.me/…"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hMessages">OTP message</h2></div>
+      <div class="card" style="padding:14px">
+        <div class="field">
+          <label for="settingOtp">Template</label>
+          <textarea class="input" id="settingOtp" spellcheck="false"></textarea>
+        </div>
+        <div class="hint">{service} · {country} · {number} · {code} · {time} · {message} · {language}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hButtons">Button customisation</h2></div>
+      <div class="card" style="padding:14px">
+        <div class="field">
+          <label for="settingButtons">JSON</label>
+          <textarea class="input" id="settingButtons" spellcheck="false" placeholder="{}"></textarea>
+        </div>
+        <div class="hint">Per-key labels: {"menu_numbers": {"en": "Get number", "dr": "دریافت شماره"}}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <button class="btn mint" id="saveSettings">Save changes</button>
+      <div class="hint" style="text-align:center;margin-top:10px" id="settingsStamp"></div>
+    </div>
+  </section>
+
+  <div id="gate"></div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div id="toast"></div>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-tab="overview">
+    <svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>
+    <span data-i18n="tab_overview">Overview</span>
+  </button>
+  <button class="tab" data-tab="inventory">
+    <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+    <span data-i18n="tab_inventory">Inventory</span>
+  </button>
+  <button class="tab" data-tab="sessions">
+    <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>
+    <span data-i18n="tab_sessions">Sessions</span>
+  </button>
+  <button class="tab" data-tab="people" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 4-5.4 7-5.4S17.8 16.4 19 20"/></svg>
+    <span data-i18n="tab_people">People</span>
+  </button>
+  <button class="tab" data-tab="settings" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.1a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    <span data-i18n="tab_settings">Settings</span>
+  </button>
+</nav>
+
 <script>
-(() => {
-  const tg = window.Telegram && window.Telegram.WebApp;
-  const $ = (id) => document.getElementById(id);
-  const translations = {
-    en:{adminTitle:"Admin workspace",adminSub:"Restricted controls for administrators",providerSync:"↻ Sync countries and numbers from API",providerSyncHint:"Uses the active provider API key. Newly imported numbers become shared inventory.",providerSynced:"API sync complete. New numbers: ",adminUsers:"Users",adminActive:"Active users",adminBanned:"Banned users",adminStock:"Available numbers",adminPending:"Provider review queue",addStockTitle:"Add inventory number",addStockSub:"The number will be added to the shared bot inventory.",servicePlaceholder:"Service (e.g. WhatsApp)",countryPlaceholder:"Country (e.g. Afghanistan)",numberPlaceholder:"International number, e.g. +93700000000",activateService:"Enable this service for users",addStock:"＋ Add number to inventory",serviceVisibility:"Service visibility",serviceVisibilitySub:"Turn inventory services on or off for users.",enabled:"Enabled",disabled:"Disabled",saved:"Saved successfully.",subtitle:"Premium number hub",eyebrow:"YOUR NUMBER WORKSPACE",hello:"Welcome back, ",heroText:"Choose a service, pick a country, and manage your assigned numbers in one place.",wallet:"BUY COIN WALLET",refresh:"↻ Refresh",available:"Numbers available",services:"Active services",myNumbers:"My numbers",catalogTitle:"Explore services",catalogSub:"Only live inventory is shown",search:"Search services…",countryLabel:"Choose a country",chooseService:"Choose a service first",getNumber:"↗ Get a number",inventoryHint:"Inventory depends on the connected provider and numbers approved by the administrator.",sessionsTitle:"My number sessions",sessionsSub:"OTP updates appear here when received",footer:"Secure Telegram Mini App · Buy Coin is an in-bot points balance, not cash.",noServices:"No active services or available stock yet.",noSessions:"Your assigned numbers will appear here.",selectCountry:"Select a country",selectService:"Select a service first",requesting:"Assigning number…",success:"Number assigned successfully.",noOtp:"Waiting for OTP from provider…",number:"Number",otp:"Latest SMS / OTP",service:"Service",country:"Country",copy:"Copy",joinRequired:"Please join the required channel(s) in the bot, then reopen this Mini App.",expired:"Could not verify Telegram session. Close and reopen the Mini App from Telegram.",loading:"Loading your workspace…",error:"Something went wrong. Please try again.",noStock:"No numbers are available for this selection.",emptySearch:"No matching services."},
-    dr:{adminTitle:"فضای مدیریت",adminSub:"کنترل‌های ویژهٔ مدیران",providerSync:"↻ همگام‌سازی کشورها و شماره‌ها از API",providerSyncHint:"از کلید API فعال استفاده می‌کند؛ شماره‌های تازه وارد موجودی مشترک می‌شوند.",providerSynced:"همگام‌سازی API انجام شد. شماره‌های جدید: ",adminUsers:"کاربران",adminActive:"کاربران فعال",adminBanned:"کاربران مسدود",adminStock:"شماره‌های موجود",adminPending:"شماره‌های در انتظار بررسی",addStockTitle:"افزودن شماره به موجودی",addStockSub:"شماره به موجودی مشترک ربات افزوده می‌شود.",servicePlaceholder:"سرویس (مثلاً واتساپ)",countryPlaceholder:"کشور (مثلاً افغانستان)",numberPlaceholder:"شماره بین‌المللی، مانند +93700000000",activateService:"فعال‌سازی این سرویس برای کاربران",addStock:"＋ افزودن شماره به موجودی",serviceVisibility:"نمایش سرویس‌ها",serviceVisibilitySub:"فعال یا غیرفعال کردن سرویس‌های موجود برای کاربران.",enabled:"فعال",disabled:"غیرفعال",saved:"با موفقیت ذخیره شد.",subtitle:"مرکز شماره‌های پریمیوم",eyebrow:"فضای مدیریت شماره‌های شما",hello:"خوش آمدید، ",heroText:"سرویس را انتخاب کنید، کشور را برگزینید و شماره‌های اختصاص‌یافته را یک‌جا مدیریت کنید.",wallet:"کیف پول بای‌کوین",refresh:"↻ تازه‌سازی",available:"شماره‌های موجود",services:"سرویس‌های فعال",myNumbers:"شماره‌های من",catalogTitle:"انتخاب سرویس",catalogSub:"فقط موجودی واقعی نمایش داده می‌شود",search:"جستجوی سرویس…",countryLabel:"کشور را انتخاب کنید",chooseService:"ابتدا یک سرویس انتخاب کنید",getNumber:"↗ دریافت شماره",inventoryHint:"موجودی به ارائه‌دهندهٔ متصل و شماره‌های تأییدشده توسط مدیر بستگی دارد.",sessionsTitle:"نشست‌های شمارهٔ من",sessionsSub:"کدهای OTP پس از دریافت اینجا نمایش داده می‌شوند",footer:"مینی‌اپ امن تلگرام · بای‌کوین امتیاز داخلی ربات است، پول نقد نیست.",noServices:"فعلاً سرویس فعال یا شمارهٔ موجود نیست.",noSessions:"شماره‌های اختصاص‌یافتهٔ شما اینجا نمایش داده می‌شوند.",selectCountry:"کشور را انتخاب کنید",selectService:"ابتدا سرویس را انتخاب کنید",requesting:"در حال اختصاص شماره…",success:"شماره با موفقیت اختصاص یافت.",noOtp:"در انتظار دریافت OTP از ارائه‌دهنده…",number:"شماره",otp:"آخرین پیامک / OTP",service:"سرویس",country:"کشور",copy:"کاپی",joinRequired:"ابتدا در کانال‌های اجباری از طریق ربات عضو شوید و سپس مینی‌اپ را دوباره باز کنید.",expired:"تأیید نشست تلگرام انجام نشد. مینی‌اپ را از داخل تلگرام دوباره باز کنید.",loading:"در حال بارگذاری فضای شما…",error:"مشکلی رخ داد. لطفاً دوباره تلاش کنید.",noStock:"برای این انتخاب شماره موجود نیست.",emptySearch:"سرویس مطابق جستجو پیدا نشد."}
+(function () {
+  "use strict";
+
+  var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  var initData = tg && tg.initData ? tg.initData : "";
+
+  var STR = {
+    en: {
+      tab_overview: "Overview", tab_inventory: "Inventory", tab_sessions: "Sessions",
+      tab_people: "People", tab_settings: "Settings",
+      available: "Available inventory", services_online: "{n} services online",
+      pending: "{n} awaiting review", pending_review: "Pending review", users: "Users",
+      active: "Active", banned: "Banned", available_numbers: "Available numbers",
+      h_services: "Services", h_stock: "Stock by service", h_catalog: "Catalog",
+      h_add: "Add number", h_new_service: "New service", h_sessions: "Assigned numbers & OTP",
+      h_people: "User lookup", h_runtime: "Runtime", h_links: "Links",
+      h_messages: "OTP message", h_buttons: "Button customisation",
+      service: "Service", country: "Country", number: "Number",
+      activate: "Activate service", activate_meta: "Enable it for users immediately",
+      add: "Add to inventory", create: "Create service",
+      new_service_hint: "New services start disabled. Turn one on from the overview.",
+      save: "Save changes", maintenance: "Maintenance mode",
+      maintenance_meta: "Users see a maintenance notice",
+      support: "Support URL", official: "Official channel URL", template: "Template",
+      search: "Search service or country", search_user: "Telegram ID or @username",
+      find: "Find user", refresh: "Refresh", provider: "Provider sync",
+      on: "On", off: "Off", empty: "Nothing here yet.",
+      no_services: "No services are enabled. Add a service and switch it on.",
+      no_sessions: "No numbers are assigned to you yet.",
+      no_stock: "No reserved stock for this service.",
+      otp_waiting: "Waiting for OTP", copied: "Copied", copy: "Copy",
+      saved: "Saved", loading: "Loading…", failed: "Something went wrong",
+      banned_chip: "Banned", give_points: "Adjust Buy Coin", apply: "Apply",
+      delta_ph: "e.g. 100 or -50", user_not_found: "User not found",
+      restricted: "Restricted area",
+      restricted_body: "This console is only available to the bot owner and administrators.",
+      open_bot: "Open the bot", join: "Join channel",
+      session_expired: "Reopening from Telegram usually fixes this.",
+      service_created: "Service created", number_added: "Number added",
+      sync_done: "Provider sync finished", delta_applied: "Buy Coin updated",
+      balance: "Buy Coin", invites: "Invites", joined: "Joined",
+      stock_count: "{n} numbers", countries: "{n} countries"
+    },
+    dr: {
+      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها",
+      tab_people: "کاربران", tab_settings: "تنظیمات",
+      available: "موجودی قابل عرضه", services_online: "{n} سرویس فعال",
+      pending: "{n} در انتظار بررسی", pending_review: "در انتظار بررسی", users: "کاربران",
+      active: "فعال", banned: "مسدود", available_numbers: "شماره‌های موجود",
+      h_services: "سرویس‌ها", h_stock: "موجودی هر سرویس", h_catalog: "فهرست سرویس‌ها",
+      h_add: "افزودن شماره", h_new_service: "سرویس جدید", h_sessions: "شماره‌های اختصاص‌یافته و OTP",
+      h_people: "جستجوی کاربر", h_runtime: "وضعیت اجرا", h_links: "لینک‌ها",
+      h_messages: "پیام OTP", h_buttons: "شخصی‌سازی دکمه‌ها",
+      service: "سرویس", country: "کشور", number: "شماره",
+      activate: "فعال‌سازی سرویس", activate_meta: "بی‌درنگ برای کاربران فعال شود",
+      add: "افزودن به موجودی", create: "ساخت سرویس",
+      new_service_hint: "سرویس جدید غیرفعال ساخته می‌شود؛ از نمای کلی فعالش کنید.",
+      save: "ذخیره تغییرات", maintenance: "حالت تعمیر",
+      maintenance_meta: "کاربران پیام تعمیر می‌بینند",
+      support: "لینک پشتیبانی", official: "لینک کانال رسمی", template: "قالب",
+      search: "جستجوی سرویس یا کشور", search_user: "آی‌دی تلگرام یا @نام‌کاربری",
+      find: "جستجو", refresh: "بروزرسانی", provider: "همگام‌سازی ارائه‌دهنده",
+      on: "روشن", off: "خاموش", empty: "هنوز چیزی نیست.",
+      no_services: "هیچ سرویسی فعال نیست. یک سرویس بسازید و روشنش کنید.",
+      no_sessions: "هنوز شماره‌ای به شما اختصاص نیافته است.",
+      no_stock: "برای این سرویس موجودی رزرو نشده است.",
+      otp_waiting: "در انتظار OTP", copied: "کپی شد", copy: "کپی",
+      saved: "ذخیره شد", loading: "در حال بارگذاری…", failed: "خطایی رخ داد",
+      banned_chip: "مسدود", give_points: "تغییر بای‌کوین", apply: "اعمال",
+      delta_ph: "مثلاً 100 یا ۵0-", user_not_found: "کاربر پیدا نشد",
+      restricted: "بخش محدود",
+      restricted_body: "این کنسول فقط برای مالک ربات و مدیران در دسترس است.",
+      open_bot: "باز کردن ربات", join: "عضویت در کانال",
+      session_expired: "باز کردن از داخل تلگرام معمولاً این را حل می‌کند.",
+      service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
+      sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین بروزرسانی شد",
+      balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
+      stock_count: "{n} شماره", countries: "{n} کشور"
+    }
   };
-  let lang = (localStorage.getItem("num-lang") || (document.documentElement.lang === "fa" ? "dr" : "en"));
-  let catalogData = {services:[],total_available:0}, selectedService = null, profile = null, adminData = null;
-  const initData = tg ? tg.initData : "";
-  if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#0b1020"); tg.setBackgroundColor("#0b1020"); } catch (_) {} }
-  const tr = (key) => (translations[lang] && translations[lang][key]) || translations.en[key] || key;
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  function setLang(next) {
-    lang = next; localStorage.setItem("num-lang", lang);
-    document.documentElement.lang = lang === "dr" ? "fa" : "en";
-    document.documentElement.dir = lang === "dr" ? "rtl" : "ltr";
-    document.querySelectorAll("[data-i18n]").forEach(el => { const key = el.dataset.i18n; if (translations[lang][key]) el.textContent = translations[lang][key]; });
-    document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{const key=el.dataset.i18nPlaceholder;if(translations[lang][key])el.placeholder=translations[lang][key];});
-    $("search").placeholder = tr("search"); $("langBtn").textContent = lang === "dr" ? "English / دری" : "دری / EN";
-    $("firstName").textContent = profile && profile.first_name ? profile.first_name : "";
-    renderServices(); renderSessions(); renderAdmin();
+
+  var lang = "en";
+  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, isAdmin: false };
+  var toastTimer = null;
+
+  function t(key, vars) {
+    var table = STR[lang] || STR.en;
+    var out = table[key] != null ? table[key] : (STR.en[key] != null ? STR.en[key] : key);
+    if (vars) {
+      Object.keys(vars).forEach(function (k) { out = out.replace("{" + k + "}", vars[k]); });
+    }
+    return out;
   }
-  function toast(message) { const el=$("toast"); el.textContent=message; el.classList.add("show"); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove("show"),3600); }
-  async function api(path, options={}) {
-    if (!initData) throw new Error(tr("expired"));
-    const response = await fetch(path, { ...options, headers: { "Content-Type":"application/json", "X-Telegram-Init-Data":initData, ...(options.headers||{}) }});
-    const data = await response.json().catch(()=>({}));
-    if (!response.ok || !data.ok) { const error=new Error(data.error || tr("error")); error.status=response.status; error.data=data; throw error; }
-    return data;
+
+  function num(value) {
+    var n = Number(value || 0);
+    try { return new Intl.NumberFormat(lang === "dr" ? "fa-AF" : "en-US").format(n); }
+    catch (e) { return String(n); }
   }
-  function iconFor(name) {
-    const s=name.toLowerCase();
-    if(s.includes("whatsapp"))return "◉"; if(s.includes("telegram"))return "➤"; if(s.includes("tiktok"))return "♪"; if(s.includes("instagram"))return "◎"; if(s.includes("facebook"))return "f"; if(s.includes("gmail"))return "✉"; if(s.includes("game"))return "⌘"; return "✦";
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
-  function renderServices() {
-    const root=$("services"), term=$("search").value.trim().toLowerCase();
-    const list=catalogData.services.filter(s=>s.name.toLowerCase().includes(term));
-    $("availableCount").textContent=String(catalogData.total_available ?? 0);
-    $("serviceCount").textContent=String(catalogData.services.length);
-    if(!list.length){root.innerHTML='<div class="empty" style="grid-column:1/-1"><span>✧</span>'+esc(catalogData.services.length?tr("emptySearch"):tr("noServices"))+'</div>'; selectedService=null; fillCountries(); return;}
-    root.innerHTML=list.map(s=>'<button type="button" class="service '+(selectedService===s.name?'selected':'')+'" data-service="'+esc(s.name)+'"><div class="service-top"><span class="service-icon">'+iconFor(s.name)+'</span><span class="count">'+s.count+' '+(lang==="dr"?"موجود":"available")+'</span></div><strong>'+esc(s.name)+'</strong><small>'+s.countries.length+' '+(lang==="dr"?"کشور":"countries")+'</small></button>').join("");
-    root.querySelectorAll("[data-service]").forEach(btn=>btn.addEventListener("click",()=>{selectedService=btn.dataset.service; renderServices();fillCountries();}));
-    if(selectedService && !catalogData.services.some(s=>s.name===selectedService))selectedService=null;
-    fillCountries();
+
+  function haptic(style) {
+    try {
+      if (tg && tg.HapticFeedback) { tg.HapticFeedback.impactOccurred(style || "light"); }
+    } catch (e) { /* ignore */ }
   }
-  function fillCountries() {
-    const select=$("country"), button=$("getNumber");
-    const service=catalogData.services.find(s=>s.name===selectedService);
-    if(!service){select.innerHTML='<option value="">'+esc(tr("chooseService"))+'</option>';select.disabled=true;button.disabled=true;return;}
-    select.innerHTML='<option value="">'+esc(tr("selectCountry"))+'</option>'+service.countries.map(c=>'<option value="'+esc(c.country)+'">'+esc(c.country)+' · '+c.count+'</option>').join("");
-    select.disabled=false; button.disabled=!select.value;
-    select.onchange=()=>{button.disabled=!select.value;};
+
+  function toast(message, kind) {
+    var el = document.getElementById("toast");
+    el.textContent = message;
+    el.className = "show " + (kind || "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.className = ""; }, 2600);
   }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = { "Content-Type": "application/json" };
+    if (initData) { headers["X-Telegram-Init-Data"] = initData; }
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      cache: "no-store"
+    }).then(function (response) {
+      return response.json().catch(function () { return { ok: false, error: "HTTP " + response.status }; })
+        .then(function (data) {
+          if (!response.ok || data.ok === false) {
+            var error = new Error(data.error || ("HTTP " + response.status));
+            error.status = response.status;
+            error.payload = data;
+            throw error;
+          }
+          return data;
+        });
+    });
+  }
+
+  /* ---------------- gate ---------------- */
+
+  function showGate(title, body, channels) {
+    document.getElementById("app").classList.add("ready");
+    document.querySelectorAll("#app section[data-view]").forEach(function (s) { s.hidden = true; });
+    document.getElementById("tabbar").hidden = true;
+    var extra = "";
+    if (channels && channels.length) {
+      extra = channels.map(function (c) {
+        return '<a href="' + esc(c.link) + '" target="_blank" rel="noopener">' + esc(t("join")) + ": " + esc(c.title) + "</a>";
+      }).join("");
+    }
+    document.getElementById("gate").innerHTML =
+      '<div class="gate"><div class="emoji">🔒</div><h3>' + esc(title || t("restricted")) + "</h3>" +
+      "<p>" + esc(body || t("restricted_body")) + "</p>" +
+      '<a href="https://t.me" target="_blank" rel="noopener">' + esc(t("open_bot")) + "</a>" + extra + "</div>";
+  }
+
+  /* ---------------- rendering helpers ---------------- */
+
+  function cardRow(title, meta, right) {
+    return '<div class="row"><div class="grow"><div class="title">' + title + "</div>" +
+      (meta ? '<div class="meta">' + meta + "</div>" : "") + "</div>" + (right || "") + "</div>";
+  }
+
+  function skeleton(rows) {
+    var html = "";
+    for (var i = 0; i < (rows || 2); i += 1) {
+      html += '<div class="skel-row"><div class="skel" style="width:' + (52 + i * 9) + '%"></div>' +
+        '<div class="skel" style="width:' + (30 + i * 7) + '%"></div></div>';
+    }
+    return html;
+  }
+
+  function renderMe() {
+    var user = state.me || {};
+    var label = user.first_name || (user.username ? "@" + user.username : "Admin");
+    document.getElementById("firstName").textContent = label;
+    document.getElementById("avatar").textContent = (label.replace(/^@/, "").charAt(0) || "A").toUpperCase();
+    var bits = [];
+    if (user.username) { bits.push("@" + user.username); }
+    bits.push("ID " + num(user.id));
+    bits.push(t("balance") + " " + num(user.points));
+    document.getElementById("userSub").textContent = bits.join(" · ");
+  }
+
+  function renderMetrics() {
+    var box = document.getElementById("metrics");
+    if (!state.overview) {
+      box.innerHTML = '<div class="metric"><span class="k">&nbsp;</span><span class="v skel" style="height:24px"></span></div>' +
+        '<div class="metric"><span class="k">&nbsp;</span><span class="v skel" style="height:24px"></span></div>';
+      return;
+    }
+    var s = state.overview.stats || {};
+    var cells = [
+      ["metric", s.users, t("users")],
+      ["metric accent", s.active_users, t("active")],
+      ["metric gold", s.available_numbers, t("available_numbers")],
+      ["metric danger", s.pending_provider_numbers, t("pending_review")]
+    ];
+    box.innerHTML = cells.map(function (cell) {
+      return '<div class="' + cell[0] + '"><span class="k">' + esc(cell[2]) + '</span><span class="v">' + num(cell[1]) + "</span></div>";
+    }).join("");
+  }
+
+  function renderOverview() {
+    var data = state.overview;
+    if (!data) { return; }
+    var activeServices = data.active_services || [];
+    var inventory = data.inventory || [];
+    var total = inventory.reduce(function (sum, item) { return sum + Number(item.count || 0); }, 0);
+    document.getElementById("heroValue").textContent = num(total);
+    document.getElementById("heroServices").textContent = t("services_online", { n: num(activeServices.length) });
+    document.getElementById("heroPending").textContent = t("pending", { n: num((data.stats || {}).pending_provider_numbers || 0) });
+
+    var all = data.services || [];
+    var statusBox = document.getElementById("serviceStatus");
+    if (!all.length) {
+      statusBox.innerHTML = '<div class="empty"><div class="big">📦</div>' + esc(t("no_services")) + "</div>";
+    } else {
+      statusBox.innerHTML = all.map(function (name) {
+        var on = activeServices.some(function (a) { return a.toLowerCase() === name.toLowerCase(); });
+        return cardRow(esc(name), on ? t("on") : t("off"),
+          '<span class="switch' + (on ? " on" : "") + '" role="switch" tabindex="0" aria-checked="' + on +
+          '" data-toggle-service="' + esc(name) + '"></span>');
+      }).join("");
+    }
+
+    var stockBox = document.getElementById("stockList");
+    if (!inventory.length) {
+      stockBox.innerHTML = '<div class="empty"><div class="big">🗂</div>' + esc(t("empty")) + "</div>";
+    } else {
+      var grouped = {};
+      inventory.forEach(function (item) {
+        var key = item.service;
+        if (!grouped[key]) { grouped[key] = { count: 0, countries: 0 }; }
+        grouped[key].count += Number(item.count || 0);
+        grouped[key].countries += 1;
+      });
+      stockBox.innerHTML = Object.keys(grouped).map(function (name) {
+        var info = grouped[name];
+        return cardRow(esc(name), t("countries", { n: num(info.countries) }),
+          '<span class="chip mint">' + esc(t("stock_count", { n: num(info.count) })) + "</span>");
+      }).join("");
+    }
+
+    var options = document.getElementById("serviceOptions");
+    options.innerHTML = all.map(function (name) { return '<option value="' + esc(name) + '"></option>'; }).join("");
+  }
+
+  function renderCatalog() {
+    var data = state.catalog;
+    var box = document.getElementById("catalog");
+    if (!data) { box.innerHTML = skeleton(3); return; }
+    var query = (document.getElementById("search").value || "").trim().toLowerCase();
+    var services = (data.services || []).filter(function (service) {
+      if (!query) { return true; }
+      if (service.name.toLowerCase().indexOf(query) >= 0) { return true; }
+      return (service.countries || []).some(function (c) { return c.country.toLowerCase().indexOf(query) >= 0; });
+    });
+    document.getElementById("catalogTotal").textContent = t("stock_count", { n: num(data.total_available || 0) });
+    if (!services.length) {
+      box.innerHTML = '<div class="empty"><div class="big">🔍</div>' + esc(query ? t("empty") : t("no_services")) + "</div>";
+      return;
+    }
+    box.innerHTML = services.map(function (service) {
+      var countries = (service.countries || []).slice(0, 6).map(function (c) {
+        return '<span class="chip">' + esc(c.country) + " · " + num(c.count) + "</span>";
+      }).join(" ");
+      return cardRow(esc(service.name), countries || esc(t("no_stock")),
+        '<span class="chip mint">' + num(service.count) + "</span>");
+    }).join("");
+  }
+
   function renderSessions() {
-    const root=$("sessions"); const sessionsData=window.__sessions||[];
-    $("sessionCount").textContent=String(new Set(sessionsData.map(s=>s.id)).size);
-    if(!sessionsData.length){root.innerHTML='<div class="empty"><span>▣</span>'+esc(tr("noSessions"))+'</div>';return;}
-    const unique=[...new Map(sessionsData.map(s=>[s.id,s])).values()];
-    root.innerHTML=unique.map(s=>'<article class="session"><div class="session-head"><div><strong>'+esc(s.service)+' · '+esc(s.country)+'</strong><div class="number">'+esc(s.number)+'</div><div class="meta">'+esc(s.created_at||"")+'</div></div><button class="pill copy-number" data-copy="'+esc(s.number)+'">'+esc(tr("copy"))+'</button></div><div class="otp">'+(s.otp_message?'<b>'+esc(tr("otp"))+'</b>\n'+esc(s.otp_message)+'\n'+esc(s.otp_received_at||""):'<span>'+esc(tr("noOtp"))+'</span>')+'</div></article>').join("");
-    root.querySelectorAll("[data-copy]").forEach(btn=>btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(btn.dataset.copy);toast(lang==="dr"?"شماره کاپی شد":"Number copied");}catch(_){toast(btn.dataset.copy);}}));
+    var data = state.sessions;
+    var box = document.getElementById("sessions");
+    if (!data) { box.innerHTML = skeleton(2); return; }
+    var sessions = data.sessions || [];
+    if (!sessions.length) {
+      box.innerHTML = '<div class="empty"><div class="big">📱</div>' + esc(t("no_sessions")) + "</div>";
+      return;
+    }
+    box.innerHTML = sessions.map(function (item) {
+      var otp = item.otp_message
+        ? '<div class="meta" style="margin-top:6px;color:var(--mint)">' + esc(String(item.otp_message).slice(0, 220)) + "</div>"
+        : '<div class="meta" style="margin-top:6px">' + esc(t("otp_waiting")) + "</div>";
+      return '<div class="row" style="align-items:flex-start">' +
+        '<div class="grow"><div class="title">' + esc(item.service) + " · " + esc(item.country) + "</div>" +
+        '<div class="meta mono">' + esc(item.number) + "</div>" + otp +
+        '<div class="meta">' + esc(item.created_at || "") + "</div></div>" +
+        '<button class="icon-btn" data-copy="' + esc(item.number) + '" aria-label="' + esc(t("copy")) + '">' +
+        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>';
+    }).join("");
   }
-  function renderAdmin() {
-    const section=$("adminSection");
-    if(!profile || !profile.is_admin){section.hidden=true;return;}
-    section.hidden=false;
-    if(!adminData){$("adminStats").innerHTML='<div class="skeleton"></div>';return;}
-    const s=adminData.stats;
-    const cards=[[tr("adminUsers"),s.users],[tr("adminActive"),s.active_users],[tr("adminBanned"),s.banned_users],[tr("adminStock"),s.available_numbers],[tr("adminPending"),s.pending_provider_numbers]];
-    $("adminStats").innerHTML=cards.map(([label,value])=>'<div class="admin-stat"><b>'+Number(value||0).toLocaleString()+'</b><span>'+esc(label)+'</span></div>').join("");
-    const active=new Set((adminData.active_services||[]).map(v=>v.toLowerCase()));
-    $("adminServices").innerHTML=(adminData.services||[]).map(name=>'<div class="service-toggle"><span>'+esc(name)+'</span><button type="button" data-toggle-service="'+esc(name)+'">'+(active.has(name.toLowerCase())?esc(tr("enabled")):esc(tr("disabled")))+'</button></div>').join("") || '<div class="empty">'+esc(tr("noServices"))+'</div>';
-    $("adminServices").querySelectorAll("[data-toggle-service]").forEach(btn=>btn.addEventListener("click",async()=>{btn.disabled=true;try{await api("/api/admin/service",{method:"POST",body:JSON.stringify({service:btn.dataset.toggleService})});adminData=await api("/api/admin/overview");renderAdmin();await refreshAll();}catch(err){toast(err.message);}finally{btn.disabled=false;}}));
+
+  function renderUser(user) {
+    var box = document.getElementById("userResult");
+    var chips = [];
+    chips.push('<span class="chip">' + esc(t("balance")) + " " + num(user.points) + "</span>");
+    chips.push('<span class="chip">' + esc(t("invites")) + " " + num(user.referrals) + "</span>");
+    chips.push(user.is_banned ? '<span class="chip danger">' + esc(t("banned_chip")) + "</span>"
+      : '<span class="chip mint">' + esc(t("active")) + "</span>");
+    box.innerHTML =
+      '<div class="card"><div class="row"><div class="grow">' +
+      '<div class="title">' + esc(user.first_name || "—") + "</div>" +
+      '<div class="meta mono">ID ' + num(user.id) + (user.username ? " · @" + esc(user.username) : "") + "</div></div></div>" +
+      '<div class="row" style="flex-wrap:wrap;gap:6px">' + chips.join("") + "</div>" +
+      '<div class="row" style="gap:8px"><div class="grow">' +
+      '<div class="field" style="margin:0"><label for="userPointsDelta">' + esc(t("give_points")) + "</label>" +
+      '<input class="input" id="userPointsDelta" inputmode="numeric" placeholder="' + esc(t("delta_ph")) + '"></div></div>' +
+      '<button class="btn" style="width:auto;padding:12px 16px" id="applyUserPoints">' + esc(t("apply")) + "</button></div>" +
+      '<div class="row"><div class="grow"><div class="title">' + esc(t("banned_chip")) + "</div></div>" +
+      '<span class="switch' + (user.is_banned ? " on" : "") + '" id="toggleUserBan" role="switch" tabindex="0"></span></div></div>';
+
+    document.getElementById("applyUserPoints").onclick = function () {
+      var raw = (document.getElementById("userPointsDelta").value || "").trim();
+      var delta = parseInt(raw, 10);
+      if (!raw || isNaN(delta) || delta === 0) { toast(t("failed"), "err"); return; }
+      api("/api/admin/user", { method: "POST", body: { user_id: user.id, points_delta: delta } })
+        .then(function (res) { toast(t("delta_applied"), "ok"); renderUser(res.user); loadOverview(); })
+        .catch(function (err) { toast(err.message, "err"); });
+    };
+    document.getElementById("toggleUserBan").onclick = function () {
+      var next = !user.is_banned;
+      api("/api/admin/user", { method: "POST", body: { user_id: user.id, banned: next } })
+        .then(function (res) { haptic("medium"); renderUser(res.user); loadOverview(); })
+        .catch(function (err) { toast(err.message, "err"); });
+    };
   }
-  let selectedAdminUser = null;
-  async function loadAdminSettings() {
-    const result = await api("/api/admin/settings");
-    const s = result.settings || {};
-    $("settingMaintenance").checked = s.maintenance === "1";
-    $("settingSupport").value = s.support_url || "";
-    $("settingOfficial").value = s.official_url || "";
-    $("settingOtp").value = s.otp_template || "";
-    let buttons = {};
-    try { buttons = JSON.parse(s.button_customizations || "{}"); } catch (_) {}
-    $("settingButtons").value = JSON.stringify(buttons, null, 2);
+
+  function renderSettings() {
+    var settings = state.settings;
+    if (!settings) { return; }
+    document.getElementById("settingMaintenance").classList.toggle("on", settings.maintenance === "1");
+    document.getElementById("settingMaintenance").setAttribute("aria-checked", settings.maintenance === "1" ? "true" : "false");
+    document.getElementById("settingSupport").value = settings.support_url || "";
+    document.getElementById("settingOfficial").value = settings.official_url || "";
+    document.getElementById("settingOtp").value = settings.otp_template || "";
+    document.getElementById("settingButtons").value = settings.button_customizations || "{}";
+    document.getElementById("settingsStamp").textContent = "";
   }
-  async function findAdminUser() {
-    const query = $("userQuery").value.trim();
-    if (!query) throw new Error("Enter a Telegram user ID or username.");
-    const data = await api("/api/admin/user?q=" + encodeURIComponent(query));
-    selectedAdminUser = data.user;
-    const u = selectedAdminUser;
-    $("userResult").className = "admin-stat";
-    $("userResult").innerHTML = "<b>" + esc(u.first_name || "User") + " " + (u.username ? "(@" + esc(u.username) + ")" : "") + "</b><span>ID: " + u.id + " · Buy Coin: " + Number(u.points || 0) + " · " + (u.is_banned ? "BANNED" : "Active") + "</span>";
-    $("toggleUserBan").textContent = u.is_banned ? "Unban user" : "Ban user";
+
+  /* ---------------- loaders ---------------- */
+
+  function loadMe() {
+    return api("/api/me").then(function (res) {
+      state.me = res.user;
+      state.isAdmin = !!res.user.is_admin;
+      renderMe();
+      return res.user;
+    });
   }
-  async function refreshAll() {
-    $("app").classList.add("loading");
-    try {
-      const [m,c,s]=await Promise.all([api("/api/me"),api("/api/catalog"),api("/api/sessions")]);
-      profile=m.user;if(!profile.is_admin)throw new Error("Admin access only");$("app").style.visibility="visible";document.querySelectorAll(".hero,.stats,body > #app > section:not(#adminSection),.footer").forEach(el=>el.style.display="none");$("adminSection").hidden=false;catalogData=c;window.__sessions=s.sessions;
-      if(!localStorage.getItem("num-lang") && profile.lang==="dr" && lang!=="dr")setLang("dr");
-      $("balance").textContent=Number(profile.points||0).toLocaleString(lang==="dr"?"fa-AF":"en-US");
-      $("firstName").textContent=profile.first_name ? profile.first_name : "";
-      renderServices();renderSessions();
-      if(profile.is_admin){try{adminData=await api("/api/admin/overview");}catch(adminErr){adminData=null;toast(adminErr.message);}}else{adminData=null;}
-      renderAdmin();
-      await loadAdminSettings();
-    } catch(err) {
-      if(err.status===401||err.status===403||!profile||!profile.is_admin){document.body.innerHTML="<main style=\"padding:32px;color:#fff;background:#080b18;min-height:100vh;font:16px system-ui\">Admin access only. Open from /app with an authorized admin account.</main>";return;}
-      toast(err.message);
-      if(err.data && err.data.join_required) (err.data.channels||[]).forEach(c=>{if(c.link)window.open(c.link,"_blank");});
-    } finally {$("app").classList.remove("loading");}
+
+  function loadOverview() {
+    if (!state.isAdmin) { return Promise.resolve(); }
+    return api("/api/admin/overview").then(function (res) {
+      state.overview = res;
+      renderMetrics();
+      renderOverview();
+    }).catch(function (err) { toast(err.message, "err"); });
   }
-  $("saveSettings").addEventListener("click", async()=>{
-    const btn=$("saveSettings");btn.disabled=true;
+
+  function loadCatalog() {
+    return api("/api/catalog").then(function (res) {
+      state.catalog = res;
+      renderCatalog();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function loadSessions() {
+    return api("/api/sessions").then(function (res) {
+      state.sessions = res;
+      renderSessions();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function loadSettings() {
+    if (!state.isAdmin) { return Promise.resolve(); }
+    return api("/api/admin/settings").then(function (res) {
+      state.settings = res.settings;
+      renderSettings();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function refreshAll() {
+    haptic("light");
+    return loadMe().then(function () {
+      var jobs = [loadCatalog(), loadSessions()];
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
+      return Promise.all(jobs);
+    }).then(function () { if (tg && tg.ready) { tg.ready(); } });
+  }
+
+  /* ---------------- actions ---------------- */
+
+  function toggleService(name) {
+    api("/api/admin/service", { method: "POST", body: { service: name } })
+      .then(function () { haptic("medium"); return loadOverview().then(loadCatalog); })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function addNumber() {
+    var service = document.getElementById("adminService").value.trim();
+    var country = document.getElementById("adminCountry").value.trim();
+    var number = document.getElementById("adminNumber").value.trim();
+    if (!service || !country || !number) { toast(t("failed"), "err"); return; }
+    var activate = document.getElementById("adminActivate").classList.contains("on");
+    api("/api/admin/number", { method: "POST", body: { service: service, country: country, number: number, activate: activate } })
+      .then(function () {
+        haptic("medium");
+        document.getElementById("adminNumber").value = "";
+        toast(t("number_added"), "ok");
+        return Promise.all([loadOverview(), loadCatalog()]);
+      })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function createService() {
+    var name = document.getElementById("adminNewService").value.trim();
+    if (!name) { toast(t("failed"), "err"); return; }
+    api("/api/admin/services", { method: "POST", body: { service: name } })
+      .then(function () {
+        haptic("medium");
+        document.getElementById("adminNewService").value = "";
+        toast(t("service_created"), "ok");
+        return loadOverview();
+      })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function syncProvider() {
+    var btn = document.getElementById("syncProvider");
+    btn.disabled = true;
+    api("/api/admin/provider-sync", { method: "POST", body: {} })
+      .then(function () { toast(t("sync_done"), "ok"); return Promise.all([loadOverview(), loadCatalog()]); })
+      .catch(function (err) { toast(err.message, "err"); })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function findUser() {
+    var query = document.getElementById("userQuery").value.trim();
+    if (!query) { return; }
+    api("/api/admin/user?q=" + encodeURIComponent(query))
+      .then(function (res) { renderUser(res.user); })
+      .catch(function (err) {
+        document.getElementById("userResult").innerHTML =
+          '<div class="empty">' + esc(err.status === 404 ? t("user_not_found") : err.message) + "</div>";
+      });
+  }
+
+  function saveSettings() {
+    var payload = {
+      maintenance: document.getElementById("settingMaintenance").classList.contains("on") ? "1" : "0",
+      support_url: document.getElementById("settingSupport").value.trim(),
+      official_url: document.getElementById("settingOfficial").value.trim(),
+      otp_template: document.getElementById("settingOtp").value,
+      button_customizations: document.getElementById("settingButtons").value || "{}"
+    };
+    api("/api/admin/settings", { method: "POST", body: payload })
+      .then(function () {
+        haptic("medium");
+        toast(t("saved"), "ok");
+        document.getElementById("settingsStamp").textContent = new Date().toLocaleTimeString();
+      })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  /* ---------------- shell ---------------- */
+
+  function setLang(next) {
+    lang = next === "dr" ? "dr" : "en";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "dr" ? "rtl" : "ltr";
+    try { localStorage.setItem("num_bot_lang", lang); } catch (e) { /* ignore */ }
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var key = el.getAttribute("data-i18n");
+      if (STR[lang] && STR[lang][key]) { el.textContent = t(key); }
+    });
+    var map = {
+      hServices: "h_services", hStock: "h_stock", hCatalog: "h_catalog", hAddNumber: "h_add",
+      hNewService: "h_new_service", hSessions: "h_sessions", hPeople: "h_people",
+      hRuntime: "h_runtime", hLinks: "h_links", hMessages: "h_messages", hButtons: "h_buttons",
+      heroLabel: "available", maintenanceTitle: "maintenance", maintenanceMeta: "maintenance_meta",
+      syncProvider: "provider", saveSettings: "save", findUser: "find", search: "search",
+      userQuery: "search_user", adminAddNumberBtn: "add", adminCreateService: "create",
+      sessionsRefresh: "refresh", sessionLabel: "h_sessions"
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) { return; }
+      if (el.tagName === "INPUT") { el.placeholder = t(map[id]); }
+      else { el.textContent = t(map[id]); }
+    });
+    ["adminService", "adminCountry", "adminNumber", "adminNewService", "settingSupport", "settingOfficial"]
+      .forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) { return; }
+        var labels = document.querySelector('label[for="' + id + '"]');
+        if (labels) {
+          var keyFor = { adminService: "service", adminCountry: "country", adminNumber: "number",
+            adminNewService: "service", settingSupport: "support", settingOfficial: "official" };
+          labels.textContent = t(keyFor[id]);
+        }
+      });
+    renderMe();
+    if (state.overview) { renderMetrics(); renderOverview(); }
+    if (state.catalog) { renderCatalog(); }
+    if (state.sessions) { renderSessions(); }
+  }
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab").forEach(function (tab) {
+      tab.classList.toggle("active", tab.getAttribute("data-tab") === name);
+    });
+    document.querySelectorAll("#app section[data-view]").forEach(function (section) {
+      section.hidden = section.getAttribute("data-view") !== name;
+    });
+    haptic("light");
+    if (name === "sessions") { loadSessions(); }
+    if (name === "inventory") { loadCatalog(); }
+    if (name === "overview") { loadOverview(); loadCatalog(); }
+    if (name === "settings") { loadSettings(); }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function bind() {
+    document.getElementById("tabbar").addEventListener("click", function (event) {
+      var tab = event.target.closest(".tab");
+      if (tab && !tab.hidden) { switchTab(tab.getAttribute("data-tab")); }
+    });
+
+    document.getElementById("refreshBtn").onclick = function () {
+      refreshAll().then(function () { toast(t("saved"), "ok"); });
+    };
+
+    document.getElementById("langBtn").onclick = function () {
+      setLang(lang === "en" ? "dr" : "en");
+    };
+
+    document.getElementById("search").addEventListener("input", renderCatalog);
+    document.getElementById("sessionsRefresh").onclick = function () { haptic("light"); loadSessions(); };
+    document.getElementById("syncProvider").onclick = syncProvider;
+    document.getElementById("adminAddNumberBtn").onclick = addNumber;
+    document.getElementById("adminCreateService").onclick = createService;
+    document.getElementById("findUser").onclick = findUser;
+    document.getElementById("saveSettings").onclick = saveSettings;
+
+    document.getElementById("adminActivate").onclick = function () {
+      this.classList.toggle("on");
+      this.setAttribute("aria-checked", this.classList.contains("on") ? "true" : "false");
+    };
+
+    document.getElementById("settingMaintenance").onclick = function () {
+      this.classList.toggle("on");
+      this.setAttribute("aria-checked", this.classList.contains("on") ? "true" : "false");
+    };
+
+    document.getElementById("userQuery").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") { findUser(); }
+    });
+
+    document.body.addEventListener("click", function (event) {
+      var toggle = event.target.closest("[data-toggle-service]");
+      if (toggle) { toggleService(toggle.getAttribute("data-toggle-service")); return; }
+      var copy = event.target.closest("[data-copy]");
+      if (copy) {
+        var value = copy.getAttribute("data-copy");
+        var done = function () { haptic("light"); toast(t("copied"), "ok"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(done).catch(function () { toast(value, "ok"); });
+        } else {
+          toast(value, "ok");
+        }
+      }
+    });
+  }
+
+  function boot() {
     try {
-      let buttons;
-      try { buttons=JSON.parse($("settingButtons").value||"{}"); } catch (_) { throw new Error("Menu buttons JSON is invalid."); }
-      await api("/api/admin/settings",{method:"POST",body:JSON.stringify({
-        maintenance:$("settingMaintenance").checked?"1":"0",
-        support_url:$("settingSupport").value.trim(),
-        official_url:$("settingOfficial").value.trim(),
-        otp_template:$("settingOtp").value,
-        button_customizations:JSON.stringify(buttons)
-      })});
-      toast("Global settings saved.");
-    } catch(err) { toast(err.message); }
-    finally { btn.disabled=false; }
-  });
-  $("findUser").addEventListener("click", async()=>{try{await findAdminUser();}catch(err){toast(err.message);}});
-  $("toggleUserBan").addEventListener("click", async()=>{
-    if(!selectedAdminUser)return;
-    try {
-      await api("/api/admin/user",{method:"POST",body:JSON.stringify({user_id:selectedAdminUser.id,banned:!selectedAdminUser.is_banned})});
-      await findAdminUser();toast("User status updated.");
-    } catch(err){toast(err.message);}
-  });
-  $("applyUserPoints").addEventListener("click", async()=>{
-    if(!selectedAdminUser)return;
-    const delta=Number($("userPointsDelta").value);
-    if(!Number.isInteger(delta)||delta===0){toast("Enter a non-zero integer adjustment.");return;}
-    try {
-      await api("/api/admin/user",{method:"POST",body:JSON.stringify({user_id:selectedAdminUser.id,points_delta:delta})});
-      $("userPointsDelta").value="";await findAdminUser();toast("Buy Coin balance updated.");
-    } catch(err){toast(err.message);}
-  });
-  $("langBtn").addEventListener("click",()=>setLang(lang==="en"?"dr":"en"));
-  $("refreshBtn").addEventListener("click",refreshAll);$("sessionsRefresh").addEventListener("click",refreshAll);$("adminRefresh").addEventListener("click",async()=>{try{adminData=await api("/api/admin/overview");renderAdmin();}catch(err){toast(err.message);}});
-  $("search").addEventListener("input",renderServices);
-  $("providerSync").addEventListener("click",async()=>{
-    const btn=$("providerSync");btn.disabled=true;
-    try {
-      const result=await api("/api/admin/provider-sync",{method:"POST",body:JSON.stringify({})});
-      const added=Number((result.sync||{}).added||0);
-      toast(tr("providerSynced")+added);
-      await refreshAll();
-    } catch(err) { toast(err.message); }
-    finally { btn.disabled=false; }
-  });
-  $("adminCreateService").addEventListener("click",async()=>{
-    const input=$("adminNewService"),service=input.value.trim(),btn=$("adminCreateService");
-    if(!service){toast(lang==="dr"?"نام سرویس را وارد کنید":"Enter a service name");return;}
-    btn.disabled=true;
-    try{
-      await api("/api/admin/services",{method:"POST",body:JSON.stringify({service})});
-      input.value="";toast(lang==="dr"?"سرویس ساخته شد":"Service created");
-      adminData=await api("/api/admin/overview");await refreshAll();
-    }catch(err){toast(err.message);}
-    finally{btn.disabled=false;}
-  });
-  $("adminAddNumber").addEventListener("click",async()=>{
-    const service=$("adminService").value.trim(),country=$("adminCountry").value.trim(),number=$("adminNumber").value.trim();
-    const btn=$("adminAddNumber");if(!service||!country||!number){toast(lang==="dr"?"تمام خانه‌ها را تکمیل کنید":"Complete all fields first");return;}
-    btn.disabled=true;try{await api("/api/admin/number",{method:"POST",body:JSON.stringify({service,country,number,activate:$("adminActivate").checked})});$("adminNumber").value="";toast(tr("saved"));adminData=await api("/api/admin/overview");await refreshAll();}catch(err){toast(err.message);}finally{btn.disabled=false;}
-  });
-  $("getNumber").addEventListener("click",async()=>{
-    const service=selectedService,country=$("country").value;if(!service||!country)return;
-    const btn=$("getNumber");btn.disabled=true;btn.textContent=tr("requesting");
-    try {const result=await api("/api/number",{method:"POST",body:JSON.stringify({service,country})});toast(tr("success"));if(tg)tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred("success");await refreshAll();}
-    catch(err){toast(err.message);if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("error");}
-    finally{btn.textContent=tr("getNumber");btn.disabled=!$("country").value;}
-  });
-  setLang(lang);
-  refreshAll();
-  setInterval(()=>{if(document.visibilityState==="visible")refreshAll();},15000);
+      lang = localStorage.getItem("num_bot_lang") === "dr" ? "dr" : "en";
+    } catch (e) { lang = "en"; }
+
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+        if (tg.setHeaderColor) { tg.setHeaderColor("#080b14"); }
+        if (tg.setBackgroundColor) { tg.setBackgroundColor("#080b14"); }
+        if (tg.disableVerticalSwipes) { tg.disableVerticalSwipes(); }
+      } catch (e) { /* older clients */ }
+    }
+
+    bind();
+    document.getElementById("app").classList.add("ready");
+    setLang(lang);
+
+    if (!initData) {
+      showGate(t("restricted"), t("session_expired"), null);
+      return;
+    }
+
+    loadMe().then(function () {
+      var adminTabs = document.querySelectorAll('[data-tab="people"], [data-tab="settings"]');
+      adminTabs.forEach(function (tab) { tab.hidden = !state.isAdmin; });
+      document.querySelectorAll("[data-admin-only]").forEach(function (el) { el.hidden = !state.isAdmin; });
+
+      var jobs = [loadCatalog(), loadSessions()];
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
+      return Promise.all(jobs);
+    }).catch(function (err) {
+      if (err.payload && err.payload.join_required) {
+        showGate(t("restricted"), err.message, err.payload.channels || []);
+        return;
+      }
+      if (err.status === 401 || err.status === 403) {
+        showGate(t("restricted"), err.message, null);
+        return;
+      }
+      showGate(t("failed"), err.message || t("failed"), null);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
 })();
 </script>
 </body>

@@ -46,14 +46,32 @@ def close_button(lang: str | None = None, label: str | None = None) -> InlineKey
 
 
 def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
-    # Compact green dashboard inspired by the supplied bot reference:
-    # the main number action is prominent, with history and related tools grouped below.
+    """Main menu: one primary action, then paired rows of related tools.
+
+    Layout rules, so the menu stays readable on a phone:
+    * the number request is the only full-width row (the primary job of the bot);
+    * wallet actions sit together, history sits next to the number tools;
+    * personalisation and help share a row, and announcements are last;
+    * the admin panel is a separate, visually distinct row at the bottom.
+    """
     rows = [
         [_custom_button("menu_numbers", lang, t(lang, "menu_numbers"), "success")],
-        [_custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "success")],
-        [_custom_button("menu_withdraw", lang, t(lang, "menu_withdraw"), "success"), _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "success")],
-        [_custom_button("menu_points", lang, t(lang, "menu_points"), "success"), _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success")],
-        [_custom_button("menu_language", lang, t(lang, "menu_language"), "success"), _custom_button("menu_support", lang, t(lang, "menu_support"), "success")],
+        [
+            _custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "primary"),
+            _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "primary"),
+        ],
+        [
+            _custom_button("menu_points", lang, t(lang, "menu_points"), "success"),
+            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success"),
+        ],
+        [
+            _custom_button("menu_withdraw", lang, t(lang, "menu_withdraw"), "primary"),
+            _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
+        ],
+        [
+            _custom_button("menu_language", lang, t(lang, "menu_language"), "primary"),
+            _custom_button("menu_support", lang, t(lang, "menu_support"), "primary"),
+        ],
         [_custom_button("menu_about", lang, t(lang, "menu_about"), "primary")],
     ]
     if admin:
@@ -62,12 +80,11 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
 
 
 def wallet_keyboard(lang: str | None) -> ReplyKeyboardMarkup:
-    """Keep all Buy Coin actions together, with a clear way back."""
+    """Buy Coin actions: earn first, then move coins, then leave the section."""
     return ReplyKeyboardMarkup(
         [
+            [kb(t(lang, "menu_daily_points"), "success"), kb(t(lang, "menu_invite"), "success")],
             [kb(t(lang, "menu_send_points"), "primary")],
-            [kb(t(lang, "menu_invite"), "success")],
-            [kb(t(lang, "menu_daily_points"), "success")],
             [kb(t(lang, "menu_wallet_back"), "danger")],
         ],
         resize_keyboard=True,

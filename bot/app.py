@@ -42,7 +42,13 @@ async def _post_init(app: Application) -> None:
     apply_button_customizations(button_customizations)
     await db.ensure_owner_points(settings.owner_id, 100000)
     await app.bot.set_my_commands(
-        [BotCommand("start", "Start / menu"), BotCommand("app", "Open Mini App"), BotCommand("help", "Help"), BotCommand("cancel", "Cancel current action")]
+        [
+            BotCommand("start", "Start / menu"),
+            BotCommand("app", "Open Mini App"),
+            BotCommand("help", "Help"),
+            BotCommand("admin", "Admin panel"),
+            BotCommand("cancel", "Cancel current action"),
+        ]
     )
     me = await app.bot.get_me()
     log.info("Started as @%s (db: %s)", me.username, settings.db_path)

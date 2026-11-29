@@ -9,7 +9,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "en": {
         "choose_lang": "Please choose your language:",
         "lang_changed": "✅ Language updated.",
-        "welcome": "┏━━━━━━━━━━━━━━┓\n      📊 <b>NUMBER BOT</b>\n┗━━━━━━━━━━━━━━┛\n🚀 Welcome to Number &amp; OTP Service\n──────────────\n✅ Choose an option below\nto continue using the bot.\n──────────────\n💎 Premium OTP Service",
+        "welcome": "<b>Number &amp; OTP</b>\n━━━━━━━━━━━━━━\n🚀 Premium numbers with instant OTP delivery.\n\n📲 <b>Get number</b> — pick a service and country\n📋 <b>My history</b> — numbers and the codes they received\n🪙 <b>Buy Coin</b> — balance, daily reward and transfers\n🎁 <b>Invite friends</b> — 10 Buy Coin per valid invite\n\nUse the buttons below to continue.",
         "menu_profile": "👤 Profile",
         "menu_invite": "🎁 Invite friends",
         "menu_support": "❓ Help",
@@ -81,7 +81,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "dr": {
         "choose_lang": "لطفاً زبان خود را انتخاب کنید:",
         "lang_changed": "✅ زبان تغییر کرد.",
-        "welcome": "┏━━━━━━━━━━━━━━┓\n      📊 <b>NUMBER BOT</b>\n┗━━━━━━━━━━━━━━┛\n🚀 به سرویس شماره و OTP خوش آمدید\n──────────────\n✅ برای ادامه، یکی از گزینه‌های\nزیر را انتخاب کنید.\n──────────────\n💎 سرویس پریمیوم OTP",
+        "welcome": "<b>شماره و OTP</b>\n━━━━━━━━━━━━━━\n🚀 شمارهٔ پریمیوم با دریافت فوری کد تأیید.\n\n📲 <b>دریافت شماره</b> — سرویس و کشور را انتخاب کنید\n📋 <b>تاریخچهٔ من</b> — شماره‌ها و کدهای دریافتی\n🪙 <b>بای‌کوین</b> — موجودی، پاداش روزانه و انتقال\n🎁 <b>دعوت دوستان</b> — برای هر دعوت معتبر ۱۰ بای‌کوین\n\nبرای ادامه از دکمه‌های زیر استفاده کنید.",
         "menu_profile": "👤 پروفایل",
         "menu_invite": "🎁 دعوت دوستان",
         "menu_support": "❓ راهنما",
