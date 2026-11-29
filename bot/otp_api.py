@@ -13,6 +13,9 @@ README documents the 30-second polling behaviour. It now provides:
   polling loop and the KSI webhook in ``bot/miniapp.py``: template render,
   copyable code button, live "WAITING OTP" status edit and a Nexus-style
   mirror post to the configured OTP channel.
+* ``send_waiting_status(...)``   - the live WAITING-OTP status card users get
+  right after a number is assigned; edited in place when the SMS arrives.
+* ``announce_new_stock(...)``    - Nexus-style NEW STOCK ADDED announcement.
 * ``start_polling(app)``         - background task started from
   ``bot/app.py::_post_init`` and cancelled in ``_post_shutdown``.
 * ``/setotpchannel``             - owner/admin command that configures the
@@ -325,6 +328,59 @@ async def deliver_otp(bot, db, number: str, message: str, received: str, source:
 
     await _mirror(bot, db, service, country, clean_number, code, received, clean_message)
     return delivered
+
+
+async def send_waiting_status(bot, chat_id: int, service: str, country: str, number: str) -> None:
+    """Send the live 'WAITING OTP' status card (Nexus-style) and register it.
+
+    When deliver_otp() later receives the SMS for this number, every status
+    card registered here is edited in place into 'OTP received' with the
+    copyable-code button.
+    """
+    _, flag = country_style(country)
+    text = (
+        f"{flag} <b>{html.escape(str(service))}</b> \u2014 {html.escape(str(country))}\n"
+        f"\U0001F4DE <code>{html.escape(str(number))}</code>\n"
+        "\u23F3 <b>WAITING OTP......</b> / \u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u06A9\u062F \u062A\u0623\u06CC\u06CC\u062F"
+    )
+    try:
+        msg = await bot.send_message(chat_id=chat_id, text=text)
+    except TelegramError:
+        return
+    WAITING.register(number, msg.chat_id, msg.message_id)
+
+
+async def announce_new_stock(bot, db, service: str, country: str, quantity: int) -> None:
+    """Nexus-style 'NEW STOCK ADDED' announcement to the OTP mirror channel."""
+    target = await _mirror_target(db)
+    if not target:
+        return
+    chat_ref: int | str = target
+    if target.lstrip("-").isdigit():
+        chat_ref = int(target)
+    iso, flag = country_style(country)
+    bot_username = ""
+    try:
+        bot_username = (await bot.get_me()).username or ""
+    except TelegramError:
+        pass
+    rows = []
+    if bot_username:
+        rows.append([InlineKeyboardButton(f"{flag} \U0001F916 Number Bot", url=f"https://t.me/{bot_username}")])
+    text = (
+        "\U0001F514 <b>NEW STOCK ADDED</b> / \u0627\u0646\u0628\u0627\u0631 \u062C\u062F\u06CC\u062F \u0627\u0636\u0627\u0641\u0647 \u0634\u062F\n\n"
+        f"\U0001F310 COUNTRY / \u06A9\u0634\u0648\u0631: {flag} <b>{html.escape(str(country))}</b> ({iso})\n"
+        f"\U0001F4F1 SERVICE / \u0633\u0631\u0648\u06CC\u0633: {service_icon(service)} <b>{html.escape(str(service))}</b>\n"
+        f"\U0001F4C8 QUANTITY / \u062A\u0639\u062F\u0627\u062F: <b>{quantity}</b>"
+    )
+    try:
+        await bot.send_message(
+            chat_id=chat_ref,
+            text=text,
+            reply_markup=InlineKeyboardMarkup(rows) if rows else None,
+        )
+    except TelegramError as exc:
+        log.warning("Stock announcement to %s failed: %s", target, exc)
 
 
 # ------------------------------------------------------------------ provider HTTP

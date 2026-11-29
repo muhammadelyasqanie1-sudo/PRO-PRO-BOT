@@ -450,6 +450,14 @@ async def admin_add_number(request: web.Request) -> web.Response:
         active = {name.casefold() for name in await db.list_active_services()}
         if service.casefold() not in active:
             await db.toggle_service_active(service)
+    # Nexus-style stock announcement to the configured OTP mirror channel.
+    try:
+        from .otp_api import announce_new_stock
+        asyncio.create_task(announce_new_stock(
+            request.app["telegram_app"].bot, db, service, country, 1
+        ))
+    except Exception:
+        log.warning("Stock announcement could not be scheduled.")
     return _json({"ok": True, "message": "Number added to inventory.", "number": number}, 201)
 
 

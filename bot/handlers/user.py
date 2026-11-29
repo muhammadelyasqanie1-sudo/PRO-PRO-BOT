@@ -9,6 +9,7 @@ from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 from .. import membership
+from ..otp_api import send_waiting_status
 from ..i18n import LANGUAGE_NAMES, MENU_LOOKUP, t, t_all
 from ..keyboards import (
     close_button,
@@ -214,10 +215,7 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
                 reply_markup=wallet_keyboard(lang),
             )
         else:
-            await msg.reply_text(
-                t(lang, "daily_claim_used", balance=balance),
-                reply_markup=wallet_keyboard(lang),
-            )
+            await msg.reply_text(t(lang, "daily_claim_used", balance=balance), reply_markup=wallet_keyboard(lang))
     elif key == "menu_send_points":
         context.user_data["state"] = "points_transfer_target"
         await msg.reply_text(t(lang, "send_points_prompt"), reply_markup=wallet_keyboard(lang))
@@ -494,6 +492,9 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         if otp_link.startswith("https://t.me/"):
             buttons.insert(len(assigned), [ib("📢 " + ("OTP Channel" if lang == "en" else "کانال کدها"), "primary", url=otp_link)])
         await q.message.reply_text(message_text, reply_markup=InlineKeyboardMarkup(buttons))
+        # Live WAITING-OTP status cards; edited in place when the SMS arrives.
+        for item in assigned:
+            await send_waiting_status(context.bot, q.message.chat_id, service, item["country"], item["number"])
         return
 
     if len(data) >= 3 and data[1] == "operator":
@@ -534,6 +535,8 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         if otp_link.startswith("https://t.me/"):
             buttons.insert(len(assigned), [ib("📢 OTP Channel", "primary", url=otp_link)])
         await q.message.reply_text("🎉 Assigned numbers: " + str(len(assigned)) + "\n\n" + "\n".join(blocks), reply_markup=InlineKeyboardMarkup(buttons))
+        for item in assigned:
+            await send_waiting_status(context.bot, q.message.chat_id, service, item["country"], item["number"])
         return
 
     if len(data) >= 2 and data[1] == "get":
@@ -586,6 +589,8 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         if otp_link.startswith("https://t.me/"):
             buttons.insert(len(assigned), [ib("📢 " + ("OTP Channel" if lang == "en" else "کانال کدها"), "primary", url=otp_link)])
         await q.message.reply_text(message_text, reply_markup=InlineKeyboardMarkup(buttons))
+        for item in assigned:
+            await send_waiting_status(context.bot, q.message.chat_id, service, item["country"], item["number"])
         return
 
     # Compatibility for older inline buttons sent before this update.
