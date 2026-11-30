@@ -15,6 +15,8 @@ from aiohttp import web
 from telegram import Bot, MenuButtonWebApp, WebAppInfo
 from telegram.error import TelegramError
 
+from .otp_webhook import register_otp_webhook_routes
+
 log = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parent.parent / "webapp"
 MAX_INIT_AGE_SECONDS = 60 * 60 * 24
@@ -563,7 +565,7 @@ async def ksi_webhook(request: web.Request) -> web.Response:
 
     if assigned:
         import re
-        match = re.search(r"(?<!\\d)(\\d{3}-\\d{3}|\\d{4,8})(?!\\d)", message)
+        match = re.search(r"(?<!\d)(\d{3}-\d{3}|\d{4,8})(?![\d-])", message)
         code = match.group(1) if match else "not detected"
         country = str(data.get("country") or data.get("country_name") or data.get("range_name") or "N/A")
         values = {
@@ -611,6 +613,7 @@ async def start_web_server(telegram_app) -> web.AppRunner | None:
     server.router.add_get("/", index)
     server.router.add_get("/health", health)
     server.router.add_post("/webhooks/ksiiprn", ksi_webhook)
+    register_otp_webhook_routes(server)  # instant OTP webhook (Augestel / KSI / generic)
     server.router.add_get("/api/me", me)
     server.router.add_get("/api/catalog", catalog)
     server.router.add_get("/api/sessions", sessions)
