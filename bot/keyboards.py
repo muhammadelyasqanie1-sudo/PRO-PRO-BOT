@@ -51,7 +51,7 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
     Layout rules, so the menu stays readable on a phone:
     * the number request is the only full-width row (the primary job of the bot);
     * wallet actions sit together, history sits next to the number tools;
-    * personalisation and help share a row, and announcements are last;
+    * help and the official channel sit together, before language settings;
     * the admin panel is a separate, visually distinct row at the bottom.
     """
     rows = [
@@ -65,12 +65,12 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
             _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
         ],
         [
-            _custom_button("menu_language", lang, t(lang, "menu_language"), "primary"),
-            _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "primary"),
-        ],
-        [
             _custom_button("menu_support", lang, t(lang, "menu_support"), "primary"),
             _custom_button("menu_about", lang, t(lang, "menu_about"), "primary"),
+        ],
+        [
+            _custom_button("menu_language", lang, t(lang, "menu_language"), "primary"),
+            _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "primary"),
         ],
     ]
     if admin:
