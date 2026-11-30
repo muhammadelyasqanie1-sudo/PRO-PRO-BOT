@@ -17,19 +17,28 @@ from telegram.ext import (
     filters,
 )
 
+from .analytics import AnalyticsStore
+from .backup import BackupService
 from .config import Settings, load_settings
-from .db import Database
+from .db_factory import open_database
 from .guards import guard
 from .handlers import admin, router, user
+from .logging_setup import setup_logging
 from .miniapp import start_web_server
+from .ratelimit import rate_limit_guard
+from .tickets import TicketStore
+from . import analytics as analytics_handlers
+from . import stars as stars_handlers
+from . import tickets as tickets_handlers
+from . import animated_emoji
 
 log = logging.getLogger("bot")
 
 
 async def _post_init(app: Application) -> None:
     settings: Settings = app.bot_data["settings"]
-    db = Database(settings.db_path)
-    await db.connect()
+    # PostgreSQL when DATABASE_URL is set, otherwise the classic SQLite file.
+    db = await open_database(settings)
     app.bot_data["db"] = db
     import json
     from .keyboards import set_button_customizations
@@ -41,20 +50,43 @@ async def _post_init(app: Application) -> None:
     set_button_customizations(button_customizations)
     apply_button_customizations(button_customizations)
     await db.ensure_owner_points(settings.owner_id, 100000)
+
+    analytics = AnalyticsStore(db)
+    await analytics.init()
+    app.bot_data["analytics"] = analytics
+    tickets = TicketStore(db)
+    await tickets.init()
+    app.bot_data["tickets"] = tickets
+
+    backup = BackupService(db)
+    await backup.start()
+    app.bot_data["backup"] = backup
+
     await app.bot.set_my_commands(
-        [BotCommand("start", "Start / menu"), BotCommand("app", "Open Mini App"), BotCommand("help", "Help"), BotCommand("cancel", "Cancel current action")]
+        [
+            BotCommand("start", "Start / menu"),
+            BotCommand("app", "Open Mini App"),
+            BotCommand("buy", "Buy Coin (Telegram Stars)"),
+            BotCommand("ticket", "Support ticket"),
+            BotCommand("help", "Help"),
+            BotCommand("cancel", "Cancel current action"),
+        ]
     )
     me = await app.bot.get_me()
-    log.info("Started as @%s (db: %s)", me.username, settings.db_path)
+    engine = "PostgreSQL" if getattr(db, "dialect", "sqlite") == "postgres" else "SQLite"
+    log.info("Started as @%s (db engine: %s)", me.username, engine)
     # The Mini App and Telegram bot share the same database and process.
     app.bot_data["miniapp_runner"] = await start_web_server(app)
 
 
 async def _post_shutdown(app: Application) -> None:
+    backup: BackupService | None = app.bot_data.get("backup")
+    if backup:
+        await backup.stop()
     runner = app.bot_data.get("miniapp_runner")
     if runner:
         await runner.cleanup()
-    db: Database | None = app.bot_data.get("db")
+    db = app.bot_data.get("db")
     if db:
         await db.close()
 
@@ -67,7 +99,6 @@ async def open_mini_app(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     """Offer the admin console only to the owner and configured admins."""
     import os
     from .utils import is_admin
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
     if not await is_admin(context, update.effective_user.id):
         await update.effective_message.reply_text("This Mini App is available only to the bot owner and administrators.")
@@ -104,6 +135,9 @@ def build_application(settings: Settings) -> Application:
     app.bot_data["settings"] = settings
 
     private = filters.ChatType.PRIVATE
+    # Flood protection runs before everything (group -2), then the
+    # registration / ban / maintenance guard (group -1).
+    app.add_handler(TypeHandler(Update, rate_limit_guard), group=-2)
     app.add_handler(TypeHandler(Update, guard), group=-1)  # runs first for every update
 
     app.add_handler(CommandHandler("start", user.start, filters=private))
@@ -111,6 +145,13 @@ def build_application(settings: Settings) -> Application:
     app.add_handler(CommandHandler("cancel", user.cancel, filters=private))
     app.add_handler(CommandHandler("admin", admin.open_panel, filters=private))
     app.add_handler(CommandHandler("app", open_mini_app, filters=private))
+
+    # Feature modules register their own commands/handlers; they must be added
+    # before the generic router so e.g. successful Stars payments never reach it.
+    stars_handlers.register(app)
+    tickets_handlers.register(app)
+    analytics_handlers.register(app)
+    animated_emoji.register(app)
 
     app.add_handler(CallbackQueryHandler(user.on_verify, pattern=r"^verify_join$"))
     app.add_handler(CallbackQueryHandler(user.on_set_language, pattern=r"^(setlang|lang):"))
@@ -127,11 +168,7 @@ def build_application(settings: Settings) -> Application:
 
 def main() -> None:
     settings = load_settings()
-    logging.basicConfig(
-        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-        level=getattr(logging, settings.log_level, logging.INFO),
-    )
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # keeps the bot token out of the logs
+    setup_logging(settings.log_level)  # LOG_FORMAT=json switches to structured logs
     # Python 3.14 no longer guarantees a current event loop in the main thread.
     # python-telegram-bot's run_polling() expects one to exist before it starts.
     try:

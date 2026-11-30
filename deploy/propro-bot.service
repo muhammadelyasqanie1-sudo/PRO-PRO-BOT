@@ -1,0 +1,40 @@
+# PRO+PRO Bot — systemd unit
+# Installed by deploy/setup-vps.sh (or manually into /etc/systemd/system/).
+# Journal follows LOG_FORMAT: journald accepts both text and single-line JSON.
+[Unit]
+Description=PRO+PRO Telegram bot (Mini App + OTP webhooks)
+Documentation=https://github.com/muhammadelyasqanie1-sudo/PRO-PRO-BOT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=__APP_DIR__/.env
+# Railway-style PORT for the aiohttp Mini App / webhook server (see bot/miniapp.py)
+Environment=WEB_HOST=0.0.0.0
+Environment=WEB_PORT=8080
+ExecStart=__APP_DIR__/.venv/bin/python -m bot
+Restart=always
+RestartSec=5
+# Crash-loop safety: give up after 5 fast failures in 300s (systemd then cools down)
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ReadWritePaths=__APP_DIR__/data
+LimitNOFILE=65536
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=propro-bot
+
+[Install]
+WantedBy=multi-user.target

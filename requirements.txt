@@ -3,3 +3,7 @@ aiosqlite==0.20.0
 python-dotenv==1.0.1
 requests==2.32.5
 aiohttp>=3.10,<4
+# PostgreSQL-ready DB layer (only needed when DATABASE_URL is set)
+asyncpg>=0.29,<0.31
+# Chart analytics (PNG rendering); the bot falls back to text charts without it
+matplotlib>=3.8
