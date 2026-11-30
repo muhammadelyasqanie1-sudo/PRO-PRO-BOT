@@ -5,11 +5,38 @@ DEFAULT_LANG = "en"
 
 LANGUAGE_NAMES = {"en": "🇺🇸 English", "dr": "🇦🇫 دری"}
 
+# Card template used for OTP delivery until an admin saves a custom one.
+# Placeholders: {service} {country} {number} {code} {time} {language} {message}
+DEFAULT_OTP_TEMPLATE = (
+    "🔐  <b>NEW CODE RECEIVED</b>\n"
+    "<i>{service} · {country}</i>\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "<blockquote><b>{code}</b>\n"
+    "tap the button below to copy</blockquote>\n"
+    "📞  <code>{number}</code>\n"
+    "🕒  {time}\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "<blockquote expandable><pre>{message}</pre></blockquote>\n"
+    "<i>Never share this code with anyone.</i>"
+)
+
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
         "choose_lang": "Please choose your language:",
         "lang_changed": "✅ Language updated.",
-        "welcome": "👋  <b>Welcome, {name}</b>\n<i>Numbers &amp; OTP · instant delivery</i>\n━━━━━━━━━━━━━━━━━━\n\n📲 <b>Get a number</b> — pick the service and country\n📋 <b>My history</b> — numbers and the codes they received\n🪙 <b>Buy Coin</b> — balance, daily reward, transfers\n🎁 <b>Invite friends</b> — 10 Buy Coin per valid invite\n\n━━━━━━━━━━━━━━━━━━\n<i>Pick an option from the menu below.</i>",
+        "welcome": (
+            "🪄  <b>NUM BOT</b>\n"
+            "<i>Numbers &amp; OTP · delivered in seconds</i>\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "👋  Welcome back, <b>{name}</b>\n"
+            "<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n"
+            "🎯  <b>READY IN 3 TAPS</b>\n"
+            "1️⃣  Pick a service\n"
+            "2️⃣  Pick a country\n"
+            "3️⃣  Get your number\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "<i>Automatic, around the clock · pick an option below</i>"
+        ),
         "menu_profile": "👤 Profile",
         "menu_invite": "🎁 Invite friends",
         "menu_support": "❓ Help",
@@ -38,19 +65,38 @@ STRINGS: dict[str, dict[str, str]] = {
         "twofa_soon": "🔐 <b>2FA ONLINE</b>\n━━━━━━━━━━━━━━━━━━\n⏳ This feature is coming soon.",
         "withdraw_note": "💸 <b>WITHDRAWAL</b>\nWithdrawals are not enabled yet. Buy Coin are in-bot points for now.",
         "profile": (
-            "👤  <b>YOUR PROFILE</b>\n"
+            "👤  <b>PROFILE</b>\n"
+            "<i>Your account at a glance</i>\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "🆔  <code>{uid}</code>\n"
-            "🏷  {name}\n"
+            "<b>{name}</b>\n"
+            "<blockquote>🆔  <code>{uid}</code>\n"
             "🌐  {username}\n"
-            "🗣  {language}\n"
-            "━━━━━━━━━━━━━━━━━━\n"
-            "👥 Friends invited   <b>{referrals}</b>\n"
-            "🪙 Buy Coin          <b>{points}</b>\n"
-            "📅 Joined            {joined}"
+            "🗣  {language}</blockquote>\n"
+            "🏅  <b>{rank}</b>  ·  {level}\n"
+            "{progress}  {percent}%\n"
+            "👥  Friends   <b>{referrals}</b>\n"
+            "🪙  Buy Coin  <b>{points}</b>\n"
+            "📅  Member since  {joined}\n"
+            "━━━━━━━━━━━━━━━━━━"
         ),
+        "level": "Level {level}",
+        "rank_1": "🥉 Rookie",
+        "rank_2": "🥈 Regular",
+        "rank_3": "🥇 Pro",
+        "rank_4": "💎 Elite",
+        "rank_5": "👑 Legend",
         "invite": "🎁 <b>Invite friends</b>\n\nShare your personal link:\n{link}\n\nFriends invited: <b>{referrals}</b>\n⭐ Points earned: <b>{points}</b> (10 points per valid invite)",
-        "points": "🪙  <b>BUY COIN WALLET</b>\n━━━━━━━━━━━━━━━━━━\n💰 Balance   <b>{points}</b>\n━━━━━━━━━━━━━━━━━━\nYou earn 10 Buy Coin for every valid new user you invite.",
+        "points": (
+            "🪙  <b>BUY COIN WALLET</b>\n"
+            "<i>Earn · transfer · track</i>\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "<blockquote>💰  <b>{points}</b>\n"
+            "Buy Coin available</blockquote>"
+        ),
+        "activity_title": "📜  <b>RECENT ACTIVITY</b>",
+        "activity_empty": "No activity yet — invite a friend to start earning.",
+        "wallet_tip": "💡  Invite a friend → <b>+{per}</b> Buy Coin each",
+        "copy": "Copy",
         "send_points_prompt": "🔁 <b>Transfer Buy Coin</b>\n\nSend the recipient Telegram ID:",
         "send_points_amount": "Recipient: <code>{uid}</code>\nYour Buy Coin balance: <b>{points}</b>\n\nNow send the whole number of points to transfer, or /cancel.",
         "send_points_success": "✅ Transferred <b>{amount}</b> Buy Coin to <code>{uid}</code>.",
@@ -70,20 +116,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "Please use the menu buttons below.",
         "cancelled": "Cancelled.",
         "no_numbers": "No numbers are available right now. Please try again later.",
-        "choose_number_service": "📲  <b>GET A NUMBER</b>\n<i>Step 1 · choose the service</i>\n━━━━━━━━━━━━━━━━━━",
-        "choose_number_country": "🌍  <b>{service}</b>\n<i>Step 2 · choose the country</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_service": "📲  <b>GET A NUMBER</b>\n<i>Step 1 of 2 · choose a service</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_country": "🌍  <b>{service}</b>\n<i>Step 2 of 2 · choose a country</i>\n━━━━━━━━━━━━━━━━━━",
         "confirm_get_number": "🌍 Country: <b>{country}</b>\nPress the button below to get up to two numbers.",
         "get_number_button": "📲 Get number",
         "number_cooldown": "⏳ Please wait {seconds} second(s) before requesting another number.",
         "number_added": "Number added to your session:\nService: <b>{service}</b>\nCountry: <b>{country}</b>\nNumber: <code>{number}</code>\n\nWaiting for the OTP from the provider. It will be sent here when received.",
-        "sessions_title": "📋  <b>YOUR NUMBERS</b>\n<i>Numbers assigned to you and their codes</i>\n━━━━━━━━━━━━━━━━━━",
-        "sessions_empty": "You have no assigned numbers yet. Choose GET NUMBER to start.",
-        "session_item": "🟢  <b>{service}</b> · {country}\n<code>{number}</code>\n🕒 {created}\n{otp_line}",
-        "assigned_title": "Numbers ready",
+        "sessions_title": "📋  <b>YOUR NUMBERS</b>\n<i>Newest first · tap a button below to copy</i>\n━━━━━━━━━━━━━━━━━━",
+        "sessions_empty": "No numbers yet — tap 📲 Get Number to start.",
+        "session_item": "{flag}  <b>{service}</b>  ·  {country}\n<code>{number}</code>\n{otp_line}\n<i>🕒  {created}</i>",
+        "assigned_title": "Your numbers are ready",
         "assigned_count": "{count} number(s) · {service}",
-        "assigned_waiting": "⏳ waiting for the code",
-        "assigned_footer": "The code shows up here the moment it arrives.",
-        "assigned_change": "🔄 Change numbers (10s)",
+        "assigned_waiting": "⏳ waiting for the code — it lands here automatically",
+        "assigned_footer": "Keep this chat open; the code appears the moment it arrives.",
+        "assigned_change": "🔄 Get new numbers (10s)",
         "assigned_back_countries": "⬅️ Countries",
         "assigned_back_services": "⬅️ Services",
         "assigned_otp_channel": "OTP channel",
@@ -91,7 +137,19 @@ STRINGS: dict[str, dict[str, str]] = {
     "dr": {
         "choose_lang": "لطفاً زبان خود را انتخاب کنید:",
         "lang_changed": "✅ زبان تغییر کرد.",
-        "welcome": "👋  <b>خوش آمدید، {name}</b>\n<i>شماره و کد تأیید · تحویل فوری</i>\n━━━━━━━━━━━━━━━━━━\n\n📲 <b>دریافت شماره</b> — سرویس و کشور را انتخاب کنید\n📋 <b>تاریخچهٔ من</b> — شماره‌ها و کدهای دریافتی\n🪙 <b>بای‌کوین</b> — موجودی، پاداش روزانه و انتقال\n🎁 <b>دعوت دوستان</b> — برای هر دعوت معتبر ۱۰ بای‌کوین\n\n━━━━━━━━━━━━━━━━━━\n<i>یکی از گزینه‌های منوی زیر را انتخاب کنید.</i>",
+        "welcome": (
+            "🪄  <b>نوم بات</b>\n"
+            "<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "👋  خوش آمدید، <b>{name}</b>\n"
+            "<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n"
+            "🎯  <b>در ۳ گام آماده شوید</b>\n"
+            "1️⃣  سرویس را انتخاب کنید\n"
+            "2️⃣  کشور را انتخاب کنید\n"
+            "3️⃣  شماره بگیرید\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "<i>تمام‌خودکار، ۲۴ ساعته · یک گزینه از منوی زیر انتخاب کنید</i>"
+        ),
         "menu_profile": "👤 پروفایل",
         "menu_invite": "🎁 دعوت دوستان",
         "menu_support": "❓ راهنما",
@@ -120,19 +178,38 @@ STRINGS: dict[str, dict[str, str]] = {
         "twofa_soon": "🔐 <b>2FA ONLINE</b>\n━━━━━━━━━━━━━━━━━━\n⏳ این بخش به‌زودی فعال می‌شود.",
         "withdraw_note": "💸 <b>برداشت</b>\nبرداشت هنوز فعال نیست. فعلاً بای‌کوین امتیاز داخل ربات است.",
         "profile": (
-            "👤  <b>پروفایل شما</b>\n"
+            "👤  <b>پروفایل</b>\n"
+            "<i>حساب شما در یک نگاه</i>\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "🆔  <code>{uid}</code>\n"
-            "🏷  {name}\n"
+            "<b>{name}</b>\n"
+            "<blockquote>🆔  <code>{uid}</code>\n"
             "🌐  {username}\n"
-            "🗣  {language}\n"
-            "━━━━━━━━━━━━━━━━━━\n"
-            "👥 دوستان دعوت‌شده   <b>{referrals}</b>\n"
-            "🪙 بای‌کوین          <b>{points}</b>\n"
-            "📅 تاریخ عضویت       {joined}"
+            "🗣  {language}</blockquote>\n"
+            "🏅  <b>{rank}</b>  ·  {level}\n"
+            "{progress}  {percent}%\n"
+            "👥  دوستان   <b>{referrals}</b>\n"
+            "🪙  بای‌کوین  <b>{points}</b>\n"
+            "📅  عضو از  {joined}\n"
+            "━━━━━━━━━━━━━━━━━━"
         ),
+        "level": "سطح {level}",
+        "rank_1": "🥉 تازه‌کار",
+        "rank_2": "🥈 فعال",
+        "rank_3": "🥇 حرفه‌ای",
+        "rank_4": "💎 نخبه",
+        "rank_5": "👑 اسطوره",
         "invite": "🎁 <b>دعوت دوستان</b>\n\nلینک اختصاصی شما:\n{link}\n\nدوستان دعوت‌شده: <b>{referrals}</b>\n⭐ امتیاز کسب‌شده: <b>{points}</b> (برای هر دعوت معتبر ۱۰ امتیاز)",
-        "points": "🪙  <b>کیف پول بای‌کوین</b>\n━━━━━━━━━━━━━━━━━━\n💰 موجودی   <b>{points}</b>\n━━━━━━━━━━━━━━━━━━\nبرای هر کاربر جدیدی که با لینک شما عضو شود، ۱۰ بای‌کوین می‌گیرید.",
+        "points": (
+            "🪙  <b>کیف پول بای‌کوین</b>\n"
+            "<i>کسب · انتقال · پیگیری</i>\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            "<blockquote>💰  <b>{points}</b>\n"
+            "بای‌کوین در دسترس</blockquote>"
+        ),
+        "activity_title": "📜  <b>تراکنش‌های اخیر</b>",
+        "activity_empty": "هنوز تراکنشی نیست — با دعوت یک دوست شروع کنید.",
+        "wallet_tip": "💡  دوست خود را دعوت کنید → برای هر نفر <b>+{per}</b> بای‌کوین",
+        "copy": "کاپی",
         "send_points_prompt": "🔁 <b>انتقال بای‌کوین</b>\n\nآی‌دی عددی تلگرام گیرنده را بفرستید:",
         "send_points_amount": "گیرنده: <code>{uid}</code>\nموجودی بای‌کوین شما: <b>{points}</b>\n\nحالا تعداد امتیاز صحیح را بفرستید، یا /cancel.",
         "send_points_success": "✅ تعداد <b>{amount}</b> بای‌کوین به <code>{uid}</code> انتقال یافت.",
@@ -152,20 +229,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "لطفاً از دکمه‌های منوی پایین استفاده کنید.",
         "cancelled": "لغو شد.",
         "no_numbers": "فعلاً شماره‌ای موجود نیست. لطفاً بعداً دوباره تلاش کنید.",
-        "choose_number_service": "📲  <b>دریافت شماره</b>\n<i>مرحله ۱ · سرویس را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
-        "choose_number_country": "🌍  <b>{service}</b>\n<i>مرحله ۲ · کشور را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_service": "📲  <b>دریافت شماره</b>\n<i>مرحله ۱ از ۲ · سرویس را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_country": "🌍  <b>{service}</b>\n<i>مرحله ۲ از ۲ · کشور را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
         "confirm_get_number": "🌍 کشور: <b>{country}</b>\nبرای دریافت تا دو شماره، دکمهٔ زیر را بزنید.",
         "get_number_button": "📲 دریافت شماره",
         "number_cooldown": "⏳ لطفاً برای درخواست شمارهٔ بعدی {seconds} ثانیه صبر کنید.",
         "number_added": "شماره برای شما ثبت شد:\nسرویس: <b>{service}</b>\nکشور: <b>{country}</b>\nشماره: <code>{number}</code>\n\nمنتظر کد تأیید از ارائه‌دهنده باشید؛ پس از دریافت، همین‌جا فرستاده می‌شود.",
-        "sessions_title": "📋  <b>شماره‌های شما</b>\n<i>شماره‌های اختصاص‌یافته و کدهایشان</i>\n━━━━━━━━━━━━━━━━━━",
-        "sessions_empty": "هنوز شماره‌ای به شما اختصاص نیافته است. برای شروع روی GET NUMBER بزنید.",
-        "session_item": "🟢  <b>{service}</b> · {country}\n<code>{number}</code>\n🕒 {created}\n{otp_line}",
-        "assigned_title": "شماره‌های آماده",
+        "sessions_title": "📋  <b>شماره‌های شما</b>\n<i>جدیدترین اول · برای کاپی روی دکمه بزنید</i>\n━━━━━━━━━━━━━━━━━━",
+        "sessions_empty": "هنوز شماره‌ای ندارید — روی 📲 دریافت شماره بزنید.",
+        "session_item": "{flag}  <b>{service}</b>  ·  {country}\n<code>{number}</code>\n{otp_line}\n<i>🕒  {created}</i>",
+        "assigned_title": "شماره‌های شما آماده است",
         "assigned_count": "{count} شماره · {service}",
-        "assigned_waiting": "⏳ منتظر کد تأیید",
-        "assigned_footer": "کد به‌محض رسیدن، همین‌جا نمایش داده می‌شود.",
-        "assigned_change": "🔄 تغییر شماره‌ها (۱۰ ثانیه)",
+        "assigned_waiting": "⏳ منتظر کد — به‌محض رسیدن همین‌جا می‌آید",
+        "assigned_footer": "این چت را باز نگه دارید؛ کد به‌محض رسیدن نمایش داده می‌شود.",
+        "assigned_change": "🔄 شماره‌های جدید (۱۰ ثانیه)",
         "assigned_back_countries": "⬅️ کشورها",
         "assigned_back_services": "⬅️ سرویس‌ها",
         "assigned_otp_channel": "کانال کدها",

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import html
+import re
 import time
 
-from telegram import LinkPreviewOptions, Update
+from telegram import CopyTextButton, InlineKeyboardMarkup, LinkPreviewOptions, Update
 from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
@@ -20,7 +21,7 @@ from ..keyboards import (
     url_keyboard,
     wallet_keyboard,
 )
-from ..ui import THIN, WIDE, keycap
+from ..ui import THIN, WIDE, bar, keycap
 from ..utils import get_db, is_admin
 from . import admin as admin_handlers
 
@@ -86,10 +87,22 @@ def _assigned_payload(lang: str | None, service: str, assigned: list[dict], otp_
     return "\n".join(lines), InlineKeyboardMarkup(buttons)
 
 
+def _welcome_text(user, row: dict, lang: str) -> str:
+    """Welcome card with the person's live wallet and invite numbers."""
+    return t(
+        lang,
+        "welcome",
+        name=html.escape(user.first_name or ""),
+        points=int(row.get("points") or 0),
+        referrals=int(row.get("referrals") or 0),
+    )
+
+
 async def _show_welcome(update: Update, context: ContextTypes.DEFAULT_TYPE, lang: str) -> None:
     user = update.effective_user
+    row = await get_db(context).get_user(user.id) or {}
     await update.effective_message.reply_text(
-        t(lang, "welcome", name=html.escape(user.first_name or "")),
+        _welcome_text(user, row, lang),
         reply_markup=menu_keyboard(lang, await is_admin(context, user.id)),
     )
 
@@ -140,8 +153,9 @@ async def on_verify(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not lang:
         await q.message.chat.send_message(t_all("choose_lang"), reply_markup=language_keyboard("setlang"))
     else:
+        row = await get_db(context).get_user(user.id) or {}
         await q.message.chat.send_message(
-            t(lang, "welcome", name=html.escape(user.first_name or "")),
+            _welcome_text(user, row, lang),
             reply_markup=menu_keyboard(lang, await is_admin(context, user.id)),
         )
 
@@ -158,8 +172,9 @@ async def on_set_language(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await q.message.delete()
     except TelegramError:
         pass
+    row = await get_db(context).get_user(q.from_user.id) or {}
     await q.message.chat.send_message(
-        t(code, "welcome", name=html.escape(q.from_user.first_name or "")),
+        _welcome_text(q.from_user, row, code),
         reply_markup=menu_keyboard(code, await is_admin(context, q.from_user.id)),
     )
 
@@ -180,7 +195,10 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         key = "menu_daily_points"
 
     if key == "menu_profile":
-        username = f"@{user.username}" if user.username else "-"
+        username = f"@{user.username}" if user.username else "—"
+        points = int(row.get("points") or 0)
+        level = points // 100 + 1
+        percent = points % 100
         await msg.reply_text(
             t(
                 lang,
@@ -189,8 +207,12 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
                 name=html.escape(user.first_name or "-"),
                 username=html.escape(username),
                 language=LANGUAGE_NAMES.get(lang, lang),
+                rank=t(lang, f"rank_{min(level, 5)}"),
+                level=t(lang, "level", level=level),
+                progress=bar(percent),
+                percent=percent,
                 referrals=row["referrals"],
-                points=row.get("points", 0),
+                points=points,
                 joined=row["joined_at"][:10],
             )
         )
@@ -253,13 +275,18 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
                 label = "Buy Coin adjustment / تغییر بای‌کوین"
             else:
                 label = reason
-            arrow = "🟢 +" if delta > 0 else "🔴 "
-            lines.append(f"{arrow}{delta}  ·  {html.escape(label)}")
-        history_body = "\n".join(lines) if lines else "No Buy Coin transactions yet / هنوز تراکنش بای‌کوین ندارید."
+            if delta > 0:
+                mark = f"🟢  +{delta:,}"
+            elif delta < 0:
+                mark = f"🔴  −{abs(delta):,}"
+            else:
+                mark = "⚪  0"
+            lines.append(f"{mark}   ·   {html.escape(label)}")
+        history_body = "\n".join(lines) if lines else f"<i>{t(lang, 'activity_empty')}</i>"
         await msg.reply_text(
-            t(lang, "points", points=row.get("points", 0)) +
-            "\n📜 <b>Recent history</b> · <i>تاریخچهٔ اخیر</i>\n" + history_body +
-            "\n\n👇 <b>Choose an action</b>",
+            t(lang, "points", points=row.get("points", 0))
+            + "\n\n" + t(lang, "activity_title") + "\n" + history_body
+            + "\n" + WIDE + "\n" + t(lang, "wallet_tip", per=REFER_REWARD),
             reply_markup=wallet_keyboard(lang),
         )
     elif key == "menu_wallet_back":
@@ -288,7 +315,6 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         if not numbers:
             await msg.reply_text(t(lang, "no_numbers"))
         else:
-            from telegram import InlineKeyboardButton, InlineKeyboardMarkup
             # Provider-imported numbers use Any Service, so expose every active
             # service in the bot rather than displaying the internal stock label.
             if any(n["service"].casefold() == "any service" for n in numbers):
@@ -321,22 +347,43 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             digits = _digits(otp.get("number", ""))
             if digits in assigned_digits and digits not in otp_by_number:
                 otp_by_number[digits] = otp
-        blocks = [t(lang, "sessions_title")]
+        def _code(text: str) -> str:
+            match = re.search(r"(?<!\d)(\d{3}-\d{3}|\d{4,8})(?!\d)", str(text or ""))
+            return match.group(1) if match else ""
+
+        blocks = []
         for item in assigned:
             otp = otp_by_number.get(_digits(item["number"]))
             if otp:
-                otp_line = "🔐 Latest OTP: " + html.escape(str(otp["message"])[:250]) + "\n🕒 " + html.escape(str(otp["received_at"]))
+                found = _code(otp["message"])
+                seen = html.escape(str(otp["received_at"])[:16].replace("T", " "))
+                if found:
+                    otp_line = f"🔐  <b>Code</b>  <code>{html.escape(found)}</code>  ·  <i>{seen}</i>"
+                else:
+                    otp_line = f"🔐  <code>{html.escape(str(otp['message'])[:60])}</code>"
             else:
-                otp_line = "⏳ Waiting for OTP / منتظر کد تأیید"
+                otp_line = f"<i>{t(lang, 'assigned_waiting')}</i>"
             blocks.append(t(
                 lang, "session_item",
+                flag=country_flag(item["country"]),
                 service=html.escape(str(item["service"])),
                 country=html.escape(str(item["country"])),
                 number=html.escape(str(item["number"])),
                 created=html.escape(str(item["created_at"])[:16].replace("T", " ")),
                 otp_line=otp_line,
             ))
-        await msg.reply_text(("\n" + THIN + "\n").join(blocks))
+        buttons = [
+            ib(f"📋  {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"])))
+            for item in assigned
+        ]
+        rows = [buttons[index:index + 2] for index in range(0, len(buttons), 2)]
+        rows.append([close_button(lang)])
+        await msg.reply_text(
+            t(lang, "sessions_title")
+            + "\n" + ("\n" + THIN + "\n").join(blocks)
+            + "\n" + WIDE,
+            reply_markup=InlineKeyboardMarkup(rows),
+        )
     elif key == "menu_language":
         await msg.reply_text(t(lang, "choose_lang"), reply_markup=language_keyboard("lang"))
     elif key == "menu_admin":
@@ -370,12 +417,14 @@ def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_s
             row.append(ib(label[:60], "success", callback_data=f"number:{prefix}:{start + index}"))
         rows.append(row)
 
-    navigation = []
-    if start > 0:
-        navigation.append(ib("⬅️ Previous", "primary", callback_data=f"number:{prefix}_page:{page - 1}"))
-    if start + page_size < len(items):
-        navigation.append(ib("Next ➡️", "primary", callback_data=f"number:{prefix}_page:{page + 1}"))
-    if navigation:
+    pages = max(1, (len(items) + page_size - 1) // page_size)
+    if pages > 1:
+        navigation = []
+        if start > 0:
+            navigation.append(ib("⬅️", "primary", callback_data=f"number:{prefix}_page:{page - 1}"))
+        navigation.append(ib(f"{page + 1}/{pages}", "primary", callback_data=f"number:{prefix}_page:{page}"))
+        if start + page_size < len(items):
+            navigation.append(ib("➡️", "primary", callback_data=f"number:{prefix}_page:{page + 1}"))
         rows.append(navigation)
     rows.append([close_button(label="Close")])
     return InlineKeyboardMarkup(rows)

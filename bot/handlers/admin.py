@@ -10,6 +10,7 @@ from telegram.constants import ChatMemberStatus
 from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 from telegram.ext import ContextTypes
 
+from ..i18n import DEFAULT_OTP_TEMPLATE
 from ..keyboards import admin_panel_keyboard, back_keyboard, confirm_broadcast_keyboard
 from ..utils import get_db, get_settings, is_admin, is_owner, valid_url
 
@@ -132,7 +133,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     elif action in ("user_info", "ban", "unban", "ch_add", "support", "official", "broadcast", "otp_template", "otp_buttons"):
         context.user_data["state"] = action
         if action == "otp_template":
-            current = await db.get_setting("otp_template", "🔐 <b>NUM BOT</b>\n📱 {service}\n🌍 {country}\n📞 <code>{number}</code>\n🔢 Code: <code>{code}</code>\n🕒 {time}\n🗣 {language}\n<pre>{message}</pre>")
+            current = await db.get_setting("otp_template", DEFAULT_OTP_TEMPLATE)
             await _edit(q, "📝 <b>Edit OTP message</b>\nSend the full template. Placeholders: {service}, {country}, {number}, {code}, {time}, {language}, {message}. Must include {number} and {code}.\n\nCurrent template:\n" + esc(current), back_keyboard())
         elif action == "otp_buttons":
             current = await db.get_setting("otp_button_config", "📋 Copy code | 🤖 NUM BOT | https://t.me/")

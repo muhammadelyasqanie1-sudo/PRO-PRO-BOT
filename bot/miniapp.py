@@ -12,8 +12,10 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 from aiohttp import web
-from telegram import Bot, MenuButtonWebApp, WebAppInfo
+from telegram import Bot, CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, MenuButtonWebApp, WebAppInfo
 from telegram.error import TelegramError
+
+from .i18n import DEFAULT_OTP_TEMPLATE
 
 log = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parent.parent / "webapp"
@@ -575,24 +577,27 @@ async def ksi_webhook(request: web.Request) -> web.Response:
             "{time}": received or "N/A",
             "{message}": message[:2500],
         }
-        template = await db.get_setting(
-            "otp_template",
-            "🔐 <b>PRO+PRO</b>\\n📱 {service}\\n🌍 {country}\\n📞 <code>{number}</code>\\n🔢 Code: <code>{code}</code>\\n🕒 {time}\\n🗣 {language}\\n<pre>{message}</pre>",
-        )
+        template = await db.get_setting("otp_template", DEFAULT_OTP_TEMPLATE)
         import html
         text_message = template
         for token, value in values.items():
             text_message = text_message.replace(token, html.escape(value))
+        rows = []
+        if code and code != "not detected":
+            rows.append([InlineKeyboardButton("🔢  Copy code", copy_text=CopyTextButton(text=str(code)))])
+        rows.append([InlineKeyboardButton("📞  Copy number", copy_text=CopyTextButton(text=str(number)))])
+        otp_markup = InlineKeyboardMarkup(rows) if rows else None
+
         for uid in set(assigned):
             try:
-                await telegram_app.bot.send_message(chat_id=uid, text=text_message)
+                await telegram_app.bot.send_message(chat_id=uid, text=text_message, reply_markup=otp_markup)
             except Exception as exc:
                 log.warning("Could not deliver KSI webhook OTP to user %s (%s).", uid, type(exc).__name__)
 
         channel_id = os.getenv("OTP_CHANNEL_ID", "").strip()
         if channel_id:
             try:
-                await telegram_app.bot.send_message(chat_id=int(channel_id), text=text_message)
+                await telegram_app.bot.send_message(chat_id=int(channel_id), text=text_message, reply_markup=otp_markup)
             except Exception as exc:
                 log.warning("Could not post KSI webhook OTP to channel (%s).", type(exc).__name__)
 
