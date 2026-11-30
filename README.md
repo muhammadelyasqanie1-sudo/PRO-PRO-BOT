@@ -111,3 +111,56 @@ tests/test_db.py  تست پایگاه‌داده
 3. یک Volume به مسیر `/data` وصل کنید و `DB_PATH=/data/bot.db` بگذارید تا کاربران، شماره‌ها و بای‌کوین با دیپلوی پاک نشوند.
 4. `BOT_TOKEN` و `OWNER_ID` باید معتبر باشند. برای دریافت OTP از ارائه‌دهنده، کلید معتبر `AUGESTEL_API_KEY` یا کلید فعال اضافه‌شده از پنل ادمین نیز لازم است.
 5. GitHub Actions آزمون‌های پایگاه داده، اعتبارسنجی Mini App و بررسی نحوی Python را اجرا می‌کند؛ اجرای موفق CI به‌تنهایی تأییدکنندهٔ اعتبار API یا دسترسی Railway نیست.
+
+
+## ارتقای پروداکشن ۲۰۲۶-۱۱ / Production upgrade (7 stages)
+
+این ارتقا همهٔ مرحله‌های تأییدشده را یک‌جا اضافه می‌کند: محدودسازی هوشمند نرخ، نسخهٔ پشتیبان خودکار پایگاه داده، لاگ ساختاریافته، بررسی سلامت، پرداخت Telegram Stars، وب‌هوک آنی OTP، سیستم تیکت، نمودار آماری، تم تیره/روشن مینی‌اپ، زبان‌های پښتو و Русский، لایهٔ پایگاه دادهٔ آمادهٔ PostgreSQL و راه‌اندازی VPS.
+
+### ۱) محدودسازی هوشمند / Smart rate limiting
+- پنجرهٔ لغزان به‌ازای هر کاربر برای پیام‌ها و دکمه‌ها؛ ادمین‌ها مستثنا هستند.
+- `RATE_LIMIT_MSG_PER_MIN` و `RATE_LIMIT_CB_PER_MIN` (۰ = خاموش).
+
+### ۲) پایگاه دادهٔ آمادهٔ PostgreSQL و نسخهٔ پشتیبان خودکار
+- با تنظیم `DATABASE_URL` کل ربات روی PostgreSQL اجرا می‌شود (`bot/db_postgres.py` با asyncpg، همان واسط `bot/db.py`)؛ بدون آن SQLite مثل قبل کار می‌کند. انتخاب خودکار در `bot/db_factory.py`.
+- `bot/backup.py` هر `BACKUP_INTERVAL_MINUTES` دقیقه با API بکاپ SQLite یک snapshot سازگار با WAL می‌سازد (برای PostgreSQL از `pg_dump` استفاده می‌کند)، فقط `BACKUP_KEEP` فایل آخر را نگه می‌دارد و اگر `BACKUP_UPLOAD_CMD` تنظیم شده باشد اجرا می‌کند. `/backup` برای مالک بیکاپ فوری می‌سازد.
+
+### ۳) لاگ ساختاریافته / Structured logging
+- `LOG_FORMAT=json` خروجی تک‌خطی JSON با سطح، ماژول، پیام و traceback می‌دهد؛ مناسب جمع‌کننده‌های لاگ.
+
+### ۴) پرداخت Telegram Stars
+- `/buy` بسته‌های `STARS_PACKS` را با ارز XTR می‌فروشد؛ بعد از تأیید PreCheckout، بای‌کوین با نرخ `STARS_RATE` به‌صورت اتمیک در `points_ledger` شارژ می‌شود.
+
+### ۵) وب‌هوک آنی OTP / Instant OTP webhook
+- `POST /webhooks/otp` پیام SMS را از هر ارائه‌دهنده‌ای می‌گیرد: HMAC با هر یک از `OTP_WEBHOOK_SECRETS` (چرخش کلید)، چند ساختار JSON پشتیبانی‌شده (`number|phone|msisdn` و `message|text|body`)، حذف تکرار و ارسال فوری به کاربر شماره.
+- باگ regex استخراج کد OTP در وب‌هوک KSI اصلاح شد (قبلاً همیشه «not detected» می‌داد).
+
+### ۶) سیستم تیکت / Ticket system
+- `/ticket متن` ساخت، `/mytickets`، `/reply ID متن`، `/closeticket ID`؛ جدول‌های `tickets` و `ticket_messages` روی هر دو موتور پایگاه داده.
+
+### ۷) نمودار آماری / Chart analytics
+- جدول `analytics_events` رخدادها را ثبت می‌کند؛ `/stats` خلاصهٔ متنی و `/chart users|otp|services` تصویر PNG می‌دهد (بدون matplotlib به نمودار متنی برمی‌گردد).
+
+### مینی‌اپ: تم تیره/روشن و ایموجی متحرک
+- کلید شناور تغییر تم؛ حالت پیش‌فرض از `Telegram.WebApp.colorScheme`، انتخاب کاربر در localStorage و رنگ هدر تلگرام همگام می‌شود.
+- EmojiFX ایموجی‌های متن مینی‌اپ را با CSS متحرک می‌کند (بدون نیاز به Premium) و `EmojiFX.lottie(el,url)` برای فایل‌های Lottie آماده است.
+
+### ایموجی متحرک برای کاربران غیر Premium / Animated emoji fallback
+محدودیت واقعی Bot API: موجودیت `custom_emoji` فقط برای بات‌هایی که username قابل‌جمع (Fragment) خریده‌اند مجاز است و «Premium» ویژگی کاربر است نه بات؛ کاربر غیر Premium هم اصلاً نمی‌تواند custom emoji بفرستد. پس مسیرهای مجاز:
+1. رندر داخل مینی‌اپ (CSS/EmojiFX یا Lottie) — همیشه کار می‌کند.
+2. ارسال استیکر متحرک/ویدیویی یا GIF توسط خود ربات (`bot/animated_emoji.py`): نگاشت ایموجی به file_id یا URL از طریق `EMOJI_ANIMATION_PACKS` (JSON)؛ ترتیب تلاش: tg-emoji (اگر بات مجاز بود) → استیکر → GIF → ایموجی ساده.
+3. موجودیت `<tg-emoji>` فقط وقتی بات مالک Fragment username باشد پذیرفته می‌شود؛ در غیر این صورت پیام ساده دوباره فرستاده می‌شود (همین منطق در `bot/emoji.py` از قبل هست).
+
+### راه‌اندازی روی VPS (systemd + nginx + SSL)
+```bash
+sudo SERVER_NAME=your-domain.com bash deploy/setup-vps.sh   # Ubuntu/Debian: python, nginx, systemd
+certbot --nginx -d your-domain.example                      # SSL؛ سپس MINI_APP_URL=https://... در .env
+sudo systemctl status propro-bot
+curl -fsS https://your-domain.com/health             # /health برای مانیتورینگ
+```
+- `deploy/propro-bot.service` با `EnvironmentFile=<APP_DIR>/.env`، ری‌استارت خودکار، crash-loop guard و hardening.
+- `deploy/nginx-propro.conf` ریورس‌پروکسی به پورت داخلی 8080 با مسیرهای مستقل `/webhooks/` و `/health`؛ SSL با `certbot --nginx` اضافه می‌شود.
+- `deploy/healthcheck.sh` برای cron/watchdog (خروج ۱ = مشکل)؛ `deploy/update.sh` برای آپدیت (git pull + pip + compileall + restart + healthcheck، با دستور rollback).
+
+### متغیرهای محیطی جدید
+همه در `.env.example` مستند شده‌اند: `LOG_FORMAT`, `RATE_LIMIT_*`, `BACKUP_*`, `STARS_*`, `OTP_WEBHOOK_SECRETS`, `EMOJI_ANIMATION_PACKS`, `DATABASE_URL`.
