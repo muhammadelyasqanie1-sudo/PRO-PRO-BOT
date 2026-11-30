@@ -343,7 +343,7 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             if delta > 0:
                 mark = f"🟢  +{delta:,}"
             elif delta < 0:
-                mark = f"🔴  −{abs(delta:,)}"
+                mark = f"🔴  −{abs(delta):,}"
             else:
                 mark = "⚪  0"
             lines.append(f"{mark}   ·   {html.escape(label)}")
