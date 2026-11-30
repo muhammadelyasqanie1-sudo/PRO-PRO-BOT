@@ -21,7 +21,7 @@ from ..keyboards import (
     url_keyboard,
     wallet_keyboard,
 )
-from ..ui import THIN, WIDE, bar, keycap
+from ..ui import THIN, WIDE, bar
 from ..utils import get_db, is_admin
 from . import admin as admin_handlers
 
@@ -44,6 +44,42 @@ COUNTRY_FLAGS = {
     "japan": "🇯🇵", "south korea": "🇰🇷", "korea": "🇰🇷",
     "australia": "🇦🇺", "poland": "🇵🇱", "netherlands": "🇳🇱",
     "sweden": "🇸🇪", "switzerland": "🇨🇭", "argentina": "🇦🇷",
+    # West / Central Africa (the most requested OTP regions)
+    "guinea": "🇬🇳", "guinea-bissau": "🇬🇼", "guinea bissau": "🇬🇼",
+    "mali": "🇲🇱", "ivory coast": "🇨🇮", "côte d'ivoire": "🇨🇮",
+    "cote divoire": "🇨🇮", "senegal": "🇸🇳", "sudan": "🇸🇩",
+    "south sudan": "🇸🇸", "togo": "🇹🇬", "tunisia": "🇹🇳",
+    "tanzania": "🇹🇿", "uganda": "🇺🇬", "zambia": "🇿🇲",
+    "zimbabwe": "🇿🇼", "liberia": "🇱🇷", "libya": "🇱🇾",
+    "madagascar": "🇲🇬", "maldives": "🇲🇻", "malawi": "🇲🇼",
+    "burundi": "🇧🇮", "benin": "🇧🇯", "burkina faso": "🇧🇫",
+    "cameroon": "🇨🇲", "chad": "🇹🇩", "congo": "🇨🇬",
+    "djibouti": "🇩🇯", "eritrea": "🇪🇷", "eswatini": "🇸🇿",
+    "ethiopia": "🇪🇹", "gabon": "🇬🇦", "gambia": "🇬🇲",
+    "ghana": "🇬🇭", "kenya": "🇰🇪", "lesotho": "🇱🇸",
+    "mauritania": "🇲🇷", "morocco": "🇲🇦", "mozambique": "🇲🇿",
+    "namibia": "🇳🇦", "niger": "🇳🇪", "rwanda": "🇷🇼",
+    "somalia": "🇸🇴", "tajikistan": "🇹🇯", "turkmenistan": "🇹🇲",
+    "hong kong": "🇭🇰", "iraq": "🇮🇶", "ireland": "🇮🇪",
+    "iceland": "🇮🇸", "denmark": "🇩🇰", "finland": "🇫🇮",
+    "norway": "🇳🇴", "portugal": "🇵🇹", "belgium": "🇧🇪",
+    "austria": "🇦🇹", "greece": "🇬🇷", "czechia": "🇨🇿",
+    "romania": "🇷🇴", "hungary": "🇭🇺", "bulgaria": "🇧🇬",
+    "serbia": "🇷🇸", "croatia": "🇭🇷", "slovakia": "🇸🇰",
+    "slovenia": "🇸🇮", "lithuania": "🇱🇹", "latvia": "🇱🇻",
+    "estonia": "🇪🇪", "belarus": "🇧🇾", "moldova": "🇲🇩",
+    "georgia": "🇬🇪", "armenia": "🇦🇲", "azerbaijan": "🇦🇿",
+    "kyrgyzstan": "🇰🇬", "mongolia": "🇲🇳", "laos": "🇱🇦",
+    "cambodia": "🇰🇭", "myanmar": "🇲🇲", "sri lanka": "🇱🇰",
+    "qatar": "🇶🇦", "kuwait": "🇰🇼", "bahrain": "🇧🇭",
+    "oman": "🇴🇲", "jordan": "🇯🇴", "lebanon": "🇱🇧",
+    "israel": "🇮🇱", "palestine": "🇵🇸", "yemen": "🇾🇪",
+    "timor-leste": "🇹🇱", "timor leste": "🇹🇱", "papua new guinea": "🇵🇬",
+    "new zealand": "🇳🇿", "algeria": "🇩🇿", "angola": "🇦🇴",
+    "colombia": "🇨🇴", "chile": "🇨🇱", "peru": "🇵🇪",
+    "venezuela": "🇻🇪", "ecuador": "🇪🇨", "uruguay": "🇺🇾",
+    "paraguay": "🇵🇾", "bolivia": "🇧🇴", "costa rica": "🇨🇷",
+    "panama": "🇵🇦", "cuba": "🇨🇺", "dominican republic": "🇩🇴",
 }
 
 
@@ -54,37 +90,66 @@ def country_flag(country: str) -> str:
     return COUNTRY_FLAGS.get(base, COUNTRY_FLAGS.get(normalized, "🌍"))
 
 
-def _assigned_payload(lang: str | None, service: str, assigned: list[dict], otp_link: str = ""):
-    """One card layout for freshly assigned numbers, in every flow."""
-    from telegram import CopyTextButton, InlineKeyboardMarkup
+def _mask_number(number: str) -> str:
+    """Display-only masking for the card; the copy button still carries the full number."""
+    s = str(number)
+    if len(s) <= 8:
+        return s
+    return s[:5] + "••••" + s[-3:]
 
+
+def _number_prefix(number: str) -> str:
+    """Provider-style prefix range, e.g. 224626XXX, derived from the number itself."""
+    digits = "".join(ch for ch in str(number or "") if ch.isdigit())
+    if len(digits) > 6:
+        return digits[:6] + "XXX"
+    return digits or "—"
+
+
+def _assigned_payload(lang: str | None, service: str, assigned: list[dict], otp_link: str = "", bot_link: str = ""):
+    """Number card in the reference-bot style: one bordered block per number with
+    PREFIX / NUMBER / OTP rows, plus Channel & BOT link buttons."""
     count = len(assigned)
+    blocks = []
+    for item in assigned:
+        block = (
+            f"🛡  <b>{html.escape(str(service)).upper()} · {country_flag(item['country'])}  "
+            f"{html.escape(str(item['country'])).upper()}</b>\n"
+            f"{WIDE}\n"
+            f"👤  <b>PREFIX</b>   <code>{html.escape(_number_prefix(item['number']))}</code>\n"
+            f"📞  <b>NUMBER</b>  <code>{html.escape(_mask_number(item['number']))}</code>\n"
+            f"🔐  <b>OTP</b>      {t(lang, 'assigned_waiting')}"
+        )
+        blocks.append(block)
+
     lines = [
-        f"✅  <b>{t(lang, 'assigned_title').upper()}</b>",
         f"<i>{t(lang, 'assigned_count', count=count, service=html.escape(str(service)))}</i>",
-        WIDE,
+        *blocks,
+        t(lang, "assigned_footer"),
     ]
-    for index, item in enumerate(assigned, 1):
-        lines.append(f"{keycap(index)}  {country_flag(item['country'])}  <b>{html.escape(str(item['country']))}</b>")
-        lines.append(f"      <code>{html.escape(str(item['number']))}</code>")
-        lines.append(f"      {t(lang, 'assigned_waiting')}")
-        if index != count:
-            lines.append(THIN)
-    lines.append(WIDE)
-    lines.append(f"<i>{t(lang, 'assigned_footer')}</i>")
 
     buttons = [
-        [ib(f"📋 {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"])))]
+        [ib(f"📋  {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"])))]
         for item in assigned
     ]
+    link_row = []
     if otp_link.startswith("https://t.me/"):
-        buttons.append([ib("📢 " + t(lang, "assigned_otp_channel"), "primary", url=otp_link)])
+        link_row.append(ib("📢 " + t(lang, "assigned_otp_channel"), "primary", url=otp_link))
+    if bot_link.startswith("https://t.me/"):
+        link_row.append(ib("🤖 " + t(lang, "assigned_bot"), "primary", url=bot_link))
+    if link_row:
+        buttons.append(link_row)
     buttons.append([ib(t(lang, "assigned_change"), "success", callback_data="number:get:0")])
     buttons.append([
         ib(t(lang, "assigned_back_countries"), "primary", callback_data="number:back:countries"),
         ib(t(lang, "assigned_back_services"), "primary", callback_data="number:back:services"),
     ])
-    return "\n".join(lines), InlineKeyboardMarkup(buttons)
+    return "\n\n".join(lines), InlineKeyboardMarkup(buttons)
+
+
+def _bot_link(context) -> str:
+    username = getattr(context.bot, "username", "") or ""
+    return f"https://t.me/{username}" if username else ""
 
 
 def _welcome_text(user, row: dict, lang: str) -> str:
@@ -324,7 +389,7 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             context.user_data["number_services"] = services
             await msg.reply_text(
                 t(lang, "choose_number_service"),
-                reply_markup=_number_choice_keyboard(services, "service", 0),
+                reply_markup=_number_choice_keyboard(services, "service", 0, lang=lang),
             )
     elif key in ("menu_sessions", "menu_search"):
         assigned = await db._all(
@@ -393,8 +458,20 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await msg.reply_text(t(lang, "unknown"), reply_markup=menu_keyboard(lang, await is_admin(context, user.id)))
 
 
-def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_size: int = 20) -> "InlineKeyboardMarkup":
-    """Two-column green choice grid with country flags, matching the supplied bot reference."""
+def _number_choice_keyboard(
+    items: list[str],
+    prefix: str,
+    page: int = 0,
+    page_size: int = 20,
+    lang: str | None = None,
+    counts: dict | None = None,
+) -> "InlineKeyboardMarkup":
+    """Two-column choice grid in the reference-bot style.
+
+    * services: brand icon + uppercase name; WhatsApp green, the rest blue;
+    * countries: green buttons with the flag, the name and the live stock (xN);
+    * a full-width red Close row at the bottom.
+    """
     from telegram import InlineKeyboardMarkup
 
     start = max(0, page) * page_size
@@ -411,10 +488,13 @@ def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_s
             item = str(shown[index])
             if prefix == "service":
                 icon = next((emoji for name, emoji in service_icons.items() if name in item.casefold()), "📱")
+                style = "success" if "whatsapp" in item.casefold() else "primary"
                 label = f"{icon} {item[:24].upper()}"
             else:
-                label = f"{country_flag(item)} {item[:25]}"
-            row.append(ib(label[:60], "success", callback_data=f"number:{prefix}:{start + index}"))
+                style = "success"
+                stock = f" · x{int(counts[item])}" if counts and counts.get(item) else ""
+                label = f"{country_flag(item)} {item[:22]}{stock}"
+            row.append(ib(label[:60], style, callback_data=f"number:{prefix}:{start + index}"))
         rows.append(row)
 
     pages = max(1, (len(items) + page_size - 1) // page_size)
@@ -426,7 +506,7 @@ def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_s
         if start + page_size < len(items):
             navigation.append(ib("➡️", "primary", callback_data=f"number:{prefix}_page:{page + 1}"))
         rows.append(navigation)
-    rows.append([close_button(label="Close")])
+    rows.append([close_button(lang)])
     return InlineKeyboardMarkup(rows)
 
 
@@ -458,36 +538,39 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         if not services_with_stock:
             await q.message.reply_text(t(lang, "no_numbers"))
         else:
-            await q.message.reply_text(t(lang, "choose_number_service"), reply_markup=_number_choice_keyboard(services_with_stock, "service", 0))
+            await q.message.reply_text(t(lang, "choose_number_service"), reply_markup=_number_choice_keyboard(services_with_stock, "service", 0, lang=lang))
         return
 
     if len(data) >= 3 and data[1] == "back" and data[2] == "countries":
         service = context.user_data.get("number_selected_service", "")
         numbers = await db.list_available_numbers(service=service)
         countries = list(dict.fromkeys(n["country"] for n in numbers))
+        counts = {c: sum(1 for n in numbers if n["country"] == c) for c in countries}
         context.user_data["number_countries"] = countries
+        context.user_data["number_country_counts"] = counts
         if not countries:
             await q.message.reply_text(t(lang, "no_numbers"))
         else:
             await q.message.reply_text(
                 t(lang, "choose_number_country", service=html.escape(service)),
-                reply_markup=_number_choice_keyboard(countries, "country", 0),
+                reply_markup=_number_choice_keyboard(countries, "country", 0, lang=lang, counts=counts),
             )
         return
 
     if len(data) >= 3 and data[1] == "service_page":
         services = context.user_data.get("number_services", [])
         page = int(data[2]) if data[2].isdigit() else 0
-        await q.message.reply_text(t(lang, "choose_number_service"), reply_markup=_number_choice_keyboard(services, "service", page))
+        await q.message.reply_text(t(lang, "choose_number_service"), reply_markup=_number_choice_keyboard(services, "service", page, lang=lang))
         return
 
     if len(data) >= 3 and data[1] == "country_page":
         countries = context.user_data.get("number_countries", [])
+        counts = context.user_data.get("number_country_counts") or {}
         page = int(data[2]) if data[2].isdigit() else 0
         service = context.user_data.get("number_selected_service", "")
         await q.message.reply_text(
             t(lang, "choose_number_country", service=html.escape(service)),
-            reply_markup=_number_choice_keyboard(countries, "country", page),
+            reply_markup=_number_choice_keyboard(countries, "country", page, lang=lang, counts=counts),
         )
         return
 
@@ -497,7 +580,7 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         country = context.user_data.get("number_base_country", "")
         await q.message.reply_text(
             f"🌐 Country: <b>{html.escape(country)}</b>\nChoose an operator / اپراتور را انتخاب کنید:",
-            reply_markup=_number_choice_keyboard(operators, "operator", page),
+            reply_markup=_number_choice_keyboard(operators, "operator", page, lang=lang),
         )
         return
 
@@ -517,14 +600,16 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         # Keep operator-tagged inventory in the same country list, e.g. "Afghanistan · Etisalat".
         # This removes the extra operator-selection screen and keeps the flow short.
         countries = list(dict.fromkeys(n["country"] for n in numbers))
+        counts = {c: sum(1 for n in numbers if n["country"] == c) for c in countries}
         if not countries:
             await q.message.reply_text(t(lang, "no_numbers"))
             return
         context.user_data["number_selected_service"] = service
         context.user_data["number_countries"] = countries
+        context.user_data["number_country_counts"] = counts
         await q.message.reply_text(
             t(lang, "choose_number_country", service=html.escape(service)),
-            reply_markup=_number_choice_keyboard(countries, "country", 0),
+            reply_markup=_number_choice_keyboard(countries, "country", 0, lang=lang, counts=counts),
         )
         return
 
@@ -564,7 +649,7 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         context.user_data["last_number_request_at"] = time.monotonic()
         context.user_data["number_last_assigned_ids"] = [int(item["id"]) for item in assigned]
         otp_link = (await db.get_setting("otp_channel_link")).strip()
-        message_text, markup = _assigned_payload(lang, service, assigned, otp_link)
+        message_text, markup = _assigned_payload(lang, service, assigned, otp_link, _bot_link(context))
         await q.message.reply_text(message_text, reply_markup=markup)
         return
 
@@ -596,7 +681,7 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         context.user_data["last_number_request_at"] = time.monotonic()
         context.user_data["number_last_assigned_ids"] = [int(item["id"]) for item in assigned]
         otp_link = (await db.get_setting("otp_channel_link")).strip()
-        message_text, markup = _assigned_payload(lang, service, assigned, otp_link)
+        message_text, markup = _assigned_payload(lang, service, assigned, otp_link, _bot_link(context))
         await q.message.reply_text(message_text, reply_markup=markup)
         return
 
@@ -632,7 +717,7 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         context.user_data["last_number_request_at"] = time.monotonic()
         context.user_data["number_last_assigned_ids"] = [int(item["id"]) for item in assigned]
         otp_link = (await db.get_setting("otp_channel_link")).strip()
-        message_text, markup = _assigned_payload(lang, service, assigned, otp_link)
+        message_text, markup = _assigned_payload(lang, service, assigned, otp_link, _bot_link(context))
         await q.message.reply_text(message_text, reply_markup=markup)
         return
 
