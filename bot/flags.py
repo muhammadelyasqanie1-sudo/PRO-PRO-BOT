@@ -1,6 +1,6 @@
 """Country flags and service icons, matching the reference-bot style.
 
-``🇲🇱 Mali`` style country buttons, ``🟢 WHATSAPP`` service buttons and
+``🇲🇱 Mali (ML)`` style country buttons, ``🟢 WHATSAPP`` service buttons and
 flagged OTP cards, like the bots the owner wants to imitate. Everything is
 best-effort: unknown names fall back to a neutral emoji instead of breaking
 a message.
@@ -210,11 +210,34 @@ def decorate_service(service: str) -> str:
     return f"{service_icon(service)} {str(service or '').strip()}"
 
 
+def iso_from_flag(flag: str) -> str:
+    """Regional-indicator flag pair ('🇲🇱') -> ISO-3166 alpha-2 ('ML')."""
+    if len(flag) == 2 and all(0x1F1E6 <= ord(ch) <= 0x1F1FF for ch in flag):
+        return "".join(chr(ord(ch) - 0x1F1E6 + 65) for ch in flag)
+    return ""
+
+
 def decorate_country(country: str) -> str:
-    """'Mali (ML)' -> '🇲🇱 Mali (ML)'; keeps flags already present."""
+    """'Mali' -> '🇲🇱 Mali (ML)', the reference-bot button format.
+
+    Keeps names that already carry a flag or an ISO code, and strips operator
+    suffixes ('Afghanistan · Etisalat') without breaking hyphenated names
+    ('Timor-Leste')."""
     text = str(country or "").strip()
     if not text:
         return f"{_FALLBACK_FLAG} Unknown"
     if _already_flagged(text):
         return text
-    return f"{flag_for(text)} {text}"
+    flag = flag_for(text)
+    if flag == _FALLBACK_FLAG:
+        return f"{flag} {text}"
+    code = iso_from_flag(flag)
+    if code and re.search(rf"\b{code}\b", text, re.IGNORECASE):
+        # the name already shows its code (e.g. 'United Kingdom (GB)')
+        return f"{flag} {text}"
+    # display base: drop operator/annotation suffixes, keep hyphenated names
+    base = re.split(r"[·•|/,]", text)[0].strip()
+    base = re.split(r"\(", base)[0].strip() or text
+    if not code:
+        return f"{flag} {base}"
+    return f"{flag} {base} ({code})"
