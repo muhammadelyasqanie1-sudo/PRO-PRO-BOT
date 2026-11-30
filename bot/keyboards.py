@@ -58,21 +58,20 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
         [_custom_button("menu_numbers", lang, t(lang, "menu_numbers"), "success")],
         [
             _custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "primary"),
-            _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "primary"),
-        ],
-        [
             _custom_button("menu_points", lang, t(lang, "menu_points"), "success"),
-            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success"),
         ],
         [
-            _custom_button("menu_withdraw", lang, t(lang, "menu_withdraw"), "primary"),
+            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success"),
             _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
         ],
         [
             _custom_button("menu_language", lang, t(lang, "menu_language"), "primary"),
-            _custom_button("menu_support", lang, t(lang, "menu_support"), "primary"),
+            _custom_button("menu_2fa", lang, t(lang, "menu_2fa"), "primary"),
         ],
-        [_custom_button("menu_about", lang, t(lang, "menu_about"), "primary")],
+        [
+            _custom_button("menu_support", lang, t(lang, "menu_support"), "primary"),
+            _custom_button("menu_about", lang, t(lang, "menu_about"), "primary"),
+        ],
     ]
     if admin:
         rows.append([_custom_button("menu_admin", lang, t(lang, "menu_admin"), "danger")])
