@@ -8,6 +8,13 @@ from .i18n import LANGUAGE_NAMES, t
 
 # Telegram (Bot API 9.4+) can colour buttons: "primary" = blue, "success" = green,
 # "danger" = red. Set BUTTON_STYLES=0 in the environment to switch colours off.
+#
+# One accent per meaning, so every screen reads the same way:
+#   success / green  the forward step of the flow (the choice that advances the
+#                    product, the main menu action, a copy button, verify, daily reward);
+#   primary / blue   neutral navigation and information (back, pages, settings,
+#                    help, profile, channel, admin panel);
+#   danger  / red    leaving or destructive (close, main menu, cancel, ban).
 BUTTON_STYLES = os.getenv("BUTTON_STYLES", "1").strip().lower() not in ("0", "false", "no", "off")
 
 CLOSE_CALLBACK = "ui:close"
@@ -58,10 +65,10 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
         [_custom_button("menu_numbers", lang, t(lang, "menu_numbers"), "success")],
         [
             _custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "primary"),
-            _custom_button("menu_points", lang, t(lang, "menu_points"), "success"),
+            _custom_button("menu_points", lang, t(lang, "menu_points"), "primary"),
         ],
         [
-            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success"),
+            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "primary"),
             _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
         ],
         [
@@ -74,7 +81,7 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
         ],
     ]
     if admin:
-        rows.append([_custom_button("menu_admin", lang, t(lang, "menu_admin"), "danger")])
+        rows.append([_custom_button("menu_admin", lang, t(lang, "menu_admin"), "primary")])
     return ReplyKeyboardMarkup(rows, resize_keyboard=True, is_persistent=True)
 
 
@@ -82,7 +89,7 @@ def wallet_keyboard(lang: str | None) -> ReplyKeyboardMarkup:
     """Buy Coin actions: earn first, then move coins, then leave the section."""
     return ReplyKeyboardMarkup(
         [
-            [kb(t(lang, "menu_daily_points"), "success"), kb(t(lang, "menu_invite"), "success")],
+            [kb(t(lang, "menu_daily_points"), "success"), kb(t(lang, "menu_invite"), "primary")],
             [kb(t(lang, "menu_send_points"), "primary")],
             [kb(t(lang, "menu_wallet_back"), "danger")],
         ],
@@ -122,7 +129,6 @@ def url_keyboard(lang: str | None, url: str) -> InlineKeyboardMarkup:
 # ---------------- bilingual admin panel ----------------
 # Button colours by callback: green = positive, red = destructive / closing, blue = everything else.
 _ADMIN_STYLES = {
-    "adm:stats": "success",
     "adm:unban": "success",
     "adm:bc_yes": "success",
     "adm:ban": "danger",

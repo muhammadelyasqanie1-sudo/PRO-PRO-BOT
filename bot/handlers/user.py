@@ -79,10 +79,10 @@ def _assigned_payload(lang: str | None, service: str, assigned: list[dict], otp_
     ]
     if otp_link.startswith("https://t.me/"):
         buttons.append([ib("📢 " + t(lang, "assigned_otp_channel"), "primary", url=otp_link)])
-    buttons.append([ib(t(lang, "assigned_change"), "primary", callback_data="number:get:0")])
+    buttons.append([ib(t(lang, "assigned_change"), "success", callback_data="number:get:0")])
     buttons.append([
         ib(t(lang, "assigned_back_countries"), "primary", callback_data="number:back:countries"),
-        ib(t(lang, "assigned_back_services"), "danger", callback_data="number:back:services"),
+        ib(t(lang, "assigned_back_services"), "primary", callback_data="number:back:services"),
     ])
     return "\n".join(lines), InlineKeyboardMarkup(buttons)
 

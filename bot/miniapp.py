@@ -16,6 +16,7 @@ from telegram import Bot, CopyTextButton, InlineKeyboardButton, InlineKeyboardMa
 from telegram.error import TelegramError
 
 from .i18n import DEFAULT_OTP_TEMPLATE
+from .keyboards import ib
 
 log = logging.getLogger(__name__)
 WEB_ROOT = Path(__file__).resolve().parent.parent / "webapp"
@@ -584,8 +585,8 @@ async def ksi_webhook(request: web.Request) -> web.Response:
             text_message = text_message.replace(token, html.escape(value))
         rows = []
         if code and code != "not detected":
-            rows.append([InlineKeyboardButton("🔢  Copy code", copy_text=CopyTextButton(text=str(code)))])
-        rows.append([InlineKeyboardButton("📞  Copy number", copy_text=CopyTextButton(text=str(number)))])
+            rows.append([ib("🔢  Copy code", "success", copy_text=CopyTextButton(text=str(code)))])
+        rows.append([ib("📞  Copy number", "success", copy_text=CopyTextButton(text=str(number)))])
         otp_markup = InlineKeyboardMarkup(rows) if rows else None
 
         for uid in set(assigned):
