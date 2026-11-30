@@ -53,23 +53,27 @@ def close_button(lang: str | None = None, label: str | None = None) -> InlineKey
 
 
 def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
-    """Main menu: one primary action, then paired rows of related tools.
+    """Main menu, styled after the reference OTP bots.
 
     Layout rules, so the menu stays readable on a phone:
     * the number request is the only full-width row (the primary job of the bot);
-    * wallet actions sit together, history sits next to the number tools;
+    * paired rows of related tools follow (traffic/profile, search/refer, ...);
     * help and the official channel sit together, before language settings;
     * the admin panel is a separate, visually distinct row at the bottom.
     """
     rows = [
         [_custom_button("menu_numbers", lang, t(lang, "menu_numbers"), "success")],
         [
-            _custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "primary"),
-            _custom_button("menu_points", lang, t(lang, "menu_points"), "primary"),
+            _custom_button("menu_traffic", lang, t(lang, "menu_traffic"), "primary"),
+            _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
         ],
         [
-            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "primary"),
-            _custom_button("menu_profile", lang, t(lang, "menu_profile"), "primary"),
+            _custom_button("menu_search", lang, t(lang, "menu_search"), "primary"),
+            _custom_button("menu_invite", lang, t(lang, "menu_invite"), "success"),
+        ],
+        [
+            _custom_button("menu_points", lang, t(lang, "menu_points"), "primary"),
+            _custom_button("menu_sessions", lang, t(lang, "menu_sessions"), "primary"),
         ],
         [
             _custom_button("menu_support", lang, t(lang, "menu_support"), "primary"),
@@ -81,7 +85,7 @@ def menu_keyboard(lang: str | None, admin: bool) -> ReplyKeyboardMarkup:
         ],
     ]
     if admin:
-        rows.append([_custom_button("menu_admin", lang, t(lang, "menu_admin"), "primary")])
+        rows.append([_custom_button("menu_admin", lang, t(lang, "menu_admin"), "danger")])
     return ReplyKeyboardMarkup(rows, resize_keyboard=True, is_persistent=True)
 
 
@@ -116,8 +120,13 @@ def language_keyboard(prefix: str) -> InlineKeyboardMarkup:
 
 
 def join_keyboard(lang: str | None, channels: list[dict], bilingual: bool = False) -> InlineKeyboardMarkup:
+    """Force-join card: one blue button per channel, then a full-width green
+    "I Joined — Check Now" row, exactly like the reference OTP bots."""
     rows = [[ib(f"📢 {c['title']}", "primary", url=c["link"])] for c in channels if c.get("link")]
-    label = f"{t('en', 'verify')} / {t('dr', 'verify')}" if bilingual else t(lang, "verify")
+    if bilingual:
+        label = f"{t('en', 'verify')} / {t('dr', 'verify')}"
+    else:
+        label = t(lang, "verify")
     rows.append([ib(label, "success", callback_data="verify_join")])
     return InlineKeyboardMarkup(rows)
 

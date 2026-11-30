@@ -8,9 +8,9 @@ LANGUAGE_NAMES = {"en": "🇺🇸 English", "dr": "🇦🇫 دری"}
 # Card template used for OTP delivery until an admin saves a custom one.
 # Placeholders: {service} {country} {number} {code} {time} {language} {message}
 DEFAULT_OTP_TEMPLATE = (
-    "🔐  <b>NEW CODE RECEIVED</b>\n"
-    "<i>{service} · {country}</i>\n"
+    "🛡  <b>{service} · {country}</b>\n"
     "━━━━━━━━━━━━━━━━━━\n"
+    "🔐  <b>CODE</b>\n"
     "<blockquote><b>{code}</b>\n"
     "tap the button below to copy</blockquote>\n"
     "📞  <code>{number}</code>\n"
@@ -25,38 +25,36 @@ STRINGS: dict[str, dict[str, str]] = {
         "choose_lang": "Please choose your language:",
         "lang_changed": "✅ Language updated.",
         "welcome": (
-            "🪄  <b>NUM BOT</b>\n"
+            "🛡  <b>WELCOME TO NUM BOT, {name}!</b>\n"
             "<i>Numbers &amp; OTP · delivered in seconds</i>\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "👋  Welcome back, <b>{name}</b>\n"
-            "<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n"
-            "🎯  <b>READY IN 3 TAPS</b>\n"
-            "1️⃣  Pick a service\n"
-            "2️⃣  Pick a country\n"
-            "3️⃣  Get your number\n"
+            "⚡  Fast delivery\n"
+            "🔒  Secure numbers\n"
+            "🔄  Change anytime\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "<i>Automatic, around the clock · pick an option below</i>"
+            "<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n"
+            "💠  <i>Choose an option below to begin:</i>"
         ),
-        "menu_profile": "👤 Profile",
-        "menu_invite": "🎁 Invite Friends",
-        "menu_support": "❓ Help",
-        "menu_about": "📢 Channel",
-        "menu_language": "🌐 Language",
-        "menu_numbers": "📲 Get Number",
-        "menu_sessions": "📋 My Numbers",
-        "menu_points": "🪙 Buy Coin",
-        "menu_wallet_back": "⬅️ Main menu",
+        "menu_profile": "👤 PROFILE",
+        "menu_invite": "🎁 Refer",
+        "menu_support": "❓ HELP",
+        "menu_about": "📢 CHANNEL",
+        "menu_language": "🌐 LANGUAGE",
+        "menu_numbers": "📲 GET NUMBER",
+        "menu_sessions": "📋 MY NUMBERS",
+        "menu_points": "🪙 BUY COIN",
+        "menu_wallet_back": "🏠 MAIN MENU",
         "wallet_back_message": "🏠 You are back at the main menu.",
         "daily_claim_success": "🎉 Daily reward claimed! +15 Buy Coin. Your balance: <b>{balance}</b>",
         "daily_claim_used": "⏳ You have already claimed today's reward. Balance: <b>{balance}</b>",
-        "menu_send_points": "🔁 Transfer Buy Coin",
-        "menu_daily_points": "📅 Daily Reward",
-        "menu_admin": "🛠 Admin Panel",
-        "menu_search": "Search Number",
-        "menu_traffic": "TRAFFIC",
-        "menu_2fa": "🧪 Checker",
-        "menu_refer": "Refer",
-        "menu_withdraw": "💸 Withdraw",
+        "menu_send_points": "🔁 TRANSFER",
+        "menu_daily_points": "📅 DAILY REWARD",
+        "menu_admin": "🛠 ADMIN PANEL",
+        "menu_search": "🔎 SEARCH PREFIX",
+        "menu_traffic": "📊 TRAFFIC",
+        "menu_2fa": "🧪 CHECKER",
+        "menu_refer": "🎁 Refer",
+        "menu_withdraw": "💸 WITHDRAW",
         "refer_card": "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>REFER &amp; EARN</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>YOUR LINK:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>TOTAL REFERS:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n💎 <b>PER REFER:</b> {per} Buy Coin\n━━━━━━━━━━━━━━━━━━",
         "copy_link": "COPY LINK",
         "close": "CLOSE",
@@ -106,8 +104,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "about": "📢 Follow our official channel for news and updates.",
         "open_link": "Open",
         "not_configured": "This section is not configured yet.",
-        "join_required": "To use this bot, please join the channel(s) below, then press <b>Verify</b>.",
-        "verify": "✅ Verify",
+        "join_required": "⚠️  <b>Join our channel(s) first to use the bot!</b>\nClick the button below, join, then press <b>I Joined ✅</b>.",
+        "verify": "✅ I Joined — Check Now",
         "verify_failed": "❌ You have not joined all required channels yet.",
         "verify_ok": "✅ Verified. Thank you!",
         "banned": "🚫 You are not allowed to use this bot.",
@@ -116,8 +114,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "Please use the menu buttons below.",
         "cancelled": "Cancelled.",
         "no_numbers": "No numbers are available right now. Please try again later.",
-        "choose_number_service": "📲  <b>GET A NUMBER</b>\n<i>Step 1 of 2 · choose a service</i>\n━━━━━━━━━━━━━━━━━━",
-        "choose_number_country": "🌍  <b>{service}</b>\n<i>Step 2 of 2 · choose a country</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_service": "🛡  <b>Select a service:</b>",
+        "choose_number_country": "🌍  <b>Select a Country for {service}</b>",
         "confirm_get_number": "🌍 Country: <b>{country}</b>\nPress the button below to get up to two numbers.",
         "get_number_button": "📲 Get number",
         "number_cooldown": "⏳ Please wait {seconds} second(s) before requesting another number.",
@@ -127,48 +125,47 @@ STRINGS: dict[str, dict[str, str]] = {
         "session_item": "{flag}  <b>{service}</b>  ·  {country}\n<code>{number}</code>\n{otp_line}\n<i>🕒  {created}</i>",
         "assigned_title": "Your numbers are ready",
         "assigned_count": "{count} number(s) · {service}",
-        "assigned_waiting": "⏳ waiting for the code — it lands here automatically",
-        "assigned_footer": "Keep this chat open; the code appears the moment it arrives.",
-        "assigned_change": "🔄 Get new numbers (10s)",
-        "assigned_back_countries": "⬅️ Countries",
-        "assigned_back_services": "⬅️ Services",
-        "assigned_otp_channel": "OTP channel",
+        "assigned_waiting": "⏳  WAITING OTP…",
+        "assigned_footer": "<i>💠 Keep this chat open — the code appears here automatically.</i>",
+        "assigned_change": "🔄  NEW NUMBERS (10s)",
+        "assigned_back_countries": "⬅️  COUNTRIES",
+        "assigned_back_services": "⬅️  SERVICES",
+        "assigned_otp_channel": "CHANNEL",
+        "assigned_bot": "BOT",
     },
     "dr": {
         "choose_lang": "لطفاً زبان خود را انتخاب کنید:",
         "lang_changed": "✅ زبان تغییر کرد.",
         "welcome": (
-            "🪄  <b>نوم بات</b>\n"
+            "🛡  <b>به نوم بات خوش آمدید، {name}!</b>\n"
             "<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "👋  خوش آمدید، <b>{name}</b>\n"
-            "<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n"
-            "🎯  <b>در ۳ گام آماده شوید</b>\n"
-            "1️⃣  سرویس را انتخاب کنید\n"
-            "2️⃣  کشور را انتخاب کنید\n"
-            "3️⃣  شماره بگیرید\n"
+            "⚡  تحویل سریع\n"
+            "🔒  شماره‌های امن\n"
+            "🔄  تغییر در هر زمان\n"
             "━━━━━━━━━━━━━━━━━━\n"
-            "<i>تمام‌خودکار، ۲۴ ساعته · یک گزینه از منوی زیر انتخاب کنید</i>"
+            "<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n"
+            "💠  <i>یک گزینه از منوی زیر انتخاب کنید:</i>"
         ),
         "menu_profile": "👤 پروفایل",
         "menu_invite": "🎁 دعوت دوستان",
         "menu_support": "❓ راهنما",
-        "menu_about": "📢 کانال رسمی",
+        "menu_about": "📢 کانال",
         "menu_language": "🌐 زبان",
         "menu_numbers": "📲 دریافت شماره",
         "menu_sessions": "📋 شماره‌های من",
         "menu_points": "🪙 بای‌کوین",
-        "menu_wallet_back": "⬅️ منوی اصلی",
+        "menu_wallet_back": "🏠 منوی اصلی",
         "wallet_back_message": "🏠 به منوی اصلی برگشتید.",
         "daily_claim_success": "🎉 پاداش روزانه دریافت شد! ۱۵ بای‌کوین اضافه شد. موجودی شما: <b>{balance}</b>",
         "daily_claim_used": "⏳ پاداش امروز را قبلاً دریافت کرده‌اید. موجودی: <b>{balance}</b>",
-        "menu_send_points": "🔁 انتقال بای‌کوین",
+        "menu_send_points": "🔁 انتقال",
         "menu_daily_points": "📅 پاداش روزانه",
         "menu_admin": "🛠 پنل مدیریت",
-        "menu_search": "Search Number",
-        "menu_traffic": "TRAFFIC",
-        "menu_2fa": "🧪 بررسی",
-        "menu_refer": "Refer",
+        "menu_search": "🔎 جستجوی پیش‌شماره",
+        "menu_traffic": "📊 ترافیک",
+        "menu_2fa": "🧪 بررسی‌کننده",
+        "menu_refer": "🎁 دعوت",
         "menu_withdraw": "💸 برداشت",
         "refer_card": "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>دعوت و درآمد</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n💎 <b>هر دعوت:</b> {per} بای‌کوین\n━━━━━━━━━━━━━━━━━━",
         "copy_link": "کاپی لینک",
@@ -219,8 +216,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "about": "📢 برای دریافت اخبار و اطلاعیه‌ها کانال رسمی ما را دنبال کنید.",
         "open_link": "باز کردن",
         "not_configured": "این بخش هنوز تنظیم نشده است.",
-        "join_required": "برای استفاده از ربات، لطفاً در کانال(های) زیر عضو شوید و سپس <b>تأیید</b> را بزنید.",
-        "verify": "✅ تأیید عضویت",
+        "join_required": "⚠️  <b>برای استفاده از ربات ابتدا در کانال(ها) عضو شوید!</b>\nروی دکمهٔ زیر بزنید، عضو شوید و سپس <b>عضو شدم ✅</b> را بزنید.",
+        "verify": "✅ عضو شدم — بررسی کنید",
         "verify_failed": "❌ هنوز در همهٔ کانال‌های لازم عضو نشده‌اید.",
         "verify_ok": "✅ تأیید شد. متشکریم!",
         "banned": "🚫 شما اجازهٔ استفاده از این ربات را ندارید.",
@@ -229,8 +226,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "لطفاً از دکمه‌های منوی پایین استفاده کنید.",
         "cancelled": "لغو شد.",
         "no_numbers": "فعلاً شماره‌ای موجود نیست. لطفاً بعداً دوباره تلاش کنید.",
-        "choose_number_service": "📲  <b>دریافت شماره</b>\n<i>مرحله ۱ از ۲ · سرویس را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
-        "choose_number_country": "🌍  <b>{service}</b>\n<i>مرحله ۲ از ۲ · کشور را انتخاب کنید</i>\n━━━━━━━━━━━━━━━━━━",
+        "choose_number_service": "🛡  <b>یک سرویس را انتخاب کنید:</b>",
+        "choose_number_country": "🌍  <b>کشور را برای {service} انتخاب کنید</b>",
         "confirm_get_number": "🌍 کشور: <b>{country}</b>\nبرای دریافت تا دو شماره، دکمهٔ زیر را بزنید.",
         "get_number_button": "📲 دریافت شماره",
         "number_cooldown": "⏳ لطفاً برای درخواست شمارهٔ بعدی {seconds} ثانیه صبر کنید.",
@@ -240,12 +237,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "session_item": "{flag}  <b>{service}</b>  ·  {country}\n<code>{number}</code>\n{otp_line}\n<i>🕒  {created}</i>",
         "assigned_title": "شماره‌های شما آماده است",
         "assigned_count": "{count} شماره · {service}",
-        "assigned_waiting": "⏳ منتظر کد — به‌محض رسیدن همین‌جا می‌آید",
-        "assigned_footer": "این چت را باز نگه دارید؛ کد به‌محض رسیدن نمایش داده می‌شود.",
-        "assigned_change": "🔄 شماره‌های جدید (۱۰ ثانیه)",
-        "assigned_back_countries": "⬅️ کشورها",
-        "assigned_back_services": "⬅️ سرویس‌ها",
-        "assigned_otp_channel": "کانال کدها",
+        "assigned_waiting": "⏳  در انتظار کد…",
+        "assigned_footer": "<i>💠 این چت را باز نگه دارید — کد به‌محض رسیدن همین‌جا نمایش داده می‌شود.</i>",
+        "assigned_change": "🔄  شماره‌های جدید (۱۰ ثانیه)",
+        "assigned_back_countries": "⬅️  کشورها",
+        "assigned_back_services": "⬅️  سرویس‌ها",
+        "assigned_otp_channel": "کانال",
+        "assigned_bot": "ربات",
     },
 }
 
