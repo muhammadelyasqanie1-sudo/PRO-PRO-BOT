@@ -298,5 +298,120 @@ body{background:radial-gradient(ellipse at 12% -8%,#49318a55 0,transparent 36%),
   setInterval(()=>{if(document.visibilityState==="visible")refreshAll();},15000);
 })();
 </script>
+<style id="propro-theme">
+/* --- Dark/light theme (added by production upgrade) --- */
+html[data-theme="light"]{color-scheme:light;--bg:#eef1f8;--panel:#ffffff;--panel2:#f3f6fd;--line:rgba(23,43,89,.14);--text:#0f1a33;--muted:#5b6b8f;--blue:#3565ff;--mint:#0aa583;--gold:#b07b16;--danger:#d64562}
+html[data-theme="light"] body{background:radial-gradient(ellipse at 15% -10%,#dfe7ff 0,transparent 40%),radial-gradient(ellipse at 100% 5%,#d6f4f0 0,transparent 32%),var(--bg)}
+html[data-theme="light"] .logo{background:linear-gradient(135deg,#6c8cff,#19c7a8);box-shadow:0 0 18px #6c8cff44,0 8px 24px #5c87ff22;animation:none}
+html[data-theme="light"] .hero{border-color:#c9d6ff;background:linear-gradient(135deg,#f4f6ff 0%,#eef3ff 55%,#eafaf7 100%);box-shadow:0 12px 30px #1b2a5522}
+html[data-theme="light"] .hero:before{display:none}
+html[data-theme="light"] .service{background:linear-gradient(145deg,#ffffff,#f2f6ff);border-color:#c9d6ff;box-shadow:0 6px 18px #1b2a5512}
+#themeToggle{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:12px;z-index:60;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:18px;box-shadow:0 4px 14px #0003;cursor:pointer}
+/* --- EmojiFX: animated emoji rendering for non-Premium users (CSS path) --- */
+.fx{display:inline-block;transform-origin:center;will-change:transform}
+.fx-pop{animation:fxPop 1.6s ease-in-out infinite}
+.fx-float{animation:fxFloat 2.6s ease-in-out infinite}
+.fx-bounce{animation:fxBounce 1.8s cubic-bezier(.3,1.6,.5,1) infinite}
+.fx-shine{animation:fxShine 2.2s linear infinite}
+.fx-shake{animation:fxShake 2.4s ease-in-out infinite}
+@keyframes fxPop{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@keyframes fxFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes fxBounce{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-8px) scale(1.1)}60%{transform:translateY(-2px) scale(.98)}}
+@keyframes fxShine{0%{filter:brightness(1)}25%{filter:brightness(1.55) drop-shadow(0 0 6px currentColor)}50%{filter:brightness(1.1)}75%{filter:brightness(1.55) drop-shadow(0 0 6px currentColor)}100%{filter:brightness(1)}}
+@keyframes fxShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){.fx{animation:none!important}}
+</style>
+<script id="propro-theme-fx">
+(function(){
+  "use strict";
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var KEY = "propro_theme";
+  function apply(mode){
+    document.documentElement.setAttribute("data-theme", mode === "light" ? "light" : "dark");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", mode === "light" ? "#eef1f8" : "#0b1020");
+    var b = document.getElementById("themeToggle");
+    if (b) b.textContent = mode === "light" ? "\u{1F319}" : "\u2600";
+    if (tg && tg.setHeaderColor) { try { tg.setHeaderColor(mode === "light" ? "#eef1f8" : "#0b1020"); } catch(e){} }
+  }
+  var saved = null;
+  try { saved = localStorage.getItem(KEY); } catch(e){}
+  apply(saved || ((tg && tg.colorScheme === "light") ? "light" : "dark"));
+  if (tg && tg.onEvent) tg.onEvent("themeChanged", function(){ if (!saved) apply(tg.colorScheme === "light" ? "light" : "dark"); });
+  window.__applyTheme = apply;
+
+  // Theme toggle button (created here so the main HTML stays untouched).
+  var btn = document.createElement("button");
+  btn.id = "themeToggle"; btn.type = "button"; btn.setAttribute("aria-label", "Toggle theme");
+  btn.addEventListener("click", function(){
+    var next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    saved = next;
+    try { localStorage.setItem(KEY, next); } catch(e){}
+    apply(next);
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch(e){} }
+  });
+  document.addEventListener("DOMContentLoaded", function(){ document.body.appendChild(btn); apply(document.documentElement.getAttribute("data-theme")); });
+
+  // --- EmojiFX: CSS-based animated emoji for every user (no Premium needed) ---
+  var MAP = {"\u{1F525}":"fx-pop","\u{1F680}":"fx-float","\u{1F389}":"fx-bounce","\u{1F48E}":"fx-shine","\u26A1":"fx-shake","\u2705":"fx-pop","\u2B50":"fx-float","\u{1FA99}":"fx-bounce","\u{1F4CA}":"fx-pop","\u{1F4B0}":"fx-shine"};
+  var EMOJI_RE = /(\u{1F300}-\u{1FAFF}\uFE0F?|[\u2600-\u27BF]\uFE0F?|\u{1F1E6}-\u{1F1FF}{2}|[\u2B00-\u2BFF])/u;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function enhance(root){
+    if (reduced || !root) return 0;
+    var count = 0;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(node){
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentNode;
+        if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE" || p.classList && (p.classList.contains("fx") || p.closest && p.closest("script,style,.fx"))) return NodeFilter.FILTER_REJECT;
+        return EMOJI_RE.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function(node){
+      var text = node.nodeValue;
+      var frag = document.createDocumentFragment();
+      var last = 0, m;
+      EMOJI_RE.lastIndex = 0;
+      while ((m = EMOJI_RE.exec(text))){
+        var cls = MAP[m[0].replace("\uFE0F", "")] || MAP[m[0]];
+        if (!cls) continue;
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var span = document.createElement("span");
+        span.className = "fx " + cls;
+        span.textContent = m[0];
+        frag.appendChild(span);
+        count++;
+        last = m.index + m[0].length;
+        if (EMOJI_RE.lastIndex === m.index) EMOJI_RE.lastIndex++;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      if (count && frag.childNodes) node.parentNode.replaceChild(frag, node);
+    });
+    return count;
+  }
+
+  // Optional Lottie path: <span data-lottie="https://.../anim.json"></span>
+  function lottie(el, url){
+    if (!el || !url || el.__lottie) return;
+    el.__lottie = true;
+    if (!window.lottie){
+      var s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js";
+      s.onload = function(){ render(); };
+      document.head.appendChild(s);
+    } else render();
+    function render(){
+      try { window.lottie.loadAnimation({ container: el, renderer: "svg", loop: true, autoplay: true, path: url }); }
+      catch(e){ /* keep the static emoji as fallback */ }
+    }
+  }
+
+  window.EmojiFX = { enhance: enhance, lottie: lottie, MAP: MAP };
+  document.addEventListener("DOMContentLoaded", function(){ enhance(document.body); });
+})();
+</script>
 </body>
 </html>
