@@ -23,6 +23,9 @@ from . import i18n, keyboards
 from .handlers import admin as admin_handlers
 from .handlers import emoji_admin
 
+# The pack the bot's emoji come from: https://t.me/addemoji/NewsEmoji
+DEFAULT_PACKS = "NewsEmoji"
+
 # menu key -> label with a leading emoji (same wording as before, only an emoji is added)
 _LABELS = {
     "menu_support": "\U0001F4AC SUPPORT",
@@ -67,30 +70,47 @@ def _wrap_admin_keyboard() -> None:
 
 
 async def autoseed(bot, db) -> int:
-    """Fill the emoji map automatically from Telegram's official animated emoji.
+    """Fill the emoji map from the configured packs (default: the News Emoji pack).
 
-    Uses getForumTopicIconStickers (official custom emoji, available to every bot, no pack names
-    needed) plus any packs listed in the `premium_emoji_packs` setting (comma separated).
-    Emoji the admin already saved are never overwritten. Returns how many were added.
+    Uses every pack in the `premium_emoji_packs` setting (comma separated, default
+    ``NewsEmoji`` = https://t.me/addemoji/NewsEmoji). The packs are the single source of
+    truth: the first time a pack list is applied (and whenever it changes) every older
+    custom emoji is dropped, so the bot shows that pack and nothing else. A pack that
+    cannot be read leaves the current map untouched.
+
+    With no packs configured it falls back to Telegram's official animated emoji
+    (getForumTopicIconStickers), which every bot can use without a pack name.
+    Returns how many emoji were added.
     """
     added = 0
     stickers = []
-    try:
-        stickers += list(await bot.get_forum_topic_icon_stickers())
-    except Exception as exc:  # noqa: BLE001 - best effort
-        emoji_admin.log.warning("Could not load official animated emoji: %s", exc)
-    for name in [p.strip() for p in (await db.get_setting("premium_emoji_packs", "")).split(",") if p.strip()]:
+    packs = [p.strip() for p in (await db.get_setting("premium_emoji_packs", DEFAULT_PACKS)).split(",") if p.strip()]
+    if packs:
+        for name in packs:
+            try:
+                stickers += list((await bot.get_sticker_set(name)).stickers)
+            except Exception as exc:  # noqa: BLE001
+                emoji_admin.log.warning("Could not load emoji pack %s: %s", name, exc)
+        if not stickers:
+            emoji_admin.log.warning("Emoji packs %s unreadable; keeping the current emoji", ",".join(packs))
+            return 0
+        signature = ",".join(packs)
+        if await db.get_setting("premium_emoji_packs_synced", "") != signature:
+            pe.REGISTRY.map.clear()  # a new pack replaces the old emoji instead of stacking on them
+            await db.set_setting("premium_emoji_packs_synced", signature)
+            emoji_admin.log.info("Premium emoji: replaced with pack(s) %s", signature)
+    else:
         try:
-            stickers += list((await bot.get_sticker_set(name)).stickers)
-        except Exception as exc:  # noqa: BLE001
-            emoji_admin.log.warning("Could not load emoji pack %s: %s", name, exc)
+            stickers += list(await bot.get_forum_topic_icon_stickers())
+        except Exception as exc:  # noqa: BLE001 - best effort
+            emoji_admin.log.warning("Could not load official animated emoji: %s", exc)
     for st in stickers:
         if st.custom_emoji_id and st.emoji:
             key = pe.norm(st.emoji)
             if key not in pe.REGISTRY.map:
                 pe.REGISTRY.map[key] = st.custom_emoji_id
                 added += 1
-    if added:
+    if added or packs:
         await db.set_setting(pe.SETTING_MAP, pe.REGISTRY.dump())
     return added
 

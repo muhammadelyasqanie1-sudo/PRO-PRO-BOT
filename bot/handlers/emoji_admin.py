@@ -165,21 +165,27 @@ async def handle_state(update: Update, context: ContextTypes.DEFAULT_TYPE, state
         if not m:
             await msg.reply_text("Send a link like https://t.me/addemoji/PackName", reply_markup=back_to_pe())
             return
+        name = m.group(1)
         try:
-            pack = await context.bot.get_sticker_set(m.group(1))
+            pack = await context.bot.get_sticker_set(name)
         except TelegramError as exc:
             await msg.reply_text(f"❌ Could not read that pack: {esc(str(exc))}", reply_markup=back_to_pe())
             return
-        added = 0
-        for st in pack.stickers:
-            if st.custom_emoji_id and st.emoji:
-                key = pe.norm(st.emoji)
-                if key not in pe.REGISTRY.map:
-                    pe.REGISTRY.map[key] = st.custom_emoji_id
-                    added += 1
+        # Remember the pack, then rebuild the emoji from the saved pack list. A new pack
+        # replaces the old emoji instead of stacking on top of them, and the list survives
+        # restarts (premium_setup.autoseed re-applies it).
+        db = get_db(context)
+        names = [p.strip() for p in (await db.get_setting("premium_emoji_packs", "")).split(",") if p.strip()]
+        if name not in names:
+            names.append(name)
+        await db.set_setting("premium_emoji_packs", ",".join(names))
+        from ..premium_setup import autoseed  # local: premium_setup imports this module
+
+        await autoseed(context.bot, db)
         context.user_data.pop("state", None)
         await _save(context)
         await msg.reply_text(
-            f"✅ Pack <b>{esc(pack.title)}</b>: {added} new emoji saved. Total: <b>{len(pe.REGISTRY.map)}</b>.",
+            f"✅ Pack <b>{esc(pack.title)}</b> is now the bot's emoji set: "
+            f"<b>{len(pe.REGISTRY.map)}</b> emoji saved.",
             reply_markup=_home_markup(),
         )
