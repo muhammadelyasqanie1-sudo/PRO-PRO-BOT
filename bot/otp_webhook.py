@@ -34,6 +34,8 @@ import re
 
 from aiohttp import web
 
+from .flags import flag_for, service_icon
+
 log = logging.getLogger(__name__)
 
 DEFAULT_OTP_TEMPLATE = (
@@ -145,8 +147,8 @@ async def relay_otp(
 
     values = {
         "{language}": "English / دری / پښتو / Русский",
-        "{service}": service,
-        "{country}": country,
+        "{service}": f"{service_icon(service)} {service}",
+        "{country}": f"{flag_for(country)} {country}",
         "{number}": number,
         "{code}": extract_code(message) or "not detected",
         "{time}": received_at or "N/A",
