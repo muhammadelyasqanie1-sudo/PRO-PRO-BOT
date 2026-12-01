@@ -9,6 +9,7 @@ from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 from .. import membership
+from ..flags import decorate_country, flag_for, service_icon
 from ..i18n import LANGUAGE_NAMES, MENU_LOOKUP, t, t_all
 from ..keyboards import (
     close_button,
@@ -152,9 +153,9 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             counts[n["service"]] = counts.get(n["service"], 0) + 1
         if any(name.casefold() == "any service" for name in counts):
             # Provider stock is shared by every active service.
-            lines = [f"📱 <b>{html.escape(str(s)).upper()}</b>" for s in active_services]
+            lines = [f"{service_icon(str(s))} <b>{html.escape(str(s)).upper()}</b>" for s in active_services]
         else:
-            lines = [f"📱 <b>{html.escape(str(s)).upper()}</b> — {c}" for s, c in counts.items()]
+            lines = [f"{service_icon(str(s))} <b>{html.escape(str(s)).upper()}</b> — {c}" for s, c in counts.items()]
         await msg.reply_text(
             t(lang, "traffic_title") + "\n" + "\n".join(lines) + "\n" + t(lang, "traffic_footer", total=len(numbers))
         )
@@ -270,7 +271,7 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             blocks.append(t(
                 lang, "session_item",
                 service=html.escape(str(item["service"])),
-                country=html.escape(str(item["country"])),
+                country=html.escape(decorate_country(str(item["country"]))),
                 number=html.escape(str(item["number"])),
                 created=html.escape(str(item["created_at"])[:16].replace("T", " ")),
                 otp_line=otp_line,
@@ -286,34 +287,12 @@ async def route_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 
 def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_size: int = 20) -> "InlineKeyboardMarkup":
-    """Two-column green choice grid with country flags, matching the supplied bot reference."""
+    """Two-column green choice grid with country flags and service icons,
+    matching the supplied bot reference (Nexus/KAMI style)."""
     from telegram import InlineKeyboardMarkup
 
     start = max(0, page) * page_size
     shown = items[start:start + page_size]
-    service_icons = {
-        "whatsapp": "🟢", "telegram": "✈️", "facebook": "🔵",
-        "instagram": "📸", "tiktok": "🎵", "gmail": "✉️",
-        "google": "🔎", "gaming": "🎮", "other services": "🧩",
-    }
-    country_flags = {
-        "afghanistan": "🇦🇫", "united states": "🇺🇸", "usa": "🇺🇸", "us": "🇺🇸",
-        "united kingdom": "🇬🇧", "uk": "🇬🇧", "great britain": "🇬🇧",
-        "russia": "🇷🇺", "russian federation": "🇷🇺", "india": "🇮🇳",
-        "pakistan": "🇵🇰", "bangladesh": "🇧🇩", "indonesia": "🇮🇩",
-        "brazil": "🇧🇷", "canada": "🇨🇦", "germany": "🇩🇪",
-        "france": "🇫🇷", "turkey": "🇹🇷", "türkiye": "🇹🇷",
-        "iran": "🇮🇷", "iran, islamic republic of": "🇮🇷",
-        "united arab emirates": "🇦🇪", "uae": "🇦🇪", "saudi arabia": "🇸🇦",
-        "nigeria": "🇳🇬", "egypt": "🇪🇬", "vietnam": "🇻🇳",
-        "thailand": "🇹🇭", "philippines": "🇵🇭", "malaysia": "🇲🇾",
-        "nepal": "🇳🇵", "uzbekistan": "🇺🇿", "kazakhstan": "🇰🇿",
-        "ukraine": "🇺🇦", "spain": "🇪🇸", "italy": "🇮🇹",
-        "mexico": "🇲🇽", "south africa": "🇿🇦", "china": "🇨🇳",
-        "japan": "🇯🇵", "south korea": "🇰🇷", "korea": "🇰🇷",
-        "australia": "🇦🇺", "poland": "🇵🇱", "netherlands": "🇳🇱",
-        "sweden": "🇸🇪", "switzerland": "🇨🇭", "argentina": "🇦🇷",
-    }
 
     rows = []
     for offset in range(0, len(shown), 2):
@@ -321,13 +300,10 @@ def _number_choice_keyboard(items: list[str], prefix: str, page: int = 0, page_s
         for index in range(offset, min(offset + 2, len(shown))):
             item = str(shown[index])
             if prefix == "service":
-                icon = next((emoji for name, emoji in service_icons.items() if name in item.casefold()), "📱")
-                label = f"{icon} {item[:24].upper()}"
+                label = f"{service_icon(item)} {item[:24].upper()}"
             else:
-                normalized = item.casefold().strip()
-                base_country = normalized.split(" · ", 1)[0].split(" - ", 1)[0].strip()
-                flag = country_flags.get(base_country, "🌍")
-                label = f"{flag} {item[:25]}"
+                # reference format '🇲🇱 Mali (ML)' — keep the ISO code, cap at 64
+                label = decorate_country(item)[:60]
             row.append(ib(label[:60], "success", callback_data=f"number:{prefix}:{start + index}"))
         rows.append(row)
 
@@ -350,6 +326,16 @@ async def on_close(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await q.message.delete()
     except TelegramError:
         pass
+
+
+def _assigned_card(index: int, service: str, country: str, number: str, waiting_text: str) -> str:
+    """One assigned-number card with service icon and country flag (reference style)."""
+    return (
+        f"{index}. {service_icon(str(service))} <b>{html.escape(str(service)).upper()}</b>"
+        f" — {flag_for(str(country))} {html.escape(str(country))}\n"
+        f"📞 <code>{html.escape(str(number))}</code>\n"
+        f"📩 {waiting_text}"
+    )
 
 
 async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -478,11 +464,8 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         blocks = []
         buttons = []
         for index, item in enumerate(assigned, 1):
-            blocks.append(
-                f"{index}. 📱 <b>{html.escape(str(service))}</b> — 🌍 {html.escape(str(item['country']))}\n"
-                f"📞 <code>{html.escape(str(item['number']))}</code>\n"
-                f"📩 " + ("Waiting for OTP" if lang == "en" else "منتظر کد تأیید")
-            )
+            waiting_text = "Waiting for OTP" if lang == "en" else "منتظر کد تأیید"
+            blocks.append(_assigned_card(index, str(service), str(item["country"]), str(item["number"]), waiting_text))
             buttons.append([ib(f"📋 {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"])))])
         message_text = "🎉 Assigned numbers / شماره‌های اختصاص‌یافته: " + str(len(assigned)) + "\n\n" + "\n\n".join(blocks)
         buttons.append([ib("🔄 " + ("Change numbers (10s)" if lang == "en" else "تغییر شماره‌ها (۱۰ ثانیه)"), "primary", callback_data="number:get:0")])
@@ -523,7 +506,7 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             return
         context.user_data["last_number_request_at"] = time.monotonic()
         context.user_data["number_last_assigned_ids"] = [int(item["id"]) for item in assigned]
-        blocks = [f"{i}. 📱 <b>{html.escape(str(service))}</b> — <code>{html.escape(str(item['number']))}</code>" for i, item in enumerate(assigned, 1)]
+        blocks = [_assigned_card(i, str(service), str(item["country"]), str(item["number"]), "Waiting for OTP") for i, item in enumerate(assigned, 1)]
         buttons = [[ib(f"📋 {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"]))) ] for item in assigned]
         buttons.extend([
             [ib("🔄 Change numbers (10s)", "primary", callback_data="number:get:0")],
@@ -570,11 +553,8 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         blocks = []
         buttons = []
         for index, item in enumerate(assigned, 1):
-            blocks.append(
-                f"{index}. 📱 <b>{html.escape(str(service))}</b> — 🌍 {html.escape(str(item['country']))}\n"
-                f"📞 <code>{html.escape(str(item['number']))}</code>\n"
-                f"📩 " + ("Waiting for OTP" if lang == "en" else "منتظر کد تأیید")
-            )
+            waiting_text = "Waiting for OTP" if lang == "en" else "منتظر کد تأیید"
+            blocks.append(_assigned_card(index, str(service), str(item["country"]), str(item["number"]), waiting_text))
             buttons.append([ib(f"📋 {item['number']}", "success", copy_text=CopyTextButton(text=str(item["number"])))])
         message_text = "🎉 Assigned numbers / شماره‌های اختصاص‌یافته: " + str(len(assigned)) + "\n\n" + "\n\n".join(blocks)
         buttons.append([ib("🔄 " + ("Change numbers (10s)" if lang == "en" else "تغییر شماره‌ها (۱۰ ثانیه)"), "primary", callback_data="number:get:0")])
@@ -609,9 +589,9 @@ async def on_number_request(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             await q.message.reply_text(t(lang, "no_numbers"))
             return
         context.user_data["last_number_request_at"] = time.monotonic()
-        await q.message.reply_text(t(lang, "number_added", service=html.escape(item["service"]), country=html.escape(item["country"]), number=html.escape(item["number"])))
+        await q.message.reply_text(t(lang, "number_added", service=html.escape(item["service"]), country=html.escape(decorate_country(str(item["country"]))), number=html.escape(item["number"])))
 
- 
+
 async def handle_points_state(update: Update, context: ContextTypes.DEFAULT_TYPE, state: str) -> None:
     """Two-step user-to-user points transfer."""
     msg = update.effective_message
