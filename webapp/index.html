@@ -222,7 +222,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#49318a55 0,transparent 36%),
       if(err.status===401||err.status===403||!profile||!profile.is_admin){document.body.innerHTML="<main style=\"padding:32px;color:#fff;background:#080b18;min-height:100vh;font:16px system-ui\">Admin access only. Open from /app with an authorized admin account.</main>";return;}
       toast(err.message);
       if(err.data && err.data.join_required) (err.data.channels||[]).forEach(c=>{if(c.link)window.open(c.link,"_blank");});
-    } finally {$("app").classList.remove("loading");}
+    } finally { var __app=$("app"); if(__app) __app.classList.remove("loading"); }
   }
   $("saveSettings").addEventListener("click", async()=>{
     const btn=$("saveSettings");btn.disabled=true;
@@ -352,10 +352,84 @@ html[data-theme="light"] .service{background:linear-gradient(145deg,#ffffff,#f2f
   });
   document.addEventListener("DOMContentLoaded", function(){ document.body.appendChild(btn); apply(document.documentElement.getAttribute("data-theme")); });
 
-  // --- EmojiFX: CSS-based animated emoji for every user (no Premium needed) ---
+  // --- EmojiFX v2: four-level animated-emoji fallback chain ---
+  // Level 1: <tg-emoji> animated service emoji (documented Telegram ID only)
+  // Level 2: animated sticker URL (injected by bot backend via window.EMOJI_SOURCES)
+  // Level 3: GIF URL (injected by bot backend via window.EMOJI_SOURCES)
+  // Level 4: static emoji + CSS FX animation (always available, zero errors)
   var MAP = {"\u{1F525}":"fx-pop","\u{1F680}":"fx-float","\u{1F389}":"fx-bounce","\u{1F48E}":"fx-shine","\u26A1":"fx-shake","\u2705":"fx-pop","\u2B50":"fx-float","\u{1FA99}":"fx-bounce","\u{1F4CA}":"fx-pop","\u{1F4B0}":"fx-shine"};
-  var EMOJI_RE = /(\u{1F300}-\u{1FAFF}\uFE0F?|[\u2600-\u27BF]\uFE0F?|\u{1F1E6}-\u{1F1FF}{2}|[\u2B00-\u2BFF])/u;
+  // Documented animated-emoji ID from the official Telegram Web Apps docs (fire emoji example).
+  var TGE_IDS = {"\u{1F525}": "5368324170671202286"};
+  function emojiConfig(){
+    /* read config fresh on every call — backend can inject sources at any time */
+    var cfg = { tge: {}, src: {} };
+    try {
+      if (window.EMOJI_TGE_IDS && typeof window.EMOJI_TGE_IDS === "object") {
+        for (var k in window.EMOJI_TGE_IDS) cfg.tge[k] = String(window.EMOJI_TGE_IDS[k]);
+      }
+    } catch(e){}
+    var s = window.EMOJI_SOURCES;
+    if (s && typeof s === "object") cfg.src = s;
+    return cfg;
+  }
+  var EMOJI_RE = /([\u{1F300}-\u{1FAFF}]\uFE0F?|[\u2600-\u27BF]\uFE0F?|[\u{1F1E6}-\u{1F1FF}]{2}|[\u2B00-\u2BFF])/gu;
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function normEmoji(e){ return e.replace("\uFE0F", ""); }
+  function isPremium(){
+    try {
+      var T = window.Telegram && window.Telegram.WebApp; /* read fresh — never trust a stale handle */
+      var u = T && T.initDataUnsafe && T.initDataUnsafe.user;
+      return !!(u && u.is_premium);
+    }
+    catch(e){ return false; }
+  }
+  function staticEl(emoji, cls){
+    var s = document.createElement("span");
+    s.className = cls ? "fx " + cls : "fx";
+    s.textContent = emoji;
+    return s;
+  }
+  function tgEmojiEl(emoji, id){
+    try {
+      var el = document.createElement("tg-emoji");
+      el.setAttribute("emoji-id", id);
+      el.textContent = emoji; /* clients without tg-emoji support render this static emoji */
+      return el;
+    } catch(e){ return null; }
+  }
+  function mediaEl(url, nextUrl, emoji, cls){
+    try {
+      var img = document.createElement("img");
+      img.className = cls ? "fx " + cls : "fx";
+      img.alt = emoji;
+      img.style.cssText = "width:1.25em;height:1.25em;vertical-align:-0.25em";
+      var stage = 0;
+      img.onerror = function(){
+        stage++;
+        if (stage === 1 && nextUrl) { img.src = nextUrl; return; } /* level 3: GIF */
+        var s = staticEl(emoji, cls);                               /* level 4: static */
+        if (img.parentNode) img.parentNode.replaceChild(s, img);
+      };
+      img.src = url;                                                /* level 2: sticker */
+      return img;
+    } catch(e){ return null; }
+  }
+  function buildNode(emoji){
+    var key = normEmoji(emoji);
+    var cls = MAP[key] || MAP[emoji] || null;
+    if (reduced) return null;
+    if (!isPremium()) return cls ? staticEl(emoji, cls) : null;    /* clean level-4 landing */
+    var cfg = emojiConfig();
+    var id = cfg.tge[key] || cfg.tge[emoji] || TGE_IDS[key] || TGE_IDS[emoji];
+    if (id){ var t = tgEmojiEl(emoji, id); if (t) return t; }      /* level 1 */
+    var st = null, gf = null;
+    try { st = cfg.src.sticker ? cfg.src.sticker(emoji) : null; } catch(e){}
+    try { gf = cfg.src.gif ? cfg.src.gif(emoji) : null; } catch(e){}
+    if (st){ var m = mediaEl(String(st), gf ? String(gf) : null, emoji, cls); if (m) return m; } /* levels 2-3 */
+    if (gf){ var g = mediaEl(String(gf), null, emoji, cls); if (g) return g; }                   /* level 3 */
+    return cls ? staticEl(emoji, cls) : null;                      /* level 4 */
+  }
 
   function enhance(root){
     if (reduced || !root) return 0;
@@ -365,6 +439,7 @@ html[data-theme="light"] .service{background:linear-gradient(145deg,#ffffff,#f2f
         if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
         var p = node.parentNode;
         if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE" || p.classList && (p.classList.contains("fx") || p.closest && p.closest("script,style,.fx"))) return NodeFilter.FILTER_REJECT;
+        EMOJI_RE.lastIndex = 0; /* /g regex is stateful — reset before every test */
         return EMOJI_RE.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
     });
@@ -373,22 +448,19 @@ html[data-theme="light"] .service{background:linear-gradient(145deg,#ffffff,#f2f
     nodes.forEach(function(node){
       var text = node.nodeValue;
       var frag = document.createDocumentFragment();
-      var last = 0, m;
+      var replaced = 0, last = 0, m;
       EMOJI_RE.lastIndex = 0;
       while ((m = EMOJI_RE.exec(text))){
-        var cls = MAP[m[0].replace("\uFE0F", "")] || MAP[m[0]];
-        if (!cls) continue;
+        var el = buildNode(m[0]);
+        if (!el) continue;
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-        var span = document.createElement("span");
-        span.className = "fx " + cls;
-        span.textContent = m[0];
-        frag.appendChild(span);
-        count++;
+        frag.appendChild(el);
+        replaced++;
         last = m.index + m[0].length;
         if (EMOJI_RE.lastIndex === m.index) EMOJI_RE.lastIndex++;
       }
       if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-      if (count && frag.childNodes) node.parentNode.replaceChild(frag, node);
+      if (replaced && frag.childNodes) { node.parentNode.replaceChild(frag, node); count += replaced; }
     });
     return count;
   }
@@ -409,7 +481,7 @@ html[data-theme="light"] .service{background:linear-gradient(145deg,#ffffff,#f2f
     }
   }
 
-  window.EmojiFX = { enhance: enhance, lottie: lottie, MAP: MAP };
+  window.EmojiFX = { enhance: enhance, lottie: lottie, MAP: MAP, buildNode: buildNode, TGE_IDS: TGE_IDS, version: "2-fallback-chain" };
   document.addEventListener("DOMContentLoaded", function(){ enhance(document.body); });
 })();
 </script>
