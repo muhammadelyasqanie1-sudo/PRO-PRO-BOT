@@ -10,6 +10,7 @@ from telegram.constants import ChatMemberStatus
 from telegram.error import BadRequest, Forbidden, RetryAfter, TelegramError
 from telegram.ext import ContextTypes
 
+from ..flags import flag_for, service_icon
 from ..keyboards import admin_panel_keyboard, back_keyboard, confirm_broadcast_keyboard
 from ..utils import get_db, get_settings, is_admin, is_owner, valid_url
 
@@ -37,7 +38,7 @@ CANCEL_HINT = "\n\nSend /cancel to abort."
 
 
 def _number_service_keyboard(services: list[str]) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(s, callback_data=f"adm:num_service:{s}")] for s in services]
+    rows = [[InlineKeyboardButton(f"{service_icon(s)} {s}", callback_data=f"adm:num_service:{s}")] for s in services]
     rows.append([InlineKeyboardButton("➕ Add service", callback_data="adm:service_add")])
     rows.append([InlineKeyboardButton("✖️ Cancel", callback_data="adm:home")])
     return InlineKeyboardMarkup(rows)
@@ -162,7 +163,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     elif action == "countries":
         custom = [v.strip() for v in (await db.get_setting("custom_countries")).split("\n") if v.strip()]
-        rows = [[InlineKeyboardButton("🌍 " + name, callback_data="adm:country_info")] for name in custom[:30]]
+        rows = [[InlineKeyboardButton(f"{flag_for(name)} {name}", callback_data="adm:country_info")] for name in custom[:30]]
         if not rows:
             rows.append([InlineKeyboardButton("No custom countries / کشور سفارشی نیست", callback_data="adm:country_info")])
         rows.append([InlineKeyboardButton("➕ Add country / افزودن کشور", callback_data="adm:country_add")])
@@ -175,7 +176,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     elif action == "services":
         candidates = list(dict.fromkeys([v for v in (await db.get_setting("custom_services")).split("\n") if v] + await db.list_phone_number_services()))
         active = {v.casefold() for v in await db.list_active_services()}
-        rows = [[InlineKeyboardButton(("🟢 " if s.casefold() in active else "⚪ ") + s, callback_data=f"adm:service_toggle:{i}")] for i, s in enumerate(candidates)]
+        rows = [[InlineKeyboardButton((f"{service_icon(s)} " if s.casefold() in active else "⚪ ") + s, callback_data=f"adm:service_toggle:{i}")] for i, s in enumerate(candidates)]
         rows.append([InlineKeyboardButton("➕ Add service", callback_data="adm:service_add")])
         rows.append([InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")])
         await _edit(q, "🧩 <b>Service visibility</b>\nOnly services marked 🟢 are shown to users. Tap a service to activate/deactivate it.", InlineKeyboardMarkup(rows))
@@ -188,7 +189,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         service_name = candidates[int(arg)]
         enabled = await db.toggle_service_active(service_name)
         active = {v.casefold() for v in await db.list_active_services()}
-        rows = [[InlineKeyboardButton(("🟢 " if item.casefold() in active else "⚪ ") + item, callback_data=f"adm:service_toggle:{i}")] for i, item in enumerate(candidates)]
+        rows = [[InlineKeyboardButton((f"{service_icon(item)} " if item.casefold() in active else "⚪ ") + item, callback_data=f"adm:service_toggle:{i}")] for i, item in enumerate(candidates)]
         rows.append([InlineKeyboardButton("➕ Add service", callback_data="adm:service_add")])
         rows.append([InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")])
         await _edit(q, ("✅ Activated: " if enabled else "⚪ Deactivated: ") + esc(service_name) + "\n\n🧩 <b>Service visibility</b>", InlineKeyboardMarkup(rows))
@@ -202,7 +203,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 
     elif action == "provider_pending":
         pending = await db.list_pending_provider_numbers(20)
-        rows = [[InlineKeyboardButton(f"#{n['id']} · {n['number']} · {n['country']}"[:60], callback_data=f"adm:provider_review:{n['id']}")] for n in pending]
+        rows = [[InlineKeyboardButton(f"#{n['id']} · {n['number']} · {flag_for(str(n['country'] or n['range_name']))} {n['country']}"[:60], callback_data=f"adm:provider_review:{n['id']}")] for n in pending]
         rows.append([InlineKeyboardButton("🔄 Provider sync", callback_data="adm:provider_sync")])
         rows.append([InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")])
         text = "📥 <b>Numbers awaiting approval</b>\nChoose a number, then assign it to an active service."
@@ -216,10 +217,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
             await _edit(q, "This pending number was already reviewed or no longer exists.", InlineKeyboardMarkup([[InlineKeyboardButton("📥 Pending list", callback_data="adm:provider_pending")],[InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")]]))
             return
         active_services = await db.list_active_services()
-        rows = [[InlineKeyboardButton(s, callback_data=f"adm:provider_approve:{item['id']}:{i}")] for i, s in enumerate(active_services)]
+        rows = [[InlineKeyboardButton(f"{service_icon(s)} {s}", callback_data=f"adm:provider_approve:{item['id']}:{i}")] for i, s in enumerate(active_services)]
         rows.append([InlineKeyboardButton("❌ Reject number", callback_data=f"adm:provider_reject:{item['id']}")])
         rows.append([InlineKeyboardButton("⬅️ Pending list", callback_data="adm:provider_pending")])
-        text = f"📱 <b>Review provider number #{item['id']}</b>\nNumber: <code>{esc(item['number'])}</code>\nRange/country: {esc(item['range_name'] or item['country'])}\n\nChoose the service only if this number is compatible. If no service is active, activate one in Services first."
+        text = f"📱 <b>Review provider number #{item['id']}</b>\nNumber: <code>{esc(item['number'])}</code>\nRange/country: {flag_for(str(item['range_name'] or item['country']))} {esc(item['range_name'] or item['country'])}\n\nChoose the service only if this number is compatible. If no service is active, activate one in Services first."
         if not active_services:
             rows = [[InlineKeyboardButton("🧩 Manage services", callback_data="adm:services")],[InlineKeyboardButton("❌ Reject number", callback_data=f"adm:provider_reject:{item['id']}")],[InlineKeyboardButton("⬅️ Pending list", callback_data="adm:provider_pending")]]
         await _edit(q, text, InlineKeyboardMarkup(rows))
@@ -242,7 +243,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     elif action == "num_add":
         context.user_data.pop("num_add", None)
         services = list(dict.fromkeys([v for v in (await db.get_setting("custom_services")).split("\n") if v] + await db.list_phone_number_services()))
-        rows = [[InlineKeyboardButton(s, callback_data=f"adm:num_service:{s}")] for s in services]
+        rows = [[InlineKeyboardButton(f"{service_icon(s)} {s}", callback_data=f"adm:num_service:{s}")] for s in services]
         rows.append([InlineKeyboardButton("➕ Add service", callback_data="adm:service_add")])
         rows.append([InlineKeyboardButton("✖️ Cancel", callback_data="adm:home")])
         await _edit(q, "📱 <b>Add a number</b>\nChoose the service:", InlineKeyboardMarkup(rows))
@@ -260,13 +261,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         countries = list(dict.fromkeys(stock_countries + custom_countries))
         rows = []
         for i in range(0, len(countries), 2):
-            rows.append([InlineKeyboardButton(name[:60], callback_data=f"adm:num_country:{name}") for name in countries[i:i + 2]])
+            rows.append([InlineKeyboardButton(f"{flag_for(name)} {name}"[:60], callback_data=f"adm:num_country:{name}") for name in countries[i:i + 2]])
         rows.append([InlineKeyboardButton("➕ Add country / افزودن کشور", callback_data="adm:country_add")])
         rows.append([InlineKeyboardButton("⬅️ Admin panel / پنل مدیریت", callback_data="adm:home")])
         prompt = "Choose an existing country or add a new one / کشور موجود را انتخاب کنید یا کشور جدید اضافه کنید:"
         if not countries:
             prompt = "No countries configured for this service yet. Add a country first / هنوز کشوری برای این سرویس ثبت نشده؛ ابتدا کشور اضافه کنید."
-        await _edit(q, f"📱 <b>Service / سرویس:</b> {esc(service)}\n{prompt}", InlineKeyboardMarkup(rows))
+        await _edit(q, f"{service_icon(service)} <b>Service / سرویس:</b> {esc(service)}\n{prompt}", InlineKeyboardMarkup(rows))
 
     elif action in ("service_add", "country_add"):
         context.user_data["state"] = action
@@ -282,14 +283,14 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         context.user_data["state"] = "num_add_number"
         service_name = esc(str(selected["service"]))
         country_name = esc(arg)
-        await _edit(q, f"📱 <b>{service_name}</b> · <b>{country_name}</b>\nSend one phone number, paste multiple numbers (one per line), or upload a UTF-8 .txt file with one number per line.\nNumbers starting with + are preserved; local numbers get a leading 0. Duplicates and invalid lines are skipped in bulk imports.\n\nSend /cancel to abort.", back_keyboard())
+        await _edit(q, f"{service_icon(str(selected['service']))} <b>{service_name}</b> · {flag_for(arg)} <b>{country_name}</b>\nSend one phone number, paste multiple numbers (one per line), or upload a UTF-8 .txt file with one number per line.\nNumbers starting with + are preserved; local numbers get a leading 0. Duplicates and invalid lines are skipped in bulk imports.\n\nSend /cancel to abort.", back_keyboard())
 
     elif action == "num_stock":
         numbers = await db.list_available_numbers()
         if not numbers:
             await _edit(q, "📱 No available numbers.", InlineKeyboardMarkup([[InlineKeyboardButton("➕ Add number", callback_data="adm:num_add")],[InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")]]))
         else:
-            rows = [[InlineKeyboardButton(f"🗑 #{n['id']} {n['service']} · {n['country']} · {n['number']}"[:60], callback_data=f"adm:num_del:{n['id']}")] for n in numbers]
+            rows = [[InlineKeyboardButton(f"🗑 #{n['id']} {service_icon(str(n['service']))} {n['service']} · {flag_for(str(n['country']))} {n['country']} · {n['number']}"[:60], callback_data=f"adm:num_del:{n['id']}")] for n in numbers]
             rows.append([InlineKeyboardButton("➕ Add number", callback_data="adm:num_add")])
             rows.append([InlineKeyboardButton("⬅️ Admin panel", callback_data="adm:home")])
             await _edit(q, "📱 <b>Available numbers</b>\nTap a number to remove it.", InlineKeyboardMarkup(rows))
@@ -548,8 +549,8 @@ async def handle_state(update: Update, context: ContextTypes.DEFAULT_TYPE, state
 
         await msg.reply_text(
             "✅ <b>Number import result</b>\n"
-            f"📱 Service: <b>{esc(str(service))}</b>\n"
-            f"🌍 Country: <b>{esc(str(country))}</b>\n"
+            f"{service_icon(str(service))} Service: <b>{esc(str(service))}</b>\n"
+            f"{flag_for(str(country))} Country: <b>{esc(str(country))}</b>\n"
             f"➕ Added: <b>{added}</b>\n"
             f"♻️ Duplicates skipped: <b>{duplicates}</b>\n"
             f"⚠️ Invalid lines skipped: <b>{invalid}</b>"
