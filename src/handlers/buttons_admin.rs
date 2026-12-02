@@ -135,22 +135,15 @@ async fn show_menu(ctx: &Ctx, id: &str) {
             &format!("bm:kind:{}", menu.id),
         ),
     ]);
-    let delete_data = if menu.parent.is_empty() {
-        format!("bm:delmenu:{}", menu.id)
+    rows.push(vec![row("📁 Parent menu", &format!("bm:parent:{}", menu.id))]);
+    if !menu.builtin {
+        rows.push(vec![row("🗑 Delete menu", &format!("bm:delmenu:{}", menu.id))]);
     } else {
-        format!("bm:setparent:{}:none", menu.id)
-    };
-    rows.push(vec![
-        row("📁 Parent menu", &format!("bm:parent:{}", menu.id)),
-        row(
-            if menu.parent.is_empty() {
-                "🗑 Delete menu"
-            } else {
-                "⏹ No parent"
-            },
-            &delete_data,
-        ),
-    ]);
+        rows.push(vec![row("🔒 Built-in menu (cannot be deleted)", &format!("bm:menu:{}", menu.id))]);
+    }
+    if !menu.parent.is_empty() {
+        rows.push(vec![row("⏹ Remove parent", &format!("bm:setparent:{}:none", menu.id))]);
+    }
     if menu.builtin {
         text.push_str("\n<i>Built-in menu: deleting it is disabled, but you can disable or move its buttons.</i>");
     }
@@ -560,10 +553,13 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
         }
         "delmenu" => {
             let builtin = buttons::find_menu(arg).map(|m| m.builtin).unwrap_or(true);
-            if !builtin {
+            if builtin {
+                ctx.reply("Built-in menus cannot be deleted.").await;
+                show_menu(ctx, arg).await;
+            } else {
                 buttons::mutate(db, |layout| layout.menus.retain(|m| m.id != arg));
+                open_root(ctx).await;
             }
-            open_root(ctx).await;
         }
         "kind" => {
             buttons::mutate(db, |layout| {

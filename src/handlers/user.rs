@@ -471,11 +471,18 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             let buttons: Vec<Vec<Value>> = assigned
                 .iter()
                 .map(|item| {
-                    vec![ib(
-                        &format!("📋  {}", item.number),
-                        Some("success"),
-                        &[("copy_text", json!({"text": item.number}))],
-                    )]
+                    vec![crate::buttons::render_button(
+                        "copy_number",
+                        Some(&lang),
+                        &[("number", item.number.clone())],
+                    )
+                    .unwrap_or_else(|| {
+                        ib(
+                            &format!("📋  {}", item.number),
+                            Some("success"),
+                            &[("copy_text", json!({"text": item.number}))],
+                        )
+                    })]
                 })
                 .collect();
             let mut rows: Vec<Vec<Value>> = buttons
@@ -555,53 +562,90 @@ fn assigned_payload(
     )];
     lines.extend(blocks);
     lines.push(t(Some(lang), "assigned_footer"));
-    let mut buttons: Vec<Vec<Value>> = assigned
+    let buttons: Vec<Vec<Value>> = assigned
         .iter()
         .map(|item| {
-            vec![ib(
-                &format!("📋  {}", item.number),
-                Some("success"),
-                &[("copy_text", json!({"text": item.number}))],
-            )]
+            vec![crate::buttons::render_button(
+                "copy_number",
+                Some(lang),
+                &[("number", item.number.clone())],
+            )
+            .unwrap_or_else(|| {
+                ib(
+                    &format!("📋  {}", item.number),
+                    Some("success"),
+                    &[("copy_text", json!({"text": item.number}))],
+                )
+            })]
         })
         .collect();
+    let mut buttons = buttons;
     let mut link_row = Vec::new();
     let otp_link = ctx.app.db.get_setting("otp_channel_link", "");
     if otp_link.starts_with("https://t.me/") {
-        link_row.push(ib(
-            &format!("📢 {}", t(Some(lang), "assigned_otp_channel")),
-            Some("primary"),
-            &[("url", json!(otp_link))],
-        ));
+        if let Some(btn) = crate::buttons::render_button(
+            "otp_channel_link_btn",
+            Some(lang),
+            &[("otp_link", otp_link.clone())],
+        ) {
+            link_row.push(btn);
+        } else {
+            link_row.push(ib(
+                &format!("📢 {}", t(Some(lang), "assigned_otp_channel")),
+                Some("primary"),
+                &[("url", json!(otp_link))],
+            ));
+        }
     }
     let bot_link = ctx.app.bot_link();
     if bot_link.starts_with("https://t.me/") {
-        link_row.push(ib(
-            &format!("🤖 {}", t(Some(lang), "assigned_bot")),
-            Some("primary"),
-            &[("url", json!(bot_link))],
-        ));
+        if let Some(btn) = crate::buttons::render_button(
+            "num_bot_link_btn",
+            Some(lang),
+            &[("bot_link", bot_link.clone())],
+        ) {
+            link_row.push(btn);
+        } else {
+            link_row.push(ib(
+                &format!("🤖 {}", t(Some(lang), "assigned_bot")),
+                Some("primary"),
+                &[("url", json!(bot_link))],
+            ));
+        }
     }
     if !link_row.is_empty() {
         buttons.push(link_row);
     }
-    buttons.push(vec![ib(
-        &t(Some(lang), "assigned_change"),
-        Some("success"),
-        &[("callback_data", json!("number:get:0"))],
-    )]);
-    buttons.push(vec![
+    buttons.push(vec![crate::buttons::render_button(
+        "num_change",
+        Some(lang),
+        &[],
+    )
+    .unwrap_or_else(|| {
         ib(
-            &t(Some(lang), "assigned_back_countries"),
-            Some("primary"),
-            &[("callback_data", json!("number:back:countries"))],
-        ),
-        ib(
-            &t(Some(lang), "assigned_back_services"),
-            Some("primary"),
-            &[("callback_data", json!("number:back:services"))],
-        ),
-    ]);
+            &t(Some(lang), "assigned_change"),
+            Some("success"),
+            &[("callback_data", json!("number:get:0"))],
+        )
+    })]);
+    if let Some(rows) = crate::buttons::inline_rows("number_back", Some(lang), false, false, &[]) {
+        for row in rows {
+            buttons.push(row);
+        }
+    } else {
+        buttons.push(vec![
+            ib(
+                &t(Some(lang), "assigned_back_countries"),
+                Some("primary"),
+                &[("callback_data", json!("number:back:countries"))],
+            ),
+            ib(
+                &t(Some(lang), "assigned_back_services"),
+                Some("primary"),
+                &[("callback_data", json!("number:back:services"))],
+            ),
+        ]);
+    }
     (
         lines.join("\n\n"),
         json!({"inline_keyboard": buttons}),
@@ -1009,17 +1053,31 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
 pub fn copy_keyboard(code: Option<&str>, number: &str) -> Value {
     let mut rows = Vec::new();
     if let Some(code) = code {
-        rows.push(vec![ib(
-            "🔢  Copy code",
-            Some("success"),
-            &[("copy_text", json!({"text": code}))],
-        )]);
+        rows.push(vec![crate::buttons::render_button(
+            "copy_code",
+            None,
+            &[("code", code.to_string())],
+        )
+        .unwrap_or_else(|| {
+            ib(
+                "🔢  Copy code",
+                Some("success"),
+                &[("copy_text", json!({"text": code}))],
+            )
+        })]);
     }
-    rows.push(vec![ib(
-        "📞  Copy number",
-        Some("success"),
-        &[("copy_text", json!({"text": number}))],
-    )]);
+    rows.push(vec![crate::buttons::render_button(
+        "copy_number",
+        None,
+        &[("number", number.to_string())],
+    )
+    .unwrap_or_else(|| {
+        ib(
+            "📞  Copy number",
+            Some("success"),
+            &[("copy_text", json!({"text": number}))],
+        )
+    })]);
     json!({"inline_keyboard": rows})
 }
 

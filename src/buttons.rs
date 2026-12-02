@@ -467,6 +467,96 @@ fn default_layout() -> Layout {
                     ),
                 ],
             ),
+            menu(
+                "copy_number",
+                "Copy number",
+                "کاپی شماره",
+                "inline",
+                vec![b(
+                    "copy_number",
+                    "📋 {number}",
+                    "📋 {number}",
+                    "success",
+                    "copy",
+                    "{number}",
+                )],
+            ),
+            menu(
+                "copy_code",
+                "Copy code",
+                "کاپی کد",
+                "inline",
+                vec![b(
+                    "copy_code",
+                    "🔢 {code}",
+                    "🔢 {code}",
+                    "success",
+                    "copy",
+                    "{code}",
+                )],
+            ),
+            menu(
+                "number_change",
+                "Change number",
+                "تغییر شماره",
+                "inline",
+                vec![b(
+                    "num_change",
+                    "🔄 Change number",
+                    "🔄 تغییر شماره",
+                    "success",
+                    "callback",
+                    "number:get:0",
+                )],
+            ),
+            menu(
+                "number_back",
+                "Number back buttons",
+                "دکمه‌های بازگشت شماره",
+                "inline",
+                pair(
+                    b(
+                        "num_back_countries",
+                        "⬅️ Back to countries",
+                        "⬅️ بازگشت به کشورها",
+                        "primary",
+                        "callback",
+                        "number:back:countries",
+                    ),
+                    b(
+                        "num_back_services",
+                        "⬅️ Back to services",
+                        "⬅️ بازگشت به سرویس‌ها",
+                        "primary",
+                        "callback",
+                        "number:back:services",
+                    ),
+                ),
+            ),
+            menu(
+                "otp_links",
+                "OTP links",
+                "لینک‌های OTP",
+                "inline",
+                vec![
+                    b(
+                        "otp_channel_link_btn",
+                        "📢 OTP channel",
+                        "📢 کانال OTP",
+                        "primary",
+                        "url",
+                        "{otp_link}",
+                    ),
+                    b(
+                        "num_bot_link_btn",
+                        "🤖 NUM BOT",
+                        "🤖 NUM BOT",
+                        "primary",
+                        "url",
+                        "{bot_link}",
+                    ),
+                ],
+            ),
         ],
     };
     seed_old_customizations(&mut layout);
@@ -554,6 +644,16 @@ pub fn find_button(key: &str) -> Option<Button> {
     None
 }
 
+pub fn button_by_key(key: &str) -> Option<Button> {
+    find_button(key)
+}
+
+/// Render a single editable button (looked up by its key) with the given vars.
+pub fn render_button(key: &str, lang: Option<&str>, vars: &[(&str, String)]) -> Option<Value> {
+    let button = button_by_key(key)?;
+    inline_button(&button, lang, vars)
+}
+
 pub fn label(button: &Button, lang: Option<&str>) -> String {
     let dari = norm_lang(lang) == "dr";
     let text = if dari && !button.dr.trim().is_empty() {
@@ -612,9 +712,9 @@ fn reply_button(button: &Button, lang: Option<&str>) -> Value {
     Value::Object(map)
 }
 
-fn inline_button(button: &Button, lang: Option<&str>, vars: &[(&str, String)]) -> Option<Value> {
+pub fn inline_button(button: &Button, lang: Option<&str>, vars: &[(&str, String)]) -> Option<Value> {
     let mut map = Map::new();
-    map.insert("text".into(), json!(label(button, lang)));
+    map.insert("text".into(), json!(fill(&label(button, lang), vars)));
     styled(&mut map, &button.style);
     emoji_icon(&mut map, button);
     match button.action.as_str() {
