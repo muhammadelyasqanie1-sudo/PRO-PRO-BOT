@@ -87,6 +87,9 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
     let owner = ctx.is_owner();
 
     match action {
+        "buttons" => {
+            crate::handlers::buttons_admin::open_root(ctx).await;
+        }
         "button_custom" => {
             if !owner {
                 ctx.answer(Some("Only the owner can edit button labels and emoji."), true)
@@ -739,6 +742,10 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         crate::handlers::extra_admin::handle_state(ctx, state).await;
         return;
     }
+    if state.starts_with("bmf:") || state.starts_with("bmm:") {
+        crate::handlers::buttons_admin::handle_state(ctx, state).await;
+        return;
+    }
     let app = &ctx.app;
     let db = &app.db;
     let text = ctx.text.trim().to_string();
@@ -788,6 +795,13 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         db.set_setting("button_customizations", &value.to_string());
         crate::keyboards::set_button_customizations(&value);
         crate::i18n::apply_button_customizations(&value);
+        crate::buttons::rename_key(
+            db,
+            parts[0],
+            parts[1],
+            parts[2],
+            if parts[3] == "-" { "" } else { parts[3] },
+        );
         clear_state(ctx);
         ctx.reply_markup(
             "✅ Button text and emoji saved. Send /start to refresh your menu.\n\nFor premium emoji, enter its numeric custom_emoji_id, not the sticker-pack link.",

@@ -2,7 +2,7 @@
 use serde_json::{json, Value};
 
 use crate::app::SharedApp;
-use crate::handlers::{admin, emoji_admin, user};
+use crate::handlers::{admin, buttons_admin, emoji_admin, user};
 use crate::i18n::{t, t_all};
 use crate::keyboards::join_keyboard;
 use crate::membership;
@@ -269,6 +269,8 @@ async fn handle_callback(ctx: &Ctx) {
     } else if data.starts_with("setlang:") || data.starts_with("lang:") {
         let code = data.splitn(2, ':').nth(1).unwrap_or("").to_string();
         user::on_set_language(ctx, &code).await;
+    } else if let Some(rest) = data.strip_prefix("bm:") {
+        buttons_admin::on_callback(ctx, rest).await;
     } else if let Some(rest) = data.strip_prefix("adm:") {
         let (action, arg) = match rest.split_once(':') {
             Some((a, b)) => (a.to_string(), b.to_string()),

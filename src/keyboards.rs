@@ -95,11 +95,17 @@ fn custom_button(key: &str, lang: Option<&str>, fallback: &str, style: Option<&s
 }
 
 pub fn close_button(lang: Option<&str>, label: Option<&str>) -> Value {
+    if let Some(button) = crate::buttons::first_inline_button("close", lang) {
+        return button;
+    }
     let text = format!("❌ {}", label.unwrap_or(&t(lang, "close")));
     ib(&text, Some("danger"), &[("callback_data", json!(CLOSE_CALLBACK))])
 }
 
 pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
+    if let Some(markup) = crate::buttons::render_reply("main", lang, admin, false) {
+        return markup;
+    }
     let mut rows = vec![
         vec![custom_button("menu_numbers", lang, &t(lang, "menu_numbers"), Some("success"))],
         vec![
@@ -135,6 +141,9 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
 }
 
 pub fn wallet_keyboard(lang: Option<&str>) -> Value {
+    if let Some(markup) = crate::buttons::render_reply("wallet", lang, false, false) {
+        return markup;
+    }
     reply(vec![
         vec![
             kb(&t(lang, "menu_daily_points"), Some("success")),
@@ -146,6 +155,15 @@ pub fn wallet_keyboard(lang: Option<&str>) -> Value {
 }
 
 pub fn refer_keyboard(lang: Option<&str>, link: &str) -> Value {
+    if let Some(markup) = crate::buttons::render_inline(
+        "refer",
+        lang,
+        false,
+        false,
+        &[("link", link.to_string())],
+    ) {
+        return markup;
+    }
     inline(vec![
         vec![ib(
             &format!("📋 {}", t(lang, "copy_link")),
@@ -157,6 +175,9 @@ pub fn refer_keyboard(lang: Option<&str>, link: &str) -> Value {
 }
 
 pub fn language_keyboard(prefix: &str) -> Value {
+    if let Some(markup) = crate::buttons::render_inline("language", None, false, false, &[]) {
+        return markup;
+    }
     inline(vec![
         LANGUAGE_NAMES
             .iter()
@@ -183,6 +204,10 @@ pub fn join_keyboard(lang: Option<&str>, channels: &[crate::db::Channel], biling
             )]
         })
         .collect();
+    if let Some(extra) = crate::buttons::inline_rows("join", lang, false, false, &[]) {
+        rows.extend(extra);
+        return inline(rows);
+    }
     let label = if bilingual {
         format!("{} / {}", t(Some("en"), "verify"), t(Some("dr"), "verify"))
     } else {
@@ -217,6 +242,16 @@ pub fn btn(text: &str, data: &str) -> Value {
 }
 
 pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
+    let state = if maintenance { "ON 🔴" } else { "OFF 🟢" };
+    if let Some(markup) = crate::buttons::render_inline(
+        "admin_home",
+        None,
+        true,
+        owner,
+        &[("maint", state.to_string())],
+    ) {
+        return markup;
+    }
     let mut rows: Vec<Vec<Value>> = vec![
         vec![btn("📊 Stats", "adm:stats"), btn("📣 Broadcast", "adm:broadcast")],
         vec![btn("🔎 User info", "adm:user_info"), btn("📢 Force join", "adm:channels")],
@@ -244,10 +279,16 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
 }
 
 pub fn back_keyboard() -> Value {
+    if let Some(markup) = crate::buttons::render_inline("back", None, true, true, &[]) {
+        return markup;
+    }
     inline(vec![vec![btn("⬅️ Admin panel / پنل مدیریت", "adm:home")]])
 }
 
 pub fn confirm_broadcast_keyboard() -> Value {
+    if let Some(markup) = crate::buttons::render_inline("confirm", None, true, true, &[]) {
+        return markup;
+    }
     inline(vec![vec![
         btn("✅ Send / ارسال", "adm:bc_yes"),
         btn("❌ Cancel / لغو", "adm:bc_no"),

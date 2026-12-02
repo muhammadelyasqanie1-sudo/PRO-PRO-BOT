@@ -7,7 +7,7 @@ use serde_json::Value;
 use proprob::app::App;
 use proprob::config::Settings;
 use proprob::db::Db;
-use proprob::{api, emoji, i18n, keyboards, miniapp, premium, telegram};
+use proprob::{api, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
 
 #[tokio::main]
 async fn main() {
@@ -48,6 +48,7 @@ async fn main() {
         i18n::apply_button_customizations(&value);
     }
     emoji::reload(&db);
+    buttons::init(&db);
 
     let tg = match api::Tg::new(settings.bot_token.clone()).await {
         Ok(tg) => tg,

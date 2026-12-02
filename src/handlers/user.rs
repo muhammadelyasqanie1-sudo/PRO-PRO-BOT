@@ -144,6 +144,20 @@ pub async fn route_text(ctx: &Ctx) {
     if msg == "🎁 Daily points" || msg == "🎁 امتیاز روزانه" {
         key = Some("menu_daily_points".into());
     }
+    // Admin-edited buttons win over the built-in labels.
+    if let Some(button) = crate::buttons::resolve_text(&msg, Some(&lang)) {
+        if let Some(menu_id) = button.value.strip_prefix("menu:") {
+            if let Some((text, markup)) =
+                crate::buttons::menu_view(menu_id, Some(&lang), ctx.is_admin(), false)
+            {
+                ctx.reply_markup(&text, Some(&markup)).await;
+                return;
+            }
+        }
+        if !button.value.is_empty() {
+            key = Some(button.value);
+        }
+    }
     let Some(key) = key else {
         let markup = menu_keyboard(Some(&lang), ctx.is_admin());
         ctx.reply_markup(&t(Some(&lang), "unknown"), Some(&markup))
@@ -151,7 +165,19 @@ pub async fn route_text(ctx: &Ctx) {
         return;
     };
 
-    match key.as_str() {
+    run_menu_key(ctx, &key).await;
+}
+
+/// Runs the action behind a main/wallet menu key. Used by reply labels and by
+/// editable inline "text" buttons.
+pub async fn run_menu_key(ctx: &Ctx, key: &str) {
+    let app = &ctx.app;
+    let row = app.db.get_user(ctx.user_id).unwrap_or_default();
+    let Some(lang) = row.lang.clone() else {
+        return;
+    };
+
+    match key {
         "menu_profile" => {
             let username = if ctx.username.is_empty() {
                 "—".to_string()
