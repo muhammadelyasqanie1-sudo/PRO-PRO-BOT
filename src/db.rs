@@ -87,7 +87,8 @@ CREATE INDEX IF NOT EXISTS idx_points_ledger_user ON points_ledger(user_id, id D
 "#;
 
 pub fn now_iso() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)
+    // Keep the same "+00:00" shape the previous implementation stored.
+    Utc::now().to_rfc3339_opts(SecondsFormat::Secs, false)
 }
 
 pub fn normalize_phone_number(value: &str) -> String {
@@ -375,7 +376,7 @@ impl Db {
 
     pub fn stats(&self) -> Stats {
         let today = Utc::now().format("%Y-%m-%d").to_string();
-        let week = (Utc::now() - Duration::days(7)).to_rfc3339_opts(SecondsFormat::Secs, true);
+        let week = (Utc::now() - Duration::days(7)).to_rfc3339_opts(SecondsFormat::Secs, false);
         let mut s = Stats::default();
         if let Some(row) = self.one(
             "SELECT COUNT(*) AS total, \

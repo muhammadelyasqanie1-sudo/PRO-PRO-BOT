@@ -58,3 +58,25 @@ fn strips_leading_emoji_for_routing() {
         Some("menu_numbers")
     );
 }
+
+#[test]
+fn routes_the_original_menu_labels() {
+    for (label, key) in [
+        ("SEARCH PREFIX", "menu_search"),
+        ("CHECKER", "menu_2fa"),
+        ("WITHDRAW", "menu_withdraw"),
+        ("HELP", "menu_support"),
+        ("ADMIN PANEL", "menu_admin"),
+        ("جستجوی پیش‌شماره", "menu_search"),
+        ("بررسی‌کننده", "menu_2fa"),
+        ("برداشت", "menu_withdraw"),
+        ("راهنما", "menu_support"),
+        ("پنل مدیریت", "menu_admin"),
+    ] {
+        assert_eq!(
+            proprob::i18n::menu_key_for_text(label).as_deref(),
+            Some(key),
+            "label {label}"
+        );
+    }
+}

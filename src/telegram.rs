@@ -18,6 +18,7 @@ pub struct Ctx {
     pub lang: Option<String>,
     pub message_id: i64,
     pub text: String,
+    pub caption: String,
     pub document: Option<Value>,
     pub entities: Vec<Value>,
     pub callback_id: Option<String>,
@@ -87,6 +88,7 @@ pub async fn handle_update(app: SharedApp, update: Value) {
             lang: None,
             message_id: get_i64(&message, "message_id"),
             text: String::new(),
+            caption: String::new(),
             document: None,
             entities: Vec::new(),
             callback_id: query.get("id").and_then(|v| v.as_str()).map(String::from),
@@ -131,6 +133,11 @@ pub async fn handle_update(app: SharedApp, update: Value) {
         lang: None,
         message_id: get_i64(message, "message_id"),
         text: text.clone(),
+        caption: message
+            .get("caption")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         document: message.get("document").cloned(),
         entities: message
             .get("entities")

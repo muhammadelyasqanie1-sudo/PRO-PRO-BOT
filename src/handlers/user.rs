@@ -217,11 +217,17 @@ pub async fn route_text(ctx: &Ctx) {
                 ctx.reply(&t(Some(&lang), "no_numbers")).await;
                 return;
             }
-            let mut counts: HashMap<String, i64> = HashMap::new();
+            // Preserve first-seen order so the cards read the same on every open.
+            let mut counts: Vec<(String, i64)> = Vec::new();
             for n in &numbers {
-                *counts.entry(n.service.clone()).or_insert(0) += 1;
+                match counts.iter_mut().find(|(name, _)| name == &n.service) {
+                    Some((_, count)) => *count += 1,
+                    None => counts.push((n.service.clone(), 1)),
+                }
             }
-            let shared = counts.keys().any(|name| name.eq_ignore_ascii_case("any service"));
+            let shared = counts
+                .iter()
+                .any(|(name, _)| name.eq_ignore_ascii_case("any service"));
             let lines: Vec<String> = if shared {
                 active_services
                     .iter()

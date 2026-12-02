@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use futures::FutureExt;
 use serde_json::Value;
 
 use proprob::app::App;
@@ -102,7 +103,17 @@ async fn main() {
                     if let Some(update_id) = update.get("update_id").and_then(|v| v.as_i64()) {
                         offset = update_id + 1;
                     }
-                    telegram::handle_update(app.clone(), update).await;
+                    // Keep one bad update from taking the polling loop down, like the
+                    // Python error handler did.
+                    let handled = std::panic::AssertUnwindSafe(telegram::handle_update(
+                        app.clone(),
+                        update,
+                    ))
+                    .catch_unwind()
+                    .await;
+                    if handled.is_err() {
+                        log::error!("Update handler panicked; polling continues");
+                    }
                 }
             }
             Err(error) => {

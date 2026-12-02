@@ -11,7 +11,7 @@ use axum::{Json, Router};
 use hmac::{Hmac, Mac};
 use regex::Regex;
 use serde_json::{json, Value};
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 
 use crate::app::SharedApp;
 use crate::db::{digits, User};
@@ -127,7 +127,8 @@ async fn telegram_user(
             json!({"ok": false, "error": "This Mini App is restricted to the bot owner and administrators."}),
         ));
     }
-    if app.db.get_setting("maintenance", "") == "1" && user_id != app.settings.owner_id {
+    // Administrators keep the console during maintenance, matching the bot guard.
+    if app.db.get_setting("maintenance", "") == "1" && !app.is_admin(user_id) {
         return Err(json_response(
             StatusCode::SERVICE_UNAVAILABLE,
             json!({"ok": false, "error": "The service is temporarily under maintenance."}),
@@ -908,8 +909,13 @@ async fn ksi_webhook(
         }
     };
     mac.update(&body);
-    let expected = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
-    if signature.is_empty() || signature != expected {
+    // Constant-time verification of the "sha256=<hex>" header, like hmac.compare_digest.
+    let valid = signature
+        .strip_prefix("sha256=")
+        .and_then(|hex_tag| hex::decode(hex_tag).ok())
+        .map(|tag| mac.verify_slice(&tag).is_ok())
+        .unwrap_or(false);
+    if !valid {
         return json_response(
             StatusCode::UNAUTHORIZED,
             json!({"ok": false, "error": "Invalid webhook signature."}),
@@ -930,13 +936,16 @@ async fn ksi_webhook(
     let event = payload
         .get("event")
         .and_then(|v| v.as_str())
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())
         .or_else(|| {
             headers
                 .get("X-KSIIPRNTECHNOLOGY-Event")
                 .and_then(|v| v.to_str().ok())
+                .map(|v| v.trim())
+                .filter(|v| !v.is_empty())
         })
         .unwrap_or("")
-        .trim()
         .to_string();
     let data = payload.get("data").unwrap_or(&payload).clone();
     if !data.is_object() {
@@ -989,7 +998,15 @@ async fn ksi_webhook(
     let received = data
         .get("received_at")
         .and_then(|v| v.as_str())
-        .or_else(|| payload.get("timestamp").and_then(|v| v.as_str()))
+        .map(|v| v.trim())
+        .filter(|v| !v.is_empty())
+        .or_else(|| {
+            payload
+                .get("timestamp")
+                .and_then(|v| v.as_str())
+                .map(|v| v.trim())
+                .filter(|v| !v.is_empty())
+        })
         .unwrap_or("")
         .to_string();
     let source = data
@@ -1005,9 +1022,10 @@ async fn ksi_webhook(
         .unwrap_or("")
         .to_string();
     let dedupe = if raw_id.is_empty() {
-        let mut mac = HmacSha256::new_from_slice(b"dedupe").unwrap();
-        mac.update(format!("{number}|{received}|{source}|{message}").as_bytes());
-        hex::encode(mac.finalize().into_bytes())
+        // Same key derivation as the Python implementation, so existing rows still dedupe.
+        let mut hasher = Sha256::new();
+        hasher.update(format!("{number}|{received}|{source}|{message}").as_bytes());
+        hex::encode(hasher.finalize())
     } else {
         raw_id
     };

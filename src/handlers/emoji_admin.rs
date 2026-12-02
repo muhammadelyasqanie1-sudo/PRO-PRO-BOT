@@ -8,16 +8,22 @@ use crate::ui::html_escape as esc;
 
 fn home_text() -> String {
     let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
-    format!(
+    let text = format!(
         "🎭 <b>Premium Emoji / ایموجی های زنده</b>\n\nStatus: <b>{}</b>  ·  Saved emoji: <b>{}</b>\n\n1. Tap <b>Add animated emoji</b> and send me messages that contain Telegram Premium animated emoji (you need Premium to send them), or tap <b>Add from pack</b> and send an emoji-pack link.\n2. From then on every matching plain emoji in the bot's messages, and the first emoji of every button, is shown as the animated one.\n\nNote: Animated button icons are shown only when the <b>bot owner</b> has Telegram Premium. If Telegram refuses, the bot automatically falls back to normal emoji.",
         if registry.enabled { "ON 🟢" } else { "OFF 🔴" },
         registry.map.len()
-    )
+    );
+    drop(registry);
+    text
 }
 
 fn home_markup() -> Value {
     let enabled = REGISTRY.read().unwrap_or_else(|e| e.into_inner()).enabled;
     json!({"inline_keyboard": [
+        [crate::keyboards::btn(
+            "🪄 Auto-fill official animated emoji",
+            "adm:pe_auto"
+        )],
         [
             crate::keyboards::btn("✨ Add animated emoji", "adm:pe_add"),
             crate::keyboards::btn("📦 Add from pack", "adm:pe_pack")
@@ -42,6 +48,7 @@ fn back_to_pe() -> Value {
 
 const ACTIONS: &[&str] = &[
     "pe",
+    "pe_auto",
     "pe_toggle",
     "pe_add",
     "pe_pack",
@@ -75,9 +82,13 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
         ctx.answer(Some("Not authorized."), true).await;
         return;
     }
-    ctx.answer(None, false).await;
     if !ACTIONS.contains(&action) {
+        ctx.answer(None, false).await;
         return;
+    }
+    // pe_auto answers with an alert once the auto-fill has finished.
+    if action != "pe_auto" {
+        ctx.answer(None, false).await;
     }
     if action != "pe_add" && action != "pe_pack" {
         clear_state(ctx);
@@ -85,6 +96,19 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
 
     match action {
         "pe" => edit(ctx, &home_text(), Some(&home_markup())).await,
+        "pe_auto" => {
+            let added = crate::premium::autoseed(&ctx.app).await;
+            let total = {
+                let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+                registry.map.len()
+            };
+            ctx.answer(
+                Some(&format!("Added {added} animated emoji. Total: {total}")),
+                true,
+            )
+            .await;
+            edit(ctx, &home_text(), Some(&home_markup())).await;
+        }
         "pe_toggle" => {
             {
                 let mut registry = REGISTRY.write().unwrap_or_else(|e| e.into_inner());
@@ -209,6 +233,12 @@ fn utf16_slice(text: &str, offset: i64, length: i64) -> String {
 pub async fn handle_state(ctx: &Ctx, state: &str) {
     if state == "pe_add" {
         let mut found: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        // Premium emoji can arrive in a text message or in a media caption.
+        let source_text = if ctx.text.is_empty() {
+            &ctx.caption
+        } else {
+            &ctx.text
+        };
         for entity in &ctx.entities {
             if entity.get("type").and_then(|v| v.as_str()) != Some("custom_emoji") {
                 continue;
@@ -218,7 +248,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             };
             let offset = entity.get("offset").and_then(|v| v.as_i64()).unwrap_or(0);
             let length = entity.get("length").and_then(|v| v.as_i64()).unwrap_or(0);
-            let fallback = utf16_slice(&ctx.text, offset, length);
+            let fallback = utf16_slice(source_text, offset, length);
             if !id.is_empty() && !fallback.is_empty() {
                 found.insert(norm(&fallback), id.to_string());
             }
@@ -240,11 +270,10 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         emoji::save(&ctx.app.db);
         let names = found.keys().cloned().collect::<Vec<_>>().join(" ");
-        let total = REGISTRY
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .map
-            .len();
+        let total = {
+            let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+            registry.map.len()
+        };
         ctx.reply_markup(
             &format!(
                 "✅ Saved {count} emoji: {names}\nTotal: <b>{total}</b>. Send more, or /cancel when done."
@@ -294,11 +323,11 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         let added = crate::premium::autoseed(&ctx.app).await;
         clear_state(ctx);
         emoji::save(db);
-        let title = pack
-            .get("title")
-            .and_then(|v| v.as_str())
-            .unwrap_or(&name);
-        let total = REGISTRY.read().unwrap_or_else(|e| e.into_inner()).map.len();
+        let title = pack.get("title").and_then(|v| v.as_str()).unwrap_or(&name);
+        let total = {
+            let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+            registry.map.len()
+        };
         let _ = added;
         ctx.reply_markup(
             &format!(
