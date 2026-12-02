@@ -740,10 +740,16 @@ pub fn inline_button(button: &Button, lang: Option<&str>, vars: &[(&str, String)
             map.insert("copy_text".into(), json!({"text": text}));
         }
         "text" => {
-            map.insert(
-                "callback_data".into(),
-                json!(format!("bm:text:{}", button.key)),
-            );
+            let value = fill(&button.value, vars);
+            if let Some(menu_id) = value.strip_prefix("menu:") {
+                // Reply-style menu links behave like callback menu links.
+                map.insert("callback_data".into(), json!(format!("bm:open:{menu_id}")));
+            } else {
+                map.insert(
+                    "callback_data".into(),
+                    json!(format!("bm:text:{}", button.key)),
+                );
+            }
         }
         _ => {
             let value = fill(&button.value, vars);

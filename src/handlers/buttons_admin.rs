@@ -381,6 +381,18 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             ctx.answer(None, false).await;
             if let Some(button) = buttons::find_button(arg) {
                 if button.action == "text" && !button.value.is_empty() {
+                    if let Some(menu_id) = button.value.strip_prefix("menu:") {
+                        let lang = ctx.app.lang_of(ctx.user_id);
+                        if let Some((text, markup)) = buttons::menu_view(
+                            menu_id,
+                            lang.as_deref(),
+                            ctx.is_admin(),
+                            ctx.is_owner(),
+                        ) {
+                            ctx.reply_markup(&text, Some(&markup)).await;
+                            return;
+                        }
+                    }
                     crate::handlers::user::run_menu_key(ctx, &button.value).await;
                 }
             }
