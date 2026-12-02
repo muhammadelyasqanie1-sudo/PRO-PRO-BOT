@@ -1,1 +1,1 @@
-web: ./target/release/proprob
+web: ./target/release/afg-cloud

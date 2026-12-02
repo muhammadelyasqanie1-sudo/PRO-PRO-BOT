@@ -1,96 +1,53 @@
-use std::path::PathBuf;
+use std::env;
 
-fn env_nonempty(key: &str) -> String {
-    std::env::var(key).unwrap_or_default().trim().to_string()
-}
-
-#[derive(Clone, Debug)]
-pub struct Settings {
-    pub bot_token: String,
-    pub owner_id: i64,
-    pub db_path: PathBuf,
-    pub log_level: String,
-    pub broadcast_rate: f64,
-    pub join_cache_seconds: i64,
-    pub port: u16,
+#[derive(Clone)]
+pub struct Config {
+    pub database_url: String,
+    pub jwt_secret: String,
+    pub encryption_key: [u8; 32],
+    pub github_client_id: Option<String>,
+    pub github_client_secret: Option<String>,
     pub web_host: String,
-    pub mini_app_url: String,
-    pub augestel_api_base: String,
-    pub augestel_api_key: String,
-    pub augestel_messages_path: String,
-    pub otp_channel_id: String,
-    pub ksi_webhook_secret: String,
+    pub web_port: u16,
+    pub frontend_dir: String,
+    pub data_dir: String,
+    pub owner_email: Option<String>,
 }
 
-impl Settings {
-    pub fn load() -> Result<Self, String> {
-        let _ = dotenvy::dotenv();
-
-        let bot_token = env_nonempty("BOT_TOKEN");
-        if bot_token.is_empty() {
-            return Err("BOT_TOKEN is not set. Add it in Railway -> Variables.".into());
-        }
-        let owner_id: i64 = env_nonempty("OWNER_ID").parse().unwrap_or(0);
-        if owner_id <= 0 {
-            return Err("OWNER_ID must be your numeric Telegram user ID.".into());
-        }
-
-        let db_path = PathBuf::from(if env_nonempty("DB_PATH").is_empty() {
-            "data/bot.db".to_string()
-        } else {
-            env_nonempty("DB_PATH")
+impl Config {
+    pub fn from_env() -> Self {
+        dotenvy::dotenv().ok();
+        let jwt_secret = env::var("JWT_SECRET").unwrap_or_else(|_| {
+            // Derive a stable-ish secret; in production set JWT_SECRET.
+            "afg-cloud-dev-jwt-secret-change-me".to_string()
         });
-        if let Some(parent) = db_path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+        let enc_raw = env::var("ENCRYPTION_KEY").unwrap_or_else(|_| jwt_secret.clone());
+        let mut key = [0u8; 32];
+        let bytes = enc_raw.as_bytes();
+        for (i, b) in bytes.iter().enumerate().take(32) {
+            key[i] = *b;
         }
-
-        let broadcast_rate = env_nonempty("BROADCAST_RATE")
-            .parse::<f64>()
-            .unwrap_or(20.0)
-            .clamp(1.0, 30.0);
-
-        let port = env_nonempty("PORT")
-            .parse::<u16>()
-            .or_else(|_| env_nonempty("WEB_PORT").parse::<u16>())
-            .unwrap_or(8080);
-
-        Ok(Settings {
-            bot_token,
-            owner_id,
-            db_path,
-            log_level: if env_nonempty("LOG_LEVEL").is_empty() {
-                "INFO".into()
-            } else {
-                env_nonempty("LOG_LEVEL").to_uppercase()
-            },
-            broadcast_rate,
-            join_cache_seconds: 120,
-            port,
-            web_host: if env_nonempty("WEB_HOST").is_empty() {
-                "0.0.0.0".into()
-            } else {
-                env_nonempty("WEB_HOST")
-            },
-            mini_app_url: env_nonempty("MINI_APP_URL"),
-            augestel_api_base: {
-                let v = env_nonempty("AUGESTEL_API_BASE");
-                if v.is_empty() {
-                    "https://augestel.com/api/v1/iprn".into()
-                } else {
-                    v
-                }
-            },
-            augestel_api_key: env_nonempty("AUGESTEL_API_KEY"),
-            augestel_messages_path: {
-                let v = env_nonempty("AUGESTEL_MESSAGES_PATH");
-                if v.is_empty() {
-                    "/messages".into()
-                } else {
-                    v
-                }
-            },
-            otp_channel_id: env_nonempty("OTP_CHANNEL_ID"),
-            ksi_webhook_secret: env_nonempty("KSI_WEBHOOK_SECRET"),
-        })
+        // pad
+        if bytes.len() < 32 {
+            for i in bytes.len()..32 {
+                key[i] = (i as u8).wrapping_mul(31);
+            }
+        }
+        Self {
+            database_url: env::var("DB_PATH").unwrap_or_else(|_| "afg-cloud.db".to_string()),
+            jwt_secret,
+            encryption_key: key,
+            github_client_id: env::var("GITHUB_CLIENT_ID").ok(),
+            github_client_secret: env::var("GITHUB_CLIENT_SECRET").ok(),
+            web_host: env::var("WEB_HOST").unwrap_or_else(|_| "0.0.0.0".to_string()),
+            web_port: env::var("WEB_PORT")
+                .or_else(|_| env::var("PORT"))
+                .ok()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(3000),
+            frontend_dir: env::var("FRONTEND_DIR").unwrap_or_else(|_| "frontend/dist".to_string()),
+            data_dir: env::var("DATA_DIR").unwrap_or_else(|_| "data".to_string()),
+            owner_email: env::var("OWNER_EMAIL").ok(),
+        }
     }
 }

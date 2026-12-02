@@ -1,126 +1,75 @@
-use std::sync::Arc;
-use std::time::Duration;
+mod auth;
+mod config;
+mod crypto;
+mod db;
+mod models;
+mod state;
 
-use futures::FutureExt;
-use serde_json::Value;
+mod api;
 
-use proprob::app::App;
-use proprob::config::Settings;
-use proprob::db::Db;
-use proprob::{api, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
+use crate::config::Config;
+use crate::state::AppState;
+use axum::routing::{get, post};
+use axum::Router;
+use std::net::SocketAddr;
+use tower_http::cors::CorsLayer;
+use tower_http::services::{ServeDir, ServeFile};
+use tower_http::trace::TraceLayer;
 
 #[tokio::main]
 async fn main() {
-    let settings = match Settings::load() {
-        Ok(settings) => settings,
-        Err(message) => {
-            eprintln!("{message}");
-            std::process::exit(1);
-        }
-    };
-    let level = match settings.log_level.as_str() {
-        "DEBUG" => log::LevelFilter::Debug,
-        "WARN" => log::LevelFilter::Warn,
-        "ERROR" => log::LevelFilter::Error,
-        _ => log::LevelFilter::Info,
-    };
-    env_logger::Builder::from_default_env()
-        .filter_level(level)
-        .format_timestamp_secs()
-        .init();
+    env_logger::init();
+    let cfg = Config::from_env();
+    let state = AppState::new(cfg.clone());
+    let app = build_router(state, &cfg);
 
-    let db = match Db::open(&settings.db_path) {
-        Ok(db) => Arc::new(db),
-        Err(message) => {
-            log::error!(
-                "Cannot open database {}: {message}",
-                settings.db_path.display()
-            );
-            std::process::exit(1);
-        }
-    };
-    db.ensure_owner_points(settings.owner_id, 100_000);
+    let addr: SocketAddr = format!("{}:{}", cfg.web_host, cfg.web_port)
+        .parse()
+        .expect("valid addr");
+    log::info!("AFG Cloud listening on {}", addr);
+    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+    axum::serve(listener, app).await.unwrap();
+}
 
-    if let Ok(value) =
-        serde_json::from_str::<Value>(&db.get_setting("button_customizations", "{}"))
-    {
-        keyboards::set_button_customizations(&value);
-        i18n::apply_button_customizations(&value);
+fn build_router(state: AppState, cfg: &Config) -> Router {
+    let api = Router::new()
+        .route("/health", get(api::health::health))
+        .route("/auth/register", post(api::auth::register))
+        .route("/auth/login", post(api::auth::login))
+        .route("/auth/me", get(api::auth::me))
+        .route("/projects", get(api::projects::list).post(api::projects::create))
+        .route("/projects/{id}", get(api::projects::get).put(api::projects::update).delete(api::projects::delete))
+        .route("/projects/{id}/services", get(api::services::list).post(api::services::create))
+        .route("/services/{id}", get(api::services::get).put(api::services::update).delete(api::services::delete))
+        .route("/services/{id}/env", get(api::env_vars::list).post(api::env_vars::create))
+        .route("/services/{id}/env/{key}", axum::routing::put(api::env_vars::update).delete(api::env_vars::delete))
+        .route("/services/{id}/deploy", post(api::deployments::deploy))
+        .route("/services/{id}/deployments", get(api::deployments::list))
+        .route("/deployments/{id}", get(api::deployments::get))
+        .route("/deployments/{id}/logs", get(api::deployments::logs))
+        .route("/deployments/{id}/cancel", post(api::deployments::cancel))
+        .route("/services/{id}/start", post(api::runtime::start))
+        .route("/services/{id}/stop", post(api::runtime::stop))
+        .route("/services/{id}/restart", post(api::runtime::restart))
+        .route("/services/{id}/redeploy", post(api::runtime::redeploy))
+        .route("/services/{id}/metrics", get(api::metrics::service_metrics))
+        .route("/github/connect", post(api::github::connect))
+        .route("/github/repos", get(api::github::repos))
+        .route("/github/disconnect", post(api::github::disconnect))
+        .route("/admin/overview", get(api::admin::overview))
+        .route("/admin/users", get(api::admin::users))
+        .with_state(state.clone());
+
+    let mut router = Router::new().nest("/api", api);
+
+    // static frontend
+    let dist = cfg.frontend_dir.clone();
+    if std::path::Path::new(&dist).exists() {
+        let serve_dir = ServeDir::new(&dist).fallback(ServeFile::new(format!("{}/index.html", dist)));
+        router = router.fallback_service(serve_dir);
+    } else {
+        router = router.route("/", get(|| async { "AFG Cloud control plane running. Frontend not built." }));
     }
-    emoji::reload(&db);
-    buttons::init(&db);
 
-    let tg = match api::Tg::new(settings.bot_token.clone()).await {
-        Ok(tg) => tg,
-        Err(message) => {
-            log::error!("Cannot reach Telegram: {message}");
-            std::process::exit(1);
-        }
-    };
-    if let Err(error) = tg.set_my_commands().await {
-        log::warn!("setMyCommands failed: {error}");
-    }
-    log::info!(
-        "Started as @{} (db: {})",
-        tg.username,
-        settings.db_path.display()
-    );
-
-    let web_settings = settings.clone();
-    let app = Arc::new(App::new(settings, db, tg.clone()));
-
-    let web_app = app.clone();
-    tokio::spawn(async move {
-        if let Err(message) = miniapp::run(web_app).await {
-            log::error!("Mini App server stopped: {message}");
-        }
-    });
-    log::info!(
-        "Mini App will listen on {}:{}",
-        web_settings.web_host,
-        web_settings.port
-    );
-
-    let premium_app = app.clone();
-    tokio::spawn(async move {
-        if premium_app.db.get_setting("premium_emoji_auto", "1") == "1" {
-            let added = premium::autoseed(&premium_app).await;
-            log::info!(
-                "Premium emoji: {added} auto-added, {} total",
-                emoji::REGISTRY
-                    .read()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .map
-                    .len()
-            );
-        }
-    });
-
-    let mut offset: i64 = 0;
-    loop {
-        match tg.get_updates(offset).await {
-            Ok(updates) => {
-                for update in updates {
-                    if let Some(update_id) = update.get("update_id").and_then(|v| v.as_i64()) {
-                        offset = update_id + 1;
-                    }
-                    // Keep one bad update from taking the polling loop down, like the
-                    // Python error handler did.
-                    let handled = std::panic::AssertUnwindSafe(telegram::handle_update(
-                        app.clone(),
-                        update,
-                    ))
-                    .catch_unwind()
-                    .await;
-                    if handled.is_err() {
-                        log::error!("Update handler panicked; polling continues");
-                    }
-                }
-            }
-            Err(error) => {
-                log::warn!("getUpdates failed: {error}");
-                tokio::time::sleep(Duration::from_secs(3)).await;
-            }
-        }
-    }
+    router.layer(CorsLayer::permissive()).layer(TraceLayer::new_for_http())
 }
