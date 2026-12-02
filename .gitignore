@@ -3,6 +3,7 @@ data/
 *.db
 *.db-wal
 *.db-shm
+/target/
 __pycache__/
 .venv/
 *.py[cod]

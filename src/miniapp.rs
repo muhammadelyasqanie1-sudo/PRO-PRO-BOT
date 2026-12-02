@@ -1,0 +1,1087 @@
+//! Authenticated Telegram Mini App API, static UI, health check and provider webhook.
+use std::collections::HashMap;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use axum::body::Bytes;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use hmac::{Hmac, Mac};
+use regex::Regex;
+use serde_json::{json, Value};
+use sha2::Sha256;
+
+use crate::app::SharedApp;
+use crate::db::{digits, User};
+use crate::i18n::DEFAULT_OTP_TEMPLATE;
+use crate::ui::html_escape;
+
+type HmacSha256 = Hmac<Sha256>;
+const MAX_INIT_AGE_SECONDS: u64 = 60 * 60 * 24;
+
+fn json_response(status: StatusCode, value: Value) -> (StatusCode, Json<Value>) {
+    (status, Json(value))
+}
+
+fn now_seconds() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Validate Telegram WebApp initData according to Telegram's HMAC procedure.
+pub fn validate_init_data(init_data: &str, bot_token: &str) -> Result<(Value, i64), String> {
+    if init_data.trim().is_empty() || bot_token.is_empty() {
+        return Err("Missing Telegram WebApp authentication data.".into());
+    }
+    let pairs: Vec<(String, String)> = url::form_urlencoded::parse(init_data.as_bytes())
+        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+        .collect();
+    if pairs.is_empty() {
+        return Err("Malformed Telegram WebApp authentication data.".into());
+    }
+    let mut values: HashMap<String, String> = HashMap::new();
+    for (k, v) in &pairs {
+        values.insert(k.clone(), v.clone());
+    }
+    let received_hash = match values.remove("hash") {
+        Some(h) if h.len() == 64 => h,
+        _ => return Err("Missing or invalid Telegram WebApp signature.".into()),
+    };
+    if values.len() != pairs.len() - 1 {
+        return Err("Duplicate Telegram WebApp fields are not allowed.".into());
+    }
+    let mut keys: Vec<&String> = values.keys().collect();
+    keys.sort();
+    let check_string = keys
+        .iter()
+        .map(|k| format!("{k}={}", values[*k]))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let mut secret = HmacSha256::new_from_slice(b"WebAppData").map_err(|e| e.to_string())?;
+    secret.update(bot_token.as_bytes());
+    let secret_key = secret.finalize().into_bytes();
+    let mut mac = HmacSha256::new_from_slice(&secret_key).map_err(|e| e.to_string())?;
+    mac.update(check_string.as_bytes());
+    let expected = hex::encode(mac.finalize().into_bytes());
+    if expected != received_hash.to_lowercase() {
+        return Err("Telegram WebApp signature verification failed.".into());
+    }
+
+    let auth_date: u64 = values
+        .get("auth_date")
+        .and_then(|v| v.parse().ok())
+        .ok_or("Telegram WebApp user data is incomplete.")?;
+    let user: Value = values
+        .get("user")
+        .and_then(|v| serde_json::from_str(v).ok())
+        .ok_or("Telegram WebApp user data is incomplete.")?;
+    let user_id = user
+        .get("id")
+        .and_then(|v| v.as_i64())
+        .ok_or("Telegram WebApp user data is incomplete.")?;
+    let current = now_seconds();
+    if auth_date > current + 60 || current.saturating_sub(auth_date) > MAX_INIT_AGE_SECONDS {
+        return Err("Telegram WebApp session expired. Reopen the Mini App from Telegram.".into());
+    }
+    if user_id <= 0 {
+        return Err("Invalid Telegram user.".into());
+    }
+    Ok((user, user_id))
+}
+
+struct MiniSession {
+    auth: Value,
+    row: User,
+}
+
+async fn telegram_user(
+    app: &SharedApp,
+    headers: &HeaderMap,
+) -> Result<MiniSession, (StatusCode, Json<Value>)> {
+    let init_data = headers
+        .get("X-Telegram-Init-Data")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let (auth, user_id) = validate_init_data(init_data, &app.settings.bot_token)
+        .map_err(|e| json_response(StatusCode::UNAUTHORIZED, json!({"ok": false, "error": e})))?;
+    let Some(row) = app.db.get_user(user_id) else {
+        return Err(json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Open the bot and press /start before using the Mini App."}),
+        ));
+    };
+    if row.is_banned {
+        return Err(json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "This account is restricted."}),
+        ));
+    }
+    if !app.is_admin(user_id) {
+        return Err(json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "This Mini App is restricted to the bot owner and administrators."}),
+        ));
+    }
+    if app.db.get_setting("maintenance", "") == "1" && user_id != app.settings.owner_id {
+        return Err(json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "error": "The service is temporarily under maintenance."}),
+        ));
+    }
+    Ok(MiniSession { auth, row })
+}
+
+fn session_json(row: &User) -> Value {
+    crate::db::Db::user_json(row)
+}
+
+pub async fn run(app: SharedApp) -> Result<(), String> {
+    let router = Router::new()
+        .route("/", get(index))
+        .route("/health", get(health))
+        .route("/webhooks/ksiiprn", post(ksi_webhook))
+        .route("/api/me", get(me))
+        .route("/api/catalog", get(catalog))
+        .route("/api/sessions", get(sessions))
+        .route("/api/number", post(request_number))
+        .route("/api/admin/overview", get(admin_overview))
+        .route("/api/admin/user", get(admin_user).post(admin_update_user))
+        .route("/api/admin/settings", get(admin_settings).post(admin_save_settings))
+        .route("/api/admin/provider-sync", post(admin_provider_sync))
+        .route("/api/admin/number", post(admin_add_number))
+        .route("/api/admin/service", post(admin_toggle_service))
+        .route("/api/admin/services", post(admin_create_service))
+        .with_state(app.clone());
+
+    let address = format!("{}:{}", app.settings.web_host, app.settings.port);
+    let listener = tokio::net::TcpListener::bind(&address)
+        .await
+        .map_err(|e| format!("Cannot bind {address}: {e}"))?;
+    log::info!("Mini App web server listening on {address}");
+    axum::serve(listener, router)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+async fn index() -> Html<&'static str> {
+    Html(include_str!("../webapp/index.html"))
+}
+
+async fn health() -> impl IntoResponse {
+    Json(json!({"ok": true, "service": "telegram-mini-app"}))
+}
+
+async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    match telegram_user(&app, &headers).await {
+        Ok(session) => {
+            let mut user = session_json(&session.row);
+            user["is_admin"] = json!(
+                session.auth.get("id").and_then(|v| v.as_i64()) == Some(app.settings.owner_id)
+                    || app.is_admin(session.row.id)
+            );
+            json_response(StatusCode::OK, json!({"ok": true, "user": user}))
+        }
+        Err(error) => error,
+    }
+}
+
+async fn catalog(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = telegram_user(&app, &headers).await {
+        return error;
+    }
+    let active_services = app.db.list_active_services();
+    if active_services.is_empty() {
+        return json_response(
+            StatusCode::OK,
+            json!({"ok": true, "services": [], "total_available": 0}),
+        );
+    }
+    let rows = app.db.catalog_counts(&active_services);
+    let mut counts: HashMap<String, HashMap<String, i64>> = HashMap::new();
+    let mut total_available = 0;
+    for (service, country, count) in rows {
+        total_available += count;
+        counts
+            .entry(service.to_lowercase())
+            .or_default()
+            .insert(country, count);
+    }
+    let mut services = Vec::new();
+    for name in &active_services {
+        let Some(country_counts) = counts.get(&name.to_lowercase()) else {
+            continue;
+        };
+        let mut countries: Vec<(&String, &i64)> = country_counts
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .collect();
+        countries.sort_by_key(|(country, _)| country.to_lowercase());
+        if countries.is_empty() {
+            continue;
+        }
+        let list: Vec<Value> = countries
+            .iter()
+            .map(|(country, count)| json!({"country": country, "count": count}))
+            .collect();
+        let sum: i64 = countries.iter().map(|(_, c)| **c).sum();
+        services.push(json!({"name": name, "countries": list, "count": sum}));
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "services": services, "total_available": total_available}),
+    )
+}
+
+async fn sessions(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let assigned = app.db.assigned_sessions(session.row.id, 100);
+    let otps = app.db.recent_otps(500);
+    let mut out = Vec::new();
+    for item in assigned {
+        let normalized = digits(&item.number);
+        let otp = otps
+            .iter()
+            .find(|o| !normalized.is_empty() && digits(&o.number) == normalized);
+        out.push(json!({
+            "id": item.id,
+            "service": item.service,
+            "country": item.country,
+            "number": item.number,
+            "created_at": item.created_at,
+            "otp_message": otp.map(|o| o.message.clone()),
+            "otp_received_at": otp.map(|o| o.received_at.clone()),
+        }));
+    }
+    json_response(StatusCode::OK, json!({"ok": true, "sessions": out}))
+}
+
+fn body_json(body: &Bytes) -> Option<Value> {
+    serde_json::from_slice::<Value>(body).ok()
+}
+
+async fn request_number(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let service = payload
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(40)
+        .collect::<String>();
+    let country = payload
+        .get("country")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(60)
+        .collect::<String>();
+    if service.is_empty() || country.is_empty() {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Choose a service and country."}),
+        );
+    }
+    let uid = session.row.id;
+    let lock = {
+        let mut locks = app
+            .request_locks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        locks
+            .entry(uid)
+            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
+            .clone()
+    };
+    let _guard = lock.lock().await;
+
+    let elapsed = {
+        let times = app
+            .request_times
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        times.get(&uid).map(|t| t.elapsed())
+    };
+    if let Some(elapsed) = elapsed {
+        if elapsed < Duration::from_secs(5) {
+            let remaining = 5.0 - elapsed.as_secs_f64();
+            return json_response(
+                StatusCode::TOO_MANY_REQUESTS,
+                json!({"ok": false, "error": format!("Please wait {} seconds before requesting another number.", (remaining.ceil() as i64).max(1))}),
+            );
+        }
+    }
+
+    let active = app.db.list_active_services();
+    let canonical = active
+        .iter()
+        .find(|s| s.eq_ignore_ascii_case(&service))
+        .cloned();
+    let Some(canonical_service) = canonical else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "This service is not currently enabled."}),
+        );
+    };
+    app.request_times
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(uid, Instant::now());
+    let candidates = app
+        .db
+        .list_available_numbers(Some(&canonical_service), Some(&country), None);
+    let mut assigned = Vec::new();
+    for candidate in candidates {
+        if app.db.assign_phone_number(candidate.id, uid) {
+            assigned.push(json!({
+                "id": candidate.id,
+                "service": candidate.service,
+                "country": candidate.country,
+                "number": candidate.number,
+                "created_at": candidate.created_at,
+            }));
+            if assigned.len() == 2 {
+                break;
+            }
+        }
+    }
+    if assigned.is_empty() {
+        return json_response(
+            StatusCode::CONFLICT,
+            json!({"ok": false, "error": "No numbers are available for this selection right now."}),
+        );
+    }
+    let first = assigned[0].clone();
+    json_response(
+        StatusCode::CREATED,
+        json!({
+            "ok": true,
+            "numbers": assigned,
+            "number": first,
+            "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+        }),
+    )
+}
+
+async fn admin_provider_sync(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = telegram_user(&app, &headers).await {
+        return error;
+    }
+    match crate::otp_api::sync_augestel_numbers(&app).await {
+        Ok(result) => json_response(StatusCode::OK, json!({"ok": true, "sync": result})),
+        Err(message) => {
+            let status = if message.to_lowercase().contains("wait at least") {
+                StatusCode::TOO_MANY_REQUESTS
+            } else {
+                StatusCode::BAD_GATEWAY
+            };
+            let text = if status == StatusCode::TOO_MANY_REQUESTS {
+                message
+            } else {
+                "Provider API sync failed. Check the active API key and provider API status.".to_string()
+            };
+            json_response(status, json!({"ok": false, "error": text}))
+        }
+    }
+}
+
+async fn admin_overview(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id && !app.is_admin(session.row.id) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Administrator access required."}),
+        );
+    }
+    let stats = app.db.stats();
+    let inventory = app.db.inventory_counts();
+    let inventory_json: Vec<Value> = inventory
+        .iter()
+        .map(|(service, country, count)| {
+            json!({"service": service, "country": country, "count": count})
+        })
+        .collect();
+    let available: i64 = inventory.iter().map(|(_, _, c)| *c).sum();
+    let mut services: Vec<String> = app
+        .db
+        .get_setting("custom_services", "")
+        .split('\n')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for name in app.db.list_phone_number_services() {
+        if !services.contains(&name) {
+            services.push(name);
+        }
+    }
+    json_response(
+        StatusCode::OK,
+        json!({
+            "ok": true,
+            "stats": {
+                "users": stats.total,
+                "active_users": stats.active,
+                "banned_users": stats.banned,
+                "available_numbers": available,
+                "pending_provider_numbers": app.db.pending_count(),
+            },
+            "active_services": app.db.list_active_services(),
+            "services": services,
+            "inventory": inventory_json,
+        }),
+    )
+}
+
+async fn admin_user(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if let Err(error) = telegram_user(&app, &headers).await {
+        return error;
+    }
+    let q = query.get("q").cloned().unwrap_or_default().trim().to_string();
+    if q.is_empty() {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Enter a Telegram user ID or username."}),
+        );
+    }
+    let Some(user) = app.db.find_user(&q) else {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "User not found. They may need to start the bot first."}),
+        );
+    };
+    json_response(StatusCode::OK, json!({"ok": true, "user": session_json(&user)}))
+}
+
+async fn admin_update_user(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid user update."}),
+        );
+    };
+    let user_id = match payload.get("user_id").and_then(|v| v.as_i64()) {
+        Some(id) => id,
+        None => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": "Invalid user update."}),
+            )
+        }
+    };
+    if app.db.get_user(user_id).is_none() {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "User not found."}),
+        );
+    }
+    if user_id == app.settings.owner_id {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "The owner account cannot be modified here."}),
+        );
+    }
+    if let Some(banned) = payload.get("banned").and_then(|v| v.as_bool()) {
+        app.db.set_banned(user_id, banned);
+        app.db.set_active(user_id, !banned);
+    }
+    if let Some(delta_value) = payload.get("points_delta") {
+        let delta = match delta_value.as_i64() {
+            Some(d) => d,
+            None => {
+                return json_response(
+                    StatusCode::BAD_REQUEST,
+                    json!({"ok": false, "error": "Buy Coin adjustment must be an integer."}),
+                )
+            }
+        };
+        if delta == 0 || delta.abs() > 1_000_000 {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": "Buy Coin adjustment must be between -1000000 and 1000000, excluding zero."}),
+            );
+        }
+        if !app
+            .db
+            .adjust_points(user_id, delta, "admin_adjustment", Some(session.row.id))
+        {
+            return json_response(
+                StatusCode::CONFLICT,
+                json!({"ok": false, "error": "Could not update Buy Coin balance. Check the balance and try again."}),
+            );
+        }
+    }
+    let updated = app.db.get_user(user_id).unwrap_or_default();
+    json_response(StatusCode::OK, json!({"ok": true, "user": session_json(&updated)}))
+}
+
+const SETTING_KEYS: &[&str] = &[
+    "maintenance",
+    "otp_template",
+    "button_customizations",
+    "support_url",
+    "official_url",
+    "custom_services",
+];
+
+async fn admin_settings(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = telegram_user(&app, &headers).await {
+        return error;
+    }
+    let mut values = serde_json::Map::new();
+    for key in SETTING_KEYS {
+        values.insert((*key).to_string(), json!(app.db.get_setting(key, "")));
+    }
+    json_response(StatusCode::OK, json!({"ok": true, "settings": values}))
+}
+
+async fn admin_save_settings(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    if let Err(error) = telegram_user(&app, &headers).await {
+        return error;
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let Some(obj) = payload.as_object() else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    for (key, value) in obj {
+        if !SETTING_KEYS.contains(&key.as_str()) {
+            continue;
+        }
+        let Some(value) = value.as_str() else {
+            continue;
+        };
+        if value.chars().count() > 10000 {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": format!("Setting {key} is too long.")}),
+            );
+        }
+        if (key == "support_url" || key == "official_url")
+            && !value.is_empty()
+            && value != "-"
+            && !crate::app::valid_url(value)
+        {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": format!("Invalid URL for {key}.")}),
+            );
+        }
+        if key == "maintenance" && value != "0" && value != "1" {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": "maintenance must be 0 or 1."}),
+            );
+        }
+        if key == "button_customizations"
+            && !serde_json::from_str::<Value>(if value.is_empty() { "{}" } else { value })
+                .map(|v| v.is_object())
+                .unwrap_or(false)
+        {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": "Button configuration must be valid JSON."}),
+            );
+        }
+        app.db.set_setting(key, value);
+    }
+    if obj.contains_key("button_customizations") {
+        if let Ok(value) =
+            serde_json::from_str::<Value>(&app.db.get_setting("button_customizations", "{}"))
+        {
+            crate::keyboards::set_button_customizations(&value);
+            crate::i18n::apply_button_customizations(&value);
+        }
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "message": "Settings saved."}),
+    )
+}
+
+async fn admin_add_number(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id && !app.is_admin(session.row.id) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Administrator access required."}),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let service = payload
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(40)
+        .collect::<String>();
+    let country = payload
+        .get("country")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(60)
+        .collect::<String>();
+    let raw_number = payload
+        .get("number")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let activate = payload.get("activate").and_then(|v| v.as_bool()) != Some(false);
+
+    let number: String = raw_number
+        .chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')' | '.' | '-'))
+        .collect();
+    let mut known: Vec<String> = app
+        .db
+        .get_setting("custom_services", "")
+        .split('\n')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for name in app.db.list_phone_number_services() {
+        if !known.contains(&name) {
+            known.push(name);
+        }
+    }
+    let canonical = known
+        .iter()
+        .find(|name| name.eq_ignore_ascii_case(&service))
+        .cloned();
+    let valid_number = Regex::new(r"^\+?\d{7,20}$")
+        .map(|re| re.is_match(&number))
+        .unwrap_or(false);
+    let Some(canonical) = canonical else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Enter a service, country and valid international number."}),
+        );
+    };
+    if country.is_empty() || !valid_number {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Enter a service, country and valid international number."}),
+        );
+    }
+    if !app.db.add_phone_number(&canonical, &country, &number) {
+        return json_response(
+            StatusCode::CONFLICT,
+            json!({"ok": false, "error": "This number already exists in the inventory."}),
+        );
+    }
+    if activate {
+        let active = app.db.list_active_services();
+        if !active.iter().any(|s| s.eq_ignore_ascii_case(&canonical)) {
+            app.db.toggle_service_active(&canonical);
+        }
+    }
+    json_response(
+        StatusCode::CREATED,
+        json!({"ok": true, "message": "Number added to inventory.", "number": number}),
+    )
+}
+
+async fn admin_create_service(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id && !app.is_admin(session.row.id) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Administrator access required."}),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let service = payload
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if service.is_empty()
+        || service.chars().count() > 40
+        || service.chars().any(|c| (c as u32) < 32)
+    {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Service name must be 1–40 characters."}),
+        );
+    }
+    let mut existing: Vec<String> = app
+        .db
+        .get_setting("custom_services", "")
+        .split('\n')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for name in app.db.list_phone_number_services() {
+        if !existing.contains(&name) {
+            existing.push(name);
+        }
+    }
+    if existing
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(&service))
+    {
+        return json_response(
+            StatusCode::CONFLICT,
+            json!({"ok": false, "error": "That service already exists."}),
+        );
+    }
+    existing.push(service.clone());
+    app.db.set_setting("custom_services", &existing.join("\n"));
+    json_response(
+        StatusCode::CREATED,
+        json!({"ok": true, "service": service, "active": false}),
+    )
+}
+
+async fn admin_toggle_service(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id && !app.is_admin(session.row.id) {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Administrator access required."}),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let service = payload
+        .get("service")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(40)
+        .collect::<String>();
+    let mut services: Vec<String> = app
+        .db
+        .get_setting("custom_services", "")
+        .split('\n')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for name in app.db.list_phone_number_services() {
+        if !services.contains(&name) {
+            services.push(name);
+        }
+    }
+    let Some(canonical) = services
+        .iter()
+        .find(|item| item.eq_ignore_ascii_case(&service))
+        .cloned()
+    else {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "Service not found in inventory."}),
+        );
+    };
+    let active = app.db.toggle_service_active(&canonical);
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "service": canonical, "active": active}),
+    )
+}
+
+fn extract_code(text: &str) -> Option<String> {
+    let re = Regex::new(r"\d{3}-\d{3}|\d{4,8}").ok()?;
+    let bytes = text.as_bytes();
+    for m in re.find_iter(text) {
+        let before_ok = m.start() == 0 || !bytes[m.start() - 1].is_ascii_digit();
+        let after_ok = m.end() == bytes.len() || !bytes[m.end()].is_ascii_digit();
+        if before_ok && after_ok {
+            return Some(m.as_str().to_string());
+        }
+    }
+    None
+}
+
+async fn ksi_webhook(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let secret = app.settings.ksi_webhook_secret.trim().to_string();
+    if secret.is_empty() {
+        return json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "error": "Webhook secret is not configured."}),
+        );
+    }
+    let signature = headers
+        .get("X-KSIIPRNTECHNOLOGY-Signature")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let mut mac = match HmacSha256::new_from_slice(secret.as_bytes()) {
+        Ok(m) => m,
+        Err(_) => {
+            return json_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!({"ok": false, "error": "Webhook secret is not configured."}),
+            )
+        }
+    };
+    mac.update(&body);
+    let expected = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
+    if signature.is_empty() || signature != expected {
+        return json_response(
+            StatusCode::UNAUTHORIZED,
+            json!({"ok": false, "error": "Invalid webhook signature."}),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid JSON body."}),
+        );
+    };
+    if !payload.is_object() {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid event payload."}),
+        );
+    }
+    let event = payload
+        .get("event")
+        .and_then(|v| v.as_str())
+        .or_else(|| {
+            headers
+                .get("X-KSIIPRNTECHNOLOGY-Event")
+                .and_then(|v| v.to_str().ok())
+        })
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let data = payload.get("data").unwrap_or(&payload).clone();
+    if !data.is_object() {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Missing event data."}),
+        );
+    }
+    if event != "message.received" {
+        log::info!("Acknowledged KSI webhook event: {}", &event[..event.len().min(60)]);
+        return json_response(StatusCode::OK, json!({"ok": true, "event": event}));
+    }
+    let number = data
+        .get("number")
+        .or_else(|| data.get("phone_number"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let message = data
+        .get("message")
+        .or_else(|| data.get("text"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let status = data
+        .get("status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_lowercase();
+    if number.is_empty() || message.is_empty() {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Message event is missing number or message."}),
+        );
+    }
+    if !status.is_empty()
+        && !matches!(
+            status.as_str(),
+            "delivered" | "received" | "success" | "successful"
+        )
+    {
+        return json_response(
+            StatusCode::OK,
+            json!({"ok": true, "ignored": "message was not delivered"}),
+        );
+    }
+    let received = data
+        .get("received_at")
+        .and_then(|v| v.as_str())
+        .or_else(|| payload.get("timestamp").and_then(|v| v.as_str()))
+        .unwrap_or("")
+        .to_string();
+    let source = data
+        .get("source")
+        .or_else(|| data.get("type"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("SMS")
+        .to_string();
+    let raw_id = data
+        .get("id")
+        .or_else(|| data.get("message_id"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let dedupe = if raw_id.is_empty() {
+        let mut mac = HmacSha256::new_from_slice(b"dedupe").unwrap();
+        mac.update(format!("{number}|{received}|{source}|{message}").as_bytes());
+        hex::encode(mac.finalize().into_bytes())
+    } else {
+        raw_id
+    };
+    if !app
+        .db
+        .save_otp_once(&dedupe, &number, &message, &received)
+    {
+        return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
+    }
+
+    let mut assigned = app.db.assigned_users_for_number(&number);
+    if assigned.is_empty() {
+        assigned = app
+            .db
+            .assigned_sessions_all()
+            .into_iter()
+            .filter(|(num, _)| digits(num) == digits(&number))
+            .map(|(_, uid)| uid)
+            .collect();
+    }
+
+    if !assigned.is_empty() {
+        let code = extract_code(&message).unwrap_or_else(|| "not detected".into());
+        let country = data
+            .get("country")
+            .or_else(|| data.get("country_name"))
+            .or_else(|| data.get("range_name"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("N/A");
+        let time = if received.is_empty() {
+            "N/A".to_string()
+        } else {
+            received.clone()
+        };
+        let values: Vec<(&str, String)> = vec![
+            ("language", "English / دری".into()),
+            ("service", source.clone()),
+            ("country", country.to_string()),
+            ("number", number.clone()),
+            ("code", code.clone()),
+            ("time", time),
+            ("message", message.chars().take(2500).collect()),
+        ];
+        let mut text = app.db.get_setting("otp_template", DEFAULT_OTP_TEMPLATE);
+        for (key, value) in &values {
+            text = text.replace(&format!("{{{key}}}"), &html_escape(value));
+        }
+        let markup = crate::handlers::user::copy_keyboard(
+            if code == "not detected" || code.is_empty() {
+                None
+            } else {
+                Some(&code)
+            },
+            &number,
+        );
+        let mut targets: Vec<i64> = assigned.clone();
+        targets.sort_unstable();
+        targets.dedup();
+        for uid in targets {
+            if let Err(err) = app.tg.send_message(&json!(uid), &text, Some(&markup)).await {
+                log::warn!("Could not deliver OTP to user {uid}: {err}");
+            }
+        }
+        if !app.settings.otp_channel_id.trim().is_empty() {
+            if let Ok(channel_id) = app.settings.otp_channel_id.trim().parse::<i64>() {
+                let _ = app
+                    .tg
+                    .send_message(&json!(channel_id), &text, Some(&markup))
+                    .await;
+            }
+        }
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "event": event, "relayed": !assigned.is_empty()}),
+    )
+}

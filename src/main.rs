@@ -1,0 +1,114 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::Value;
+
+use proprob::app::App;
+use proprob::config::Settings;
+use proprob::db::Db;
+use proprob::{api, emoji, i18n, keyboards, miniapp, premium, telegram};
+
+#[tokio::main]
+async fn main() {
+    let settings = match Settings::load() {
+        Ok(settings) => settings,
+        Err(message) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+    };
+    let level = match settings.log_level.as_str() {
+        "DEBUG" => log::LevelFilter::Debug,
+        "WARN" => log::LevelFilter::Warn,
+        "ERROR" => log::LevelFilter::Error,
+        _ => log::LevelFilter::Info,
+    };
+    env_logger::Builder::from_default_env()
+        .filter_level(level)
+        .format_timestamp_secs()
+        .init();
+
+    let db = match Db::open(&settings.db_path) {
+        Ok(db) => Arc::new(db),
+        Err(message) => {
+            log::error!(
+                "Cannot open database {}: {message}",
+                settings.db_path.display()
+            );
+            std::process::exit(1);
+        }
+    };
+    db.ensure_owner_points(settings.owner_id, 100_000);
+
+    if let Ok(value) =
+        serde_json::from_str::<Value>(&db.get_setting("button_customizations", "{}"))
+    {
+        keyboards::set_button_customizations(&value);
+        i18n::apply_button_customizations(&value);
+    }
+    emoji::reload(&db);
+
+    let tg = match api::Tg::new(settings.bot_token.clone()).await {
+        Ok(tg) => tg,
+        Err(message) => {
+            log::error!("Cannot reach Telegram: {message}");
+            std::process::exit(1);
+        }
+    };
+    if let Err(error) = tg.set_my_commands().await {
+        log::warn!("setMyCommands failed: {error}");
+    }
+    log::info!(
+        "Started as @{} (db: {})",
+        tg.username,
+        settings.db_path.display()
+    );
+
+    let web_settings = settings.clone();
+    let app = Arc::new(App::new(settings, db, tg.clone()));
+
+    let web_app = app.clone();
+    tokio::spawn(async move {
+        if let Err(message) = miniapp::run(web_app).await {
+            log::error!("Mini App server stopped: {message}");
+        }
+    });
+    log::info!(
+        "Mini App will listen on {}:{}",
+        web_settings.web_host,
+        web_settings.port
+    );
+
+    let premium_app = app.clone();
+    tokio::spawn(async move {
+        if premium_app.db.get_setting("premium_emoji_auto", "1") == "1" {
+            let added = premium::autoseed(&premium_app).await;
+            log::info!(
+                "Premium emoji: {added} auto-added, {} total",
+                emoji::REGISTRY
+                    .read()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .map
+                    .len()
+            );
+        }
+    });
+
+    let mut offset: i64 = 0;
+    loop {
+        match tg.get_updates(offset).await {
+            Ok(updates) => {
+                for update in updates {
+                    if let Some(update_id) = update.get("update_id").and_then(|v| v.as_i64()) {
+                        offset = update_id + 1;
+                    }
+                    telegram::handle_update(app.clone(), update).await;
+                }
+            }
+            Err(error) => {
+                log::warn!("getUpdates failed: {error}");
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            }
+        }
+    }
+}
