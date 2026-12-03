@@ -28,7 +28,10 @@ pub async fn autoseed(app: &SharedApp) -> usize {
             }
         }
         if stickers.is_empty() {
-            log::warn!("Emoji packs {} unreadable; keeping the current emoji", packs.join(","));
+            log::warn!(
+                "Emoji packs {} unreadable; keeping the current emoji",
+                packs.join(",")
+            );
             return 0;
         }
         let signature = packs.join(",");

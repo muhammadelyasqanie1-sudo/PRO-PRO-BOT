@@ -59,16 +59,22 @@ pub async fn open_root(ctx: &Ctx) {
         return;
     }
     let layout = buttons::snapshot();
-    let mut text = say(
-        "🔘 <b>Universal button editor</b>\n\
+    let mut text = say("🔘 <b>Universal button editor</b>\n\
 Every bot keyboard is listed here. Pick a menu to edit its buttons, or create a new menu/submenu.\n\
 Changes are saved to the database immediately and survive restarts.\n\n\
-Choose a menu:",
-    );
+Choose a menu:");
     let mut rows: Vec<Vec<Value>> = Vec::new();
     for menu in &layout.menus {
-        let icon = if menu.kind == "reply" { "⌨️" } else { "🔗" };
-        text.push_str(&format!("\n{icon} {} · {} buttons", menu.en, menu.buttons.len()));
+        let icon = if menu.kind == "reply" {
+            "⌨️"
+        } else {
+            "🔗"
+        };
+        text.push_str(&format!(
+            "\n{icon} {} · {} buttons",
+            menu.en,
+            menu.buttons.len()
+        ));
         rows.push(vec![row(
             &format!("{icon} {} ({})", menu.en, menu.buttons.len()),
             &format!("bm:menu:{}", menu.id),
@@ -88,11 +94,19 @@ async fn show_menu(ctx: &Ctx, id: &str) {
     };
     let mut text = format!(
         "{} <b>{}</b>\nID: <code>{}</code> · kind: <b>{}</b> · parent: <b>{}</b>\n\nButtons:\n",
-        if menu.kind == "reply" { "⌨️" } else { "🔗" },
+        if menu.kind == "reply" {
+            "⌨️"
+        } else {
+            "🔗"
+        },
         menu.en,
         menu.id,
         menu.kind,
-        if menu.parent.is_empty() { "—" } else { menu.parent.as_str() }
+        if menu.parent.is_empty() {
+            "—"
+        } else {
+            menu.parent.as_str()
+        }
     );
     let mut rows: Vec<Vec<Value>> = Vec::new();
     for (index, button) in menu.buttons.iter().enumerate() {
@@ -135,14 +149,26 @@ async fn show_menu(ctx: &Ctx, id: &str) {
             &format!("bm:kind:{}", menu.id),
         ),
     ]);
-    rows.push(vec![row("📁 Parent menu", &format!("bm:parent:{}", menu.id))]);
+    rows.push(vec![row(
+        "📁 Parent menu",
+        &format!("bm:parent:{}", menu.id),
+    )]);
     if !menu.builtin {
-        rows.push(vec![row("🗑 Delete menu", &format!("bm:delmenu:{}", menu.id))]);
+        rows.push(vec![row(
+            "🗑 Delete menu",
+            &format!("bm:delmenu:{}", menu.id),
+        )]);
     } else {
-        rows.push(vec![row("🔒 Built-in menu (cannot be deleted)", &format!("bm:menu:{}", menu.id))]);
+        rows.push(vec![row(
+            "🔒 Built-in menu (cannot be deleted)",
+            &format!("bm:menu:{}", menu.id),
+        )]);
     }
     if !menu.parent.is_empty() {
-        rows.push(vec![row("⏹ Remove parent", &format!("bm:setparent:{}:none", menu.id))]);
+        rows.push(vec![row(
+            "⏹ Remove parent",
+            &format!("bm:setparent:{}:none", menu.id),
+        )]);
     }
     if menu.builtin {
         text.push_str("\n<i>Built-in menu: deleting it is disabled, but you can disable or move its buttons.</i>");
@@ -175,14 +201,34 @@ Role: {}\n\n\
 Edit any field below. “Value” is the callback data, URL, copy text or menu key.",
         menu.en,
         button.key,
-        if button.en.is_empty() { "—" } else { button.en.as_str() },
-        if button.dr.is_empty() { "—" } else { button.dr.as_str() },
-        if button.emoji.is_empty() { "—" } else { button.emoji.as_str() },
-        if button.emoji_id.is_empty() { "—" } else { button.emoji_id.as_str() },
+        if button.en.is_empty() {
+            "—"
+        } else {
+            button.en.as_str()
+        },
+        if button.dr.is_empty() {
+            "—"
+        } else {
+            button.dr.as_str()
+        },
+        if button.emoji.is_empty() {
+            "—"
+        } else {
+            button.emoji.as_str()
+        },
+        if button.emoji_id.is_empty() {
+            "—"
+        } else {
+            button.emoji_id.as_str()
+        },
         style,
         if button.enabled { "yes 🟢" } else { "no ⚪" },
         button.action,
-        if button.value.is_empty() { "—" } else { button.value.as_str() },
+        if button.value.is_empty() {
+            "—"
+        } else {
+            button.value.as_str()
+        },
         if button.owner_only {
             "owner only"
         } else if button.admin_only {
@@ -205,7 +251,10 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             row("🎨 Style", &format!("bm:style:{base}")),
             row("⚙️ Action", &format!("bm:actions:{base}")),
         ],
-        vec![row("🔗 Value / callback", &format!("bm:field:{base}:value"))],
+        vec![row(
+            "🔗 Value / callback",
+            &format!("bm:field:{base}:value"),
+        )],
         vec![
             row(
                 if button.enabled {
@@ -301,7 +350,16 @@ async fn move_picker(ctx: &Ctx, menu_id: &str, index: usize) {
             continue;
         }
         rows.push(vec![row(
-            &format!("{} {} ({})", if menu.kind == "reply" { "⌨️" } else { "🔗" }, menu.en, menu.id),
+            &format!(
+                "{} {} ({})",
+                if menu.kind == "reply" {
+                    "⌨️"
+                } else {
+                    "🔗"
+                },
+                menu.en,
+                menu.id
+            ),
             &format!("bm:moveto:{}:{}:{}", menu_id, index, menu.id),
         )]);
     }
@@ -325,7 +383,10 @@ async fn parent_picker(ctx: &Ctx, menu_id: &str) {
             &format!("bm:setparent:{}:{}", menu_id, menu.id),
         )]);
     }
-    rows.push(vec![row("⏹ No parent", &format!("bm:setparent:{menu_id}:none"))]);
+    rows.push(vec![row(
+        "⏹ No parent",
+        &format!("bm:setparent:{menu_id}:none"),
+    )]);
     rows.push(vec![row("⬅️ Back", &format!("bm:menu:{menu_id}"))]);
     edit(
         ctx,
@@ -452,7 +513,9 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             let values = parts(arg);
             if values.len() == 2 {
                 if let Some(index) = parse_index(values[1]) {
-                    update_button(db, values[0], index, |button| button.enabled = !button.enabled);
+                    update_button(db, values[0], index, |button| {
+                        button.enabled = !button.enabled
+                    });
                     show_button(ctx, values[0], index).await;
                 }
             }
@@ -545,7 +608,11 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             emoji: String::new(),
                             emoji_id: String::new(),
                             style: "primary".into(),
-                            action: if reply { "text".into() } else { "callback".into() },
+                            action: if reply {
+                                "text".into()
+                            } else {
+                                "callback".into()
+                            },
                             value: if reply {
                                 "menu_profile".into()
                             } else {
@@ -620,7 +687,9 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             if index < layout.menus[source].buttons.len() {
                                 let mut moved = layout.menus[source].buttons.remove(index);
                                 let source_kind = layout.menus[source].kind.clone();
-                                if let Some(target) = layout.menus.iter_mut().find(|m| m.id == target_id) {
+                                if let Some(target) =
+                                    layout.menus.iter_mut().find(|m| m.id == target_id)
+                                {
                                     if target.kind != source_kind {
                                         moved.full = true;
                                     }
@@ -683,7 +752,11 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                 if text != "-" && !text.chars().all(|c| c.is_ascii_digit()) {
                     valid = false;
                 } else {
-                    let value = if text == "-" { String::new() } else { text.clone() };
+                    let value = if text == "-" {
+                        String::new()
+                    } else {
+                        text.clone()
+                    };
                     update_button(db, menu_id, index, |button| button.emoji_id = value);
                 }
             }

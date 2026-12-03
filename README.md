@@ -1,5 +1,7 @@
 # ربات تلگرام و مینی‌اپ – نسخهٔ Rust
 
+![CI](https://github.com/muhammadelyasqanie1-sudo/PRO-PRO-BOT/actions/workflows/ci.yml/badge.svg)
+
 بازنویسی کامل پروژه با **Rust**: ربات تلگرام + پنل مدیریت + مینی‌اپ تلگرام + پایگاه‌دادهٔ SQLite، همه در یک باینری و یک پردازش. نسخهٔ Python حذف شده و رفتار و امکانات آن یک‌به‌یک پیاده‌سازی شده است.
 
 ## امکانات

@@ -41,8 +41,7 @@ async fn main() {
     };
     db.ensure_owner_points(settings.owner_id, 100_000);
 
-    if let Ok(value) =
-        serde_json::from_str::<Value>(&db.get_setting("button_customizations", "{}"))
+    if let Ok(value) = serde_json::from_str::<Value>(&db.get_setting("button_customizations", "{}"))
     {
         keyboards::set_button_customizations(&value);
         i18n::apply_button_customizations(&value);
@@ -106,12 +105,10 @@ async fn main() {
                     }
                     // Keep one bad update from taking the polling loop down, like the
                     // Python error handler did.
-                    let handled = std::panic::AssertUnwindSafe(telegram::handle_update(
-                        app.clone(),
-                        update,
-                    ))
-                    .catch_unwind()
-                    .await;
+                    let handled =
+                        std::panic::AssertUnwindSafe(telegram::handle_update(app.clone(), update))
+                            .catch_unwind()
+                            .await;
                     if handled.is_err() {
                         log::error!("Update handler panicked; polling continues");
                     }

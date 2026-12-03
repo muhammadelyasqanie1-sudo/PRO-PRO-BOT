@@ -92,8 +92,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         }
         "button_custom" => {
             if !owner {
-                ctx.answer(Some("Only the owner can edit button labels and emoji."), true)
-                    .await;
+                ctx.answer(
+                    Some("Only the owner can edit button labels and emoji."),
+                    true,
+                )
+                .await;
                 return;
             }
             let mut session = app.session(ctx.user_id);
@@ -171,10 +174,26 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         }
         "otp_settings" => {
             let rows = vec![
-                vec![crate::keyboards::ib("📝 Edit OTP message", Some("primary"), &[("callback_data", json!("adm:otp_template"))])],
-                vec![crate::keyboards::ib("📋 Copy button label", Some("primary"), &[("callback_data", json!("adm:otp_copy_label"))])],
-                vec![crate::keyboards::ib("🤖 Bot button label", Some("primary"), &[("callback_data", json!("adm:otp_bot_label"))])],
-                vec![crate::keyboards::ib("🔗 Bot button link", Some("primary"), &[("callback_data", json!("adm:otp_bot_link"))])],
+                vec![crate::keyboards::ib(
+                    "📝 Edit OTP message",
+                    Some("primary"),
+                    &[("callback_data", json!("adm:otp_template"))],
+                )],
+                vec![crate::keyboards::ib(
+                    "📋 Copy button label",
+                    Some("primary"),
+                    &[("callback_data", json!("adm:otp_copy_label"))],
+                )],
+                vec![crate::keyboards::ib(
+                    "🤖 Bot button label",
+                    Some("primary"),
+                    &[("callback_data", json!("adm:otp_bot_label"))],
+                )],
+                vec![crate::keyboards::ib(
+                    "🔗 Bot button link",
+                    Some("primary"),
+                    &[("callback_data", json!("adm:otp_bot_link"))],
+                )],
                 vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
             ];
             edit(
@@ -296,7 +315,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 })
                 .collect();
             let mut all = rows;
-            all.push(vec![crate::keyboards::btn("➕ Add service", "adm:service_add")]);
+            all.push(vec![crate::keyboards::btn(
+                "➕ Add service",
+                "adm:service_add",
+            )]);
             all.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
             edit(
                 ctx,
@@ -343,8 +365,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             } else {
                 "📥 <b>Numbers awaiting approval</b>\nChoose a number, then assign it to an active service."
             };
-            edit(ctx, text, Some(&json!({"inline_keyboard": rows})))
-                .await;
+            edit(ctx, text, Some(&json!({"inline_keyboard": rows}))).await;
         }
         "provider_review" => {
             let id: i64 = arg.parse().unwrap_or(0);
@@ -388,7 +409,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                         "❌ Reject number",
                         &format!("adm:provider_reject:{}", item.id),
                     )],
-                    vec![crate::keyboards::btn("📥 Pending list", "adm:provider_pending")],
+                    vec![crate::keyboards::btn(
+                        "📥 Pending list",
+                        "adm:provider_pending",
+                    )],
                 ];
             } else {
                 rows.push(vec![crate::keyboards::btn(
@@ -400,8 +424,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                     "adm:provider_pending",
                 )]);
             }
-            edit(ctx, &text, Some(&json!({"inline_keyboard": rows})))
-                .await;
+            edit(ctx, &text, Some(&json!({"inline_keyboard": rows}))).await;
         }
         "provider_approve" => {
             let (raw_id, service_index) = match arg.split_once(':') {
@@ -589,13 +612,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 let mut rows: Vec<Vec<Value>> = numbers
                     .iter()
                     .map(|n| {
-                        let label: String = format!(
-                            "🗑 #{} {} · {} · {}",
-                            n.id, n.service, n.country, n.number
-                        )
-                        .chars()
-                        .take(60)
-                        .collect();
+                        let label: String =
+                            format!("🗑 #{} {} · {} · {}", n.id, n.service, n.country, n.number)
+                                .chars()
+                                .take(60)
+                                .collect();
                         vec![crate::keyboards::btn(
                             &label,
                             &format!("adm:num_del:{}", n.id),
@@ -668,8 +689,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             let mut session = app.session(ctx.user_id);
             session.bc_source = None;
             app.save_session(ctx.user_id, session);
-            edit(ctx, "Broadcast cancelled.", Some(&back_keyboard()))
-                .await;
+            edit(ctx, "Broadcast cancelled.", Some(&back_keyboard())).await;
         }
         "bc_yes" => start_broadcast(ctx).await,
         _ => {}
@@ -842,9 +862,12 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
 
     match state {
         "otp_template" => {
-            if text.chars().count() > 3000 || !text.contains("{number}") || !text.contains("{code}") {
-                ctx.reply("Template must be under 3000 characters and include {number} and {code}.")
-                    .await;
+            if text.chars().count() > 3000 || !text.contains("{number}") || !text.contains("{code}")
+            {
+                ctx.reply(
+                    "Template must be under 3000 characters and include {number} and {code}.",
+                )
+                .await;
                 return;
             }
             db.set_setting("otp_template", &text);
@@ -925,16 +948,20 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             }
             clear_state(ctx);
             ctx.reply_markup(
-                &format!("✅ Added: <b>{}</b>. Reopen Add number to see it.", esc(&text)),
+                &format!(
+                    "✅ Added: <b>{}</b>. Reopen Add number to see it.",
+                    esc(&text)
+                ),
                 Some(&back_keyboard()),
             )
             .await;
         }
         "num_add_number" => {
             let session = app.session(ctx.user_id);
-            let (Some(service), Some(country)) =
-                (session.num_add_service.clone(), session.num_add_country.clone())
-            else {
+            let (Some(service), Some(country)) = (
+                session.num_add_service.clone(),
+                session.num_add_country.clone(),
+            ) else {
                 clear_state(ctx);
                 ctx.reply_markup(
                     "Please start adding the number again.",
@@ -979,16 +1006,18 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                     }
                 };
                 match app.tg.download_file(&path).await {
-                    Ok(bytes) => match String::from_utf8(bytes) {
-                        Ok(decoded) => {
-                            source_text = decoded.trim_start_matches('\u{feff}').to_string()
-                        }
-                        Err(_) => {
-                            ctx.reply("Could not read that file. Save it as UTF-8 text and try again.")
+                    Ok(bytes) => {
+                        match String::from_utf8(bytes) {
+                            Ok(decoded) => {
+                                source_text = decoded.trim_start_matches('\u{feff}').to_string()
+                            }
+                            Err(_) => {
+                                ctx.reply("Could not read that file. Save it as UTF-8 text and try again.")
                                 .await;
-                            return;
+                                return;
+                            }
                         }
-                    },
+                    }
                     Err(_) => {
                         ctx.reply("Could not read that file. Save it as UTF-8 text and try again.")
                             .await;
@@ -1015,9 +1044,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                     .collect::<Vec<_>>()
                     .join("")
                     .replace(['-', '(', ')', '.'], "");
-                let valid_chars = number
-                    .chars()
-                    .all(|c| c == '+' || c.is_ascii_digit());
+                let valid_chars = number.chars().all(|c| c == '+' || c.is_ascii_digit());
                 if number.is_empty()
                     || !valid_chars
                     || number.matches('+').count() > 1
@@ -1178,7 +1205,10 @@ async fn add_channel(ctx: &Ctx, text: &str) -> (bool, String) {
     let mut parts = text.splitn(2, '|').map(|p| p.trim().to_string());
     let reference = parts.next().unwrap_or_default();
     let link = parts.next().unwrap_or_default();
-    let target = if reference.trim_start_matches('-').chars().all(|c| c.is_ascii_digit())
+    let target = if reference
+        .trim_start_matches('-')
+        .chars()
+        .all(|c| c.is_ascii_digit())
         && !reference.is_empty()
     {
         reference.clone()
@@ -1192,7 +1222,10 @@ async fn add_channel(ctx: &Ctx, text: &str) -> (bool, String) {
         Err(err) => {
             return (
                 false,
-                format!("Could not find that chat: {}\nTry again or /cancel.", esc(&err.to_string())),
+                format!(
+                    "Could not find that chat: {}\nTry again or /cancel.",
+                    esc(&err.to_string())
+                ),
             )
         }
     };
@@ -1256,14 +1289,23 @@ async fn start_broadcast(ctx: &Ctx) {
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        edit(ctx, "⏳ Another broadcast is still running.", Some(&back_keyboard()))
-            .await;
+        edit(
+            ctx,
+            "⏳ Another broadcast is still running.",
+            Some(&back_keyboard()),
+        )
+        .await;
         return;
     }
     let mut session = ctx.app.session(ctx.user_id);
     session.bc_source = None;
     ctx.app.save_session(ctx.user_id, session);
-    edit(ctx, "📣 Broadcast started… you will get a report when it finishes.", None).await;
+    edit(
+        ctx,
+        "📣 Broadcast started… you will get a report when it finishes.",
+        None,
+    )
+    .await;
     let app = ctx.app.clone();
     let admin_chat = ctx.chat_id;
     tokio::spawn(async move {

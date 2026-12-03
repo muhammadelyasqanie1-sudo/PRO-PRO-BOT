@@ -39,7 +39,10 @@ fn now() -> u64 {
 fn accepts_valid_signed_data() {
     let (user, user_id) = validate_init_data(&signed_init_data(123, now()), TOKEN).expect("valid");
     assert_eq!(user_id, 123);
-    assert_eq!(user.get("first_name").and_then(|v| v.as_str()), Some("Test"));
+    assert_eq!(
+        user.get("first_name").and_then(|v| v.as_str()),
+        Some("Test")
+    );
 }
 
 #[test]

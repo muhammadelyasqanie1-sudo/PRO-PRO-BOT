@@ -152,7 +152,10 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/number", post(request_number))
         .route("/api/admin/overview", get(admin_overview))
         .route("/api/admin/user", get(admin_user).post(admin_update_user))
-        .route("/api/admin/settings", get(admin_settings).post(admin_save_settings))
+        .route(
+            "/api/admin/settings",
+            get(admin_settings).post(admin_save_settings),
+        )
         .route("/api/admin/provider-sync", post(admin_provider_sync))
         .route("/api/admin/number", post(admin_add_number))
         .route("/api/admin/service", post(admin_toggle_service))
@@ -307,10 +310,7 @@ async fn request_number(
     }
     let uid = session.row.id;
     let lock = {
-        let mut locks = app
-            .request_locks
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let mut locks = app.request_locks.lock().unwrap_or_else(|e| e.into_inner());
         locks
             .entry(uid)
             .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
@@ -319,10 +319,7 @@ async fn request_number(
     let _guard = lock.lock().await;
 
     let elapsed = {
-        let times = app
-            .request_times
-            .lock()
-            .unwrap_or_else(|e| e.into_inner());
+        let times = app.request_times.lock().unwrap_or_else(|e| e.into_inner());
         times.get(&uid).map(|t| t.elapsed())
     };
     if let Some(elapsed) = elapsed {
@@ -386,7 +383,10 @@ async fn request_number(
     )
 }
 
-async fn admin_provider_sync(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+async fn admin_provider_sync(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
     if let Err(error) = telegram_user(&app, &headers).await {
         return error;
     }
@@ -401,7 +401,8 @@ async fn admin_provider_sync(State(app): State<SharedApp>, headers: HeaderMap) -
             let text = if status == StatusCode::TOO_MANY_REQUESTS {
                 message
             } else {
-                "Provider API sync failed. Check the active API key and provider API status.".to_string()
+                "Provider API sync failed. Check the active API key and provider API status."
+                    .to_string()
             };
             json_response(status, json!({"ok": false, "error": text}))
         }
@@ -466,7 +467,12 @@ async fn admin_user(
     if let Err(error) = telegram_user(&app, &headers).await {
         return error;
     }
-    let q = query.get("q").cloned().unwrap_or_default().trim().to_string();
+    let q = query
+        .get("q")
+        .cloned()
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     if q.is_empty() {
         return json_response(
             StatusCode::BAD_REQUEST,
@@ -479,7 +485,10 @@ async fn admin_user(
             json!({"ok": false, "error": "User not found. They may need to start the bot first."}),
         );
     };
-    json_response(StatusCode::OK, json!({"ok": true, "user": session_json(&user)}))
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "user": session_json(&user)}),
+    )
 }
 
 async fn admin_update_user(
@@ -549,7 +558,10 @@ async fn admin_update_user(
         }
     }
     let updated = app.db.get_user(user_id).unwrap_or_default();
-    json_response(StatusCode::OK, json!({"ok": true, "user": session_json(&updated)}))
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "user": session_json(&updated)}),
+    )
 }
 
 const SETTING_KEYS: &[&str] = &[
@@ -955,7 +967,10 @@ async fn ksi_webhook(
         );
     }
     if event != "message.received" {
-        log::info!("Acknowledged KSI webhook event: {}", &event[..event.len().min(60)]);
+        log::info!(
+            "Acknowledged KSI webhook event: {}",
+            &event[..event.len().min(60)]
+        );
         return json_response(StatusCode::OK, json!({"ok": true, "event": event}));
     }
     let number = data
@@ -1029,10 +1044,7 @@ async fn ksi_webhook(
     } else {
         raw_id
     };
-    if !app
-        .db
-        .save_otp_once(&dedupe, &number, &message, &received)
-    {
+    if !app.db.save_otp_once(&dedupe, &number, &message, &received) {
         return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
     }
 

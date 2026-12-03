@@ -122,7 +122,9 @@ pub struct User {
 fn user_from_row(r: &Row) -> rusqlite::Result<User> {
     Ok(User {
         id: r.get("id")?,
-        first_name: r.get::<_, Option<String>>("first_name")?.unwrap_or_default(),
+        first_name: r
+            .get::<_, Option<String>>("first_name")?
+            .unwrap_or_default(),
         username: r.get::<_, Option<String>>("username")?.unwrap_or_default(),
         lang: r.get("lang").ok().flatten(),
         referrer_id: r.get("referrer_id").ok().flatten(),
@@ -154,7 +156,9 @@ fn phone_from_row(r: &Row) -> rusqlite::Result<PhoneNumber> {
         number: r.get("number")?,
         status: r.get("status")?,
         assigned_user_id: r.get("assigned_user_id").ok().flatten(),
-        created_at: r.get::<_, Option<String>>("created_at")?.unwrap_or_default(),
+        created_at: r
+            .get::<_, Option<String>>("created_at")?
+            .unwrap_or_default(),
     })
 }
 
@@ -292,7 +296,11 @@ impl Db {
 
     pub fn find_user(&self, query: &str) -> Option<User> {
         let q = query.trim();
-        if q.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) && !q.is_empty() {
+        if q.trim_start_matches('-')
+            .chars()
+            .all(|c| c.is_ascii_digit())
+            && !q.is_empty()
+        {
             if let Ok(id) = q.parse::<i64>() {
                 return self.get_user(id);
             }
@@ -349,7 +357,10 @@ impl Db {
     }
 
     pub fn set_lang(&self, user_id: i64, lang: &str) {
-        self.exec("UPDATE users SET lang = ? WHERE id = ?", params![lang, user_id]);
+        self.exec(
+            "UPDATE users SET lang = ? WHERE id = ?",
+            params![lang, user_id],
+        );
     }
 
     pub fn set_banned(&self, user_id: i64, banned: bool) -> usize {
@@ -586,9 +597,11 @@ impl Db {
     }
 
     pub fn get_phone_number(&self, number_id: i64) -> Option<PhoneNumber> {
-        self.one("SELECT * FROM phone_numbers WHERE id=?", params![number_id], |r| {
-            phone_from_row(r)
-        })
+        self.one(
+            "SELECT * FROM phone_numbers WHERE id=?",
+            params![number_id],
+            |r| phone_from_row(r),
+        )
     }
 
     pub fn assign_phone_number(&self, number_id: i64, user_id: i64) -> bool {
@@ -656,9 +669,8 @@ impl Db {
             Err(_) => return (0, 0),
         };
         for record in records {
-            let number = normalize_phone_number(
-                record.get("number").and_then(|v| v.as_str()).unwrap_or(""),
-            );
+            let number =
+                normalize_phone_number(record.get("number").and_then(|v| v.as_str()).unwrap_or(""));
             if number.is_empty() {
                 continue;
             }
@@ -915,7 +927,12 @@ impl Db {
             params![key, today],
         );
         drop(conn);
-        (true, self.get_user(user_id).map(|u| u.points).unwrap_or(user.points + amount))
+        (
+            true,
+            self.get_user(user_id)
+                .map(|u| u.points)
+                .unwrap_or(user.points + amount),
+        )
     }
 
     pub fn adjust_points(
@@ -994,11 +1011,23 @@ impl Db {
         );
         let _ = tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
-            params![sender_id, -amount, format!("transfer_to:{recipient_id}"), recipient_id, now],
+            params![
+                sender_id,
+                -amount,
+                format!("transfer_to:{recipient_id}"),
+                recipient_id,
+                now
+            ],
         );
         let _ = tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
-            params![recipient_id, amount, format!("transfer_from:{sender_id}"), sender_id, now],
+            params![
+                recipient_id,
+                amount,
+                format!("transfer_from:{sender_id}"),
+                sender_id,
+                now
+            ],
         );
         let ok = tx.commit().is_ok();
         ok
@@ -1076,9 +1105,11 @@ impl Db {
 
     // ---------- key/value settings ----------
     pub fn get_setting(&self, key: &str, default: &str) -> String {
-        self.one("SELECT value FROM settings WHERE key = ?", params![key], |r| {
-            r.get::<_, String>(0)
-        })
+        self.one(
+            "SELECT value FROM settings WHERE key = ?",
+            params![key],
+            |r| r.get::<_, String>(0),
+        )
         .unwrap_or_else(|| default.to_string())
     }
 
@@ -1104,4 +1135,3 @@ impl Db {
         })
     }
 }
-
