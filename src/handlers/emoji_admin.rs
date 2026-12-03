@@ -285,11 +285,17 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
     }
 
     if state == "pe_pack" {
-        let text = ctx.text.trim().split('?').next().unwrap_or("").trim_end_matches('/');
+        let text = ctx
+            .text
+            .trim()
+            .split('?')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches('/');
         let re = Regex::new(r"(?:addemoji/|^)([A-Za-z0-9_]{3,64})/?$").ok();
-        let name = re.and_then(|re| re.captures(text)).and_then(|c| {
-            c.get(1).map(|m| m.as_str().to_string())
-        });
+        let name = re
+            .and_then(|re| re.captures(text))
+            .and_then(|c| c.get(1).map(|m| m.as_str().to_string()));
         let Some(name) = name else {
             ctx.reply_markup(
                 "Send a link like https://t.me/addemoji/PackName",

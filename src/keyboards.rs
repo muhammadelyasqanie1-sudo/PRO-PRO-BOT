@@ -99,7 +99,11 @@ pub fn close_button(lang: Option<&str>, label: Option<&str>) -> Value {
         return button;
     }
     let text = format!("❌ {}", label.unwrap_or(&t(lang, "close")));
-    ib(&text, Some("danger"), &[("callback_data", json!(CLOSE_CALLBACK))])
+    ib(
+        &text,
+        Some("danger"),
+        &[("callback_data", json!(CLOSE_CALLBACK))],
+    )
 }
 
 pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
@@ -107,25 +111,70 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
         return markup;
     }
     let mut rows = vec![
-        vec![custom_button("menu_numbers", lang, &t(lang, "menu_numbers"), Some("success"))],
+        vec![custom_button(
+            "menu_numbers",
+            lang,
+            &t(lang, "menu_numbers"),
+            Some("success"),
+        )],
         vec![
-            custom_button("menu_traffic", lang, &t(lang, "menu_traffic"), Some("primary")),
-            custom_button("menu_profile", lang, &t(lang, "menu_profile"), Some("primary")),
+            custom_button(
+                "menu_traffic",
+                lang,
+                &t(lang, "menu_traffic"),
+                Some("primary"),
+            ),
+            custom_button(
+                "menu_profile",
+                lang,
+                &t(lang, "menu_profile"),
+                Some("primary"),
+            ),
         ],
         vec![
-            custom_button("menu_search", lang, &t(lang, "menu_search"), Some("primary")),
-            custom_button("menu_invite", lang, &t(lang, "menu_invite"), Some("success")),
+            custom_button(
+                "menu_search",
+                lang,
+                &t(lang, "menu_search"),
+                Some("primary"),
+            ),
+            custom_button(
+                "menu_invite",
+                lang,
+                &t(lang, "menu_invite"),
+                Some("success"),
+            ),
         ],
         vec![
-            custom_button("menu_points", lang, &t(lang, "menu_points"), Some("primary")),
-            custom_button("menu_sessions", lang, &t(lang, "menu_sessions"), Some("primary")),
+            custom_button(
+                "menu_points",
+                lang,
+                &t(lang, "menu_points"),
+                Some("primary"),
+            ),
+            custom_button(
+                "menu_sessions",
+                lang,
+                &t(lang, "menu_sessions"),
+                Some("primary"),
+            ),
         ],
         vec![
-            custom_button("menu_support", lang, &t(lang, "menu_support"), Some("primary")),
+            custom_button(
+                "menu_support",
+                lang,
+                &t(lang, "menu_support"),
+                Some("primary"),
+            ),
             custom_button("menu_about", lang, &t(lang, "menu_about"), Some("primary")),
         ],
         vec![
-            custom_button("menu_language", lang, &t(lang, "menu_language"), Some("primary")),
+            custom_button(
+                "menu_language",
+                lang,
+                &t(lang, "menu_language"),
+                Some("primary"),
+            ),
             custom_button("menu_2fa", lang, &t(lang, "menu_2fa"), Some("primary")),
         ],
     ];
@@ -155,13 +204,9 @@ pub fn wallet_keyboard(lang: Option<&str>) -> Value {
 }
 
 pub fn refer_keyboard(lang: Option<&str>, link: &str) -> Value {
-    if let Some(markup) = crate::buttons::render_inline(
-        "refer",
-        lang,
-        false,
-        false,
-        &[("link", link.to_string())],
-    ) {
+    if let Some(markup) =
+        crate::buttons::render_inline("refer", lang, false, false, &[("link", link.to_string())])
+    {
         return markup;
     }
     inline(vec![
@@ -178,21 +223,23 @@ pub fn language_keyboard(prefix: &str) -> Value {
     if let Some(markup) = crate::buttons::render_inline("language", None, false, false, &[]) {
         return markup;
     }
-    inline(vec![
-        LANGUAGE_NAMES
-            .iter()
-            .map(|(code, name)| {
-                ib(
-                    name,
-                    Some("primary"),
-                    &[("callback_data", json!(format!("{prefix}:{code}")))],
-                )
-            })
-            .collect(),
-    ])
+    inline(vec![LANGUAGE_NAMES
+        .iter()
+        .map(|(code, name)| {
+            ib(
+                name,
+                Some("primary"),
+                &[("callback_data", json!(format!("{prefix}:{code}")))],
+            )
+        })
+        .collect()])
 }
 
-pub fn join_keyboard(lang: Option<&str>, channels: &[crate::db::Channel], bilingual: bool) -> Value {
+pub fn join_keyboard(
+    lang: Option<&str>,
+    channels: &[crate::db::Channel],
+    bilingual: bool,
+) -> Value {
     let mut rows: Vec<Vec<Value>> = channels
         .iter()
         .filter(|c| !c.link.is_empty())
@@ -253,17 +300,38 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
         return markup;
     }
     let mut rows: Vec<Vec<Value>> = vec![
-        vec![btn("📊 Stats", "adm:stats"), btn("📣 Broadcast", "adm:broadcast")],
-        vec![btn("🔎 User info", "adm:user_info"), btn("📢 Force join", "adm:channels")],
+        vec![
+            btn("📊 Stats", "adm:stats"),
+            btn("📣 Broadcast", "adm:broadcast"),
+        ],
+        vec![
+            btn("🔎 User info", "adm:user_info"),
+            btn("📢 Force join", "adm:channels"),
+        ],
         vec![btn("🚫 Ban", "adm:ban"), btn("✅ Unban", "adm:unban")],
-        vec![btn("📱 Numbers", "adm:num_stock"), btn("🧩 Services", "adm:services")],
-        vec![btn("🌍 Countries", "adm:countries"), btn("📥 Provider review", "adm:provider_pending")],
+        vec![
+            btn("📱 Numbers", "adm:num_stock"),
+            btn("🧩 Services", "adm:services"),
+        ],
+        vec![
+            btn("🌍 Countries", "adm:countries"),
+            btn("📥 Provider review", "adm:provider_pending"),
+        ],
     ];
     if owner {
-        rows.push(vec![btn("🔑 API keys", "adm:api_keys"), btn("⭐ Buy Coin", "adm:points")]);
+        rows.push(vec![
+            btn("🔑 API keys", "adm:api_keys"),
+            btn("⭐ Buy Coin", "adm:points"),
+        ]);
         rows.push(vec![btn("🎨 Button text & emoji", "adm:button_custom")]);
-        rows.push(vec![btn("📝 OTP message", "adm:otp_template"), btn("🔘 OTP buttons", "adm:otp_buttons")]);
-        rows.push(vec![btn("👮 Admins", "adm:admins"), btn("📝 OTP settings", "adm:otp_settings")]);
+        rows.push(vec![
+            btn("📝 OTP message", "adm:otp_template"),
+            btn("🔘 OTP buttons", "adm:otp_buttons"),
+        ]);
+        rows.push(vec![
+            btn("👮 Admins", "adm:admins"),
+            btn("📝 OTP settings", "adm:otp_settings"),
+        ]);
         rows.push(vec![btn("🎭 Premium Emoji", "adm:pe")]);
     }
     rows.push(vec![btn(
@@ -273,7 +341,10 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
         ),
         "adm:maint",
     )]);
-    rows.push(vec![btn("🔗 Support", "adm:support"), btn("📢 Official channel", "adm:official")]);
+    rows.push(vec![
+        btn("🔗 Support", "adm:support"),
+        btn("📢 Official channel", "adm:official"),
+    ]);
     rows.push(vec![btn("✖️ Close", "adm:close")]);
     inline(rows)
 }
@@ -298,9 +369,7 @@ pub fn confirm_broadcast_keyboard() -> Value {
 pub fn number_service_keyboard(services: &[String]) -> Value {
     let mut rows: Vec<Vec<Value>> = services
         .iter()
-        .map(|s| {
-            vec![InlineSpec::new(s, "primary", format!("adm:num_service:{s}")).build()]
-        })
+        .map(|s| vec![InlineSpec::new(s, "primary", format!("adm:num_service:{s}")).build()])
         .collect();
     rows.push(vec![btn("➕ Add service", "adm:service_add")]);
     rows.push(vec![btn("✖️ Cancel", "adm:home")]);
@@ -402,19 +471,28 @@ pub fn number_choice_keyboard(
             navigation.push(ib(
                 "⬅️",
                 Some("primary"),
-                &[("callback_data", json!(format!("number:{prefix}_page:{}", page - 1)))],
+                &[(
+                    "callback_data",
+                    json!(format!("number:{prefix}_page:{}", page - 1)),
+                )],
             ));
         }
         navigation.push(ib(
             &format!("{}/{}", page + 1, pages),
             Some("primary"),
-            &[("callback_data", json!(format!("number:{prefix}_page:{page}")))],
+            &[(
+                "callback_data",
+                json!(format!("number:{prefix}_page:{page}")),
+            )],
         ));
         if start + page_size < items.len() {
             navigation.push(ib(
                 "➡️",
                 Some("primary"),
-                &[("callback_data", json!(format!("number:{prefix}_page:{}", page + 1)))],
+                &[(
+                    "callback_data",
+                    json!(format!("number:{prefix}_page:{}", page + 1)),
+                )],
             ));
         }
         rows.push(navigation);

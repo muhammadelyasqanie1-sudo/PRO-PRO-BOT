@@ -23,16 +23,9 @@ impl std::fmt::Display for TgError {
 
 fn emoji_rejected(err: &TgError) -> bool {
     let message = err.description.to_lowercase();
-    [
-        "emoji",
-        "entit",
-        "icon",
-        "button",
-        "can't parse",
-        "premium",
-    ]
-    .iter()
-    .any(|word| message.contains(word))
+    ["emoji", "entit", "icon", "button", "can't parse", "premium"]
+        .iter()
+        .any(|word| message.contains(word))
 }
 
 #[derive(Clone)]
@@ -132,7 +125,10 @@ impl Tg {
             Ok(result) => result,
             Err(err) if changed && emoji_rejected(&err) => {
                 // The bot owner may not have Premium: resend the plain message.
-                log::warn!("Premium emoji rejected ({}); falling back to plain emoji", err);
+                log::warn!(
+                    "Premium emoji rejected ({}); falling back to plain emoji",
+                    err
+                );
                 let mut plain = json!({
                     "chat_id": chat_id,
                     "text": text,
@@ -146,7 +142,10 @@ impl Tg {
             }
             Err(err) => return Err(err),
         };
-        Ok(result.get("message_id").and_then(|v| v.as_i64()).unwrap_or(0))
+        Ok(result
+            .get("message_id")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0))
     }
 
     pub async fn edit_text(
@@ -174,7 +173,10 @@ impl Tg {
         match self.call("editMessageText", body).await {
             Ok(_) => Ok(()),
             Err(err) if changed && emoji_rejected(&err) => {
-                log::warn!("Premium emoji rejected ({}); falling back to plain emoji", err);
+                log::warn!(
+                    "Premium emoji rejected ({}); falling back to plain emoji",
+                    err
+                );
                 let mut plain = json!({
                     "chat_id": chat_id,
                     "message_id": message_id,
@@ -267,12 +269,7 @@ impl Tg {
 
     pub async fn download_file(&self, file_path: &str) -> Result<Vec<u8>, String> {
         let url = format!("{}/file/bot{}/{}", self.base, self.token, file_path);
-        let response = self
-            .http
-            .get(url)
-            .send()
-            .await
-            .map_err(|e| e.to_string())?;
+        let response = self.http.get(url).send().await.map_err(|e| e.to_string())?;
         if !response.status().is_success() {
             return Err(format!("HTTP {}", response.status()));
         }

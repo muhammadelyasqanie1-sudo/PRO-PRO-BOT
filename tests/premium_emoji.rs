@@ -9,7 +9,11 @@ fn decorates_text_but_not_code_blocks() {
     let out = registry.decorate_text("🔥 <b>a 📱</b> <code>🔥</code> ❤");
     assert_eq!(out.matches("<tg-emoji").count(), 2);
     assert!(out.contains("<code>🔥</code>"));
-    assert_eq!(registry.decorate_text(&out), out, "decoration must be idempotent");
+    assert_eq!(
+        registry.decorate_text(&out),
+        out,
+        "decoration must be idempotent"
+    );
 }
 
 #[test]
@@ -18,7 +22,9 @@ fn decorates_buttons_and_keeps_payloads() {
     registry.load("{}", "1");
     let mut markup = menu_keyboard(Some("en"), false);
     assert_eq!(markup["keyboard"][0][0]["text"], "📲 GET NUMBER");
-    assert!(markup["keyboard"][0][0].get("icon_custom_emoji_id").is_none());
+    assert!(markup["keyboard"][0][0]
+        .get("icon_custom_emoji_id")
+        .is_none());
 
     registry.load(r#"{"📲":"333"}"#, "1");
     registry.decorate_markup(&mut markup);

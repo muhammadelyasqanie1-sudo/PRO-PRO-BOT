@@ -32,7 +32,8 @@ fn welcome_text(ctx: &Ctx, lang: &str) -> String {
 
 async fn show_welcome(ctx: &Ctx, lang: &str) {
     let markup = menu_keyboard(Some(lang), ctx.is_admin());
-    ctx.reply_markup(&welcome_text(ctx, lang), Some(&markup)).await;
+    ctx.reply_markup(&welcome_text(ctx, lang), Some(&markup))
+        .await;
 }
 
 pub async fn start(ctx: &Ctx) {
@@ -191,17 +192,17 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 &t(Some(&lang), "profile"),
                 &[
                     ("uid", ctx.user_id.to_string()),
-                    ("name", html_escape(if ctx.first_name.is_empty() {
-                        "-"
-                    } else {
-                        &ctx.first_name
-                    })),
+                    (
+                        "name",
+                        html_escape(if ctx.first_name.is_empty() {
+                            "-"
+                        } else {
+                            &ctx.first_name
+                        }),
+                    ),
                     ("username", html_escape(&username)),
                     ("language", lang_display(Some(&lang))),
-                    (
-                        "rank",
-                        t(Some(&lang), &format!("rank_{}", level.min(5))),
-                    ),
+                    ("rank", t(Some(&lang), &format!("rank_{}", level.min(5)))),
                     (
                         "level",
                         fill(&t(Some(&lang), "level"), &[("level", level.to_string())]),
@@ -210,19 +211,13 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                     ("percent", percent.to_string()),
                     ("referrals", row.referrals.to_string()),
                     ("points", points.to_string()),
-                    (
-                        "joined",
-                        row.joined_at.chars().take(10).collect::<String>(),
-                    ),
+                    ("joined", row.joined_at.chars().take(10).collect::<String>()),
                 ],
             );
             ctx.reply(&text).await;
         }
         "menu_refer" | "menu_invite" => {
-            let link = format!(
-                "https://t.me/{}?start={}",
-                app.tg.username, ctx.user_id
-            );
+            let link = format!("https://t.me/{}?start={}", app.tg.username, ctx.user_id);
             let text = fill(
                 &t(Some(&lang), "refer_card"),
                 &[
@@ -414,8 +409,7 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             let mut session = app.session(ctx.user_id);
             session.services = services.clone();
             app.save_session(ctx.user_id, session);
-            let markup =
-                number_choice_keyboard(&services, "service", 0, 20, Some(&lang), None);
+            let markup = number_choice_keyboard(&services, "service", 0, 20, Some(&lang), None);
             ctx.reply_markup(&t(Some(&lang), "choose_number_service"), Some(&markup))
                 .await;
         }
@@ -426,22 +420,29 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 return;
             }
             let otps = app.db.recent_otps(100);
-            let assigned_digits: Vec<String> =
-                assigned.iter().map(|n| digits(&n.number)).collect();
+            let assigned_digits: Vec<String> = assigned.iter().map(|n| digits(&n.number)).collect();
             let mut blocks = Vec::new();
             for item in &assigned {
                 let number_digits = digits(&item.number);
-                let otp = otps
-                    .iter()
-                    .find(|o| assigned_digits.contains(&digits(&o.number)) && digits(&o.number) == number_digits);
+                let otp = otps.iter().find(|o| {
+                    assigned_digits.contains(&digits(&o.number))
+                        && digits(&o.number) == number_digits
+                });
                 let otp_line = match otp {
                     Some(otp) => {
                         let found = extract_code(&otp.message);
                         let seen = html_escape(
-                            &otp.received_at.chars().take(16).collect::<String>().replace('T', " "),
+                            &otp.received_at
+                                .chars()
+                                .take(16)
+                                .collect::<String>()
+                                .replace('T', " "),
                         );
                         if let Some(code) = found {
-                            format!("🔐  <b>Code</b>  <code>{}</code>  ·  <i>{seen}</i>", html_escape(&code))
+                            format!(
+                                "🔐  <b>Code</b>  <code>{}</code>  ·  <i>{seen}</i>",
+                                html_escape(&code)
+                            )
                         } else {
                             format!(
                                 "🔐  <code>{}</code>",
@@ -461,7 +462,12 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                         (
                             "created",
                             html_escape(
-                                &item.created_at.chars().take(16).collect::<String>().replace('T', " "),
+                                &item
+                                    .created_at
+                                    .chars()
+                                    .take(16)
+                                    .collect::<String>()
+                                    .replace('T', " "),
                             ),
                         ),
                         ("otp_line", otp_line),
@@ -646,10 +652,7 @@ fn assigned_payload(
             ),
         ]);
     }
-    (
-        lines.join("\n\n"),
-        json!({"inline_keyboard": buttons}),
-    )
+    (lines.join("\n\n"), json!({"inline_keyboard": buttons}))
 }
 
 fn cooldown_remaining(session: &crate::app::Session) -> Option<u64> {
@@ -753,7 +756,8 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
                 &t(Some(&lang), "choose_number_country"),
                 &[("service", html_escape(&service))],
             );
-            let markup = number_choice_keyboard(&countries, "country", 0, 20, Some(&lang), Some(&counts));
+            let markup =
+                number_choice_keyboard(&countries, "country", 0, 20, Some(&lang), Some(&counts));
             ctx.reply_markup(&text, Some(&markup)).await;
         }
         return;
@@ -761,15 +765,12 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
 
     if parts.len() >= 2 && parts[0] == "service_page" {
         let session = app.session(ctx.user_id);
-        let page = parts.get(1).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-        let markup = number_choice_keyboard(
-            &session.services,
-            "service",
-            page,
-            20,
-            Some(&lang),
-            None,
-        );
+        let page = parts
+            .get(1)
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        let markup =
+            number_choice_keyboard(&session.services, "service", page, 20, Some(&lang), None);
         ctx.reply_markup(&t(Some(&lang), "choose_number_service"), Some(&markup))
             .await;
         return;
@@ -777,7 +778,10 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
 
     if parts.len() >= 2 && parts[0] == "country_page" {
         let session = app.session(ctx.user_id);
-        let page = parts.get(1).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+        let page = parts
+            .get(1)
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
         let text = fill(
             &t(Some(&lang), "choose_number_country"),
             &[("service", html_escape(&session.selected_service))],
@@ -841,7 +845,8 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
             &t(Some(&lang), "choose_number_country"),
             &[("service", html_escape(&service))],
         );
-        let markup = number_choice_keyboard(&countries, "country", 0, 20, Some(&lang), Some(&counts));
+        let markup =
+            number_choice_keyboard(&countries, "country", 0, 20, Some(&lang), Some(&counts));
         ctx.reply_markup(&text, Some(&markup)).await;
         return;
     }
@@ -926,7 +931,9 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
             return;
         };
         let active = app.db.list_active_services();
-        if item.status != "available" || !active.iter().any(|s| s.eq_ignore_ascii_case(&item.service)) {
+        if item.status != "available"
+            || !active.iter().any(|s| s.eq_ignore_ascii_case(&item.service))
+        {
             ctx.reply(&t(Some(&lang), "no_numbers")).await;
             return;
         }

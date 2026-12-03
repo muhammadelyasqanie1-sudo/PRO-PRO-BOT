@@ -267,7 +267,14 @@ fn default_layout() -> Layout {
     ));
 
     let mut admin_rows: Vec<Button> = Vec::new();
-    admin_rows.push(b("adm_stats", "📊 Stats", "📊 Stats", "primary", "callback", "adm:stats"));
+    admin_rows.push(b(
+        "adm_stats",
+        "📊 Stats",
+        "📊 Stats",
+        "primary",
+        "callback",
+        "adm:stats",
+    ));
     admin_rows.last_mut().unwrap().full = false;
     admin_rows.push(b(
         "adm_broadcast",
@@ -278,19 +285,63 @@ fn default_layout() -> Layout {
         "adm:broadcast",
     ));
     admin_rows.extend(pair(
-        b("adm_user_info", "🔎 User info", "🔎 User info", "primary", "callback", "adm:user_info"),
-        b("adm_channels", "📢 Force join", "📢 Force join", "primary", "callback", "adm:channels"),
+        b(
+            "adm_user_info",
+            "🔎 User info",
+            "🔎 User info",
+            "primary",
+            "callback",
+            "adm:user_info",
+        ),
+        b(
+            "adm_channels",
+            "📢 Force join",
+            "📢 Force join",
+            "primary",
+            "callback",
+            "adm:channels",
+        ),
     ));
     admin_rows.extend(pair(
-        b("adm_ban", "🚫 Ban", "🚫 Ban", "danger", "callback", "adm:ban"),
-        b("adm_unban", "✅ Unban", "✅ Unban", "success", "callback", "adm:unban"),
+        b(
+            "adm_ban", "🚫 Ban", "🚫 Ban", "danger", "callback", "adm:ban",
+        ),
+        b(
+            "adm_unban",
+            "✅ Unban",
+            "✅ Unban",
+            "success",
+            "callback",
+            "adm:unban",
+        ),
     ));
     admin_rows.extend(pair(
-        b("adm_num_stock", "📱 Numbers", "📱 Numbers", "primary", "callback", "adm:num_stock"),
-        b("adm_services", "🧩 Services", "🧩 Services", "primary", "callback", "adm:services"),
+        b(
+            "adm_num_stock",
+            "📱 Numbers",
+            "📱 Numbers",
+            "primary",
+            "callback",
+            "adm:num_stock",
+        ),
+        b(
+            "adm_services",
+            "🧩 Services",
+            "🧩 Services",
+            "primary",
+            "callback",
+            "adm:services",
+        ),
     ));
     admin_rows.extend(pair(
-        b("adm_countries", "🌍 Countries", "🌍 Countries", "primary", "callback", "adm:countries"),
+        b(
+            "adm_countries",
+            "🌍 Countries",
+            "🌍 Countries",
+            "primary",
+            "callback",
+            "adm:countries",
+        ),
         b(
             "adm_provider_pending",
             "📥 Provider review",
@@ -310,8 +361,22 @@ fn default_layout() -> Layout {
     ));
     let mut owner_rows: Vec<Button> = Vec::new();
     owner_rows.extend(pair(
-        b("adm_api_keys", "🔑 API keys", "🔑 API keys", "primary", "callback", "adm:api_keys"),
-        b("adm_points", "⭐ Buy Coin", "⭐ Buy Coin", "primary", "callback", "adm:points"),
+        b(
+            "adm_api_keys",
+            "🔑 API keys",
+            "🔑 API keys",
+            "primary",
+            "callback",
+            "adm:api_keys",
+        ),
+        b(
+            "adm_points",
+            "⭐ Buy Coin",
+            "⭐ Buy Coin",
+            "primary",
+            "callback",
+            "adm:points",
+        ),
     ));
     owner_rows.push(b(
         "adm_button_custom",
@@ -322,11 +387,32 @@ fn default_layout() -> Layout {
         "adm:button_custom",
     ));
     owner_rows.extend(pair(
-        b("adm_otp_template", "📝 OTP message", "📝 OTP message", "primary", "callback", "adm:otp_template"),
-        b("adm_otp_buttons", "🔘 OTP buttons", "🔘 OTP buttons", "primary", "callback", "adm:otp_buttons"),
+        b(
+            "adm_otp_template",
+            "📝 OTP message",
+            "📝 OTP message",
+            "primary",
+            "callback",
+            "adm:otp_template",
+        ),
+        b(
+            "adm_otp_buttons",
+            "🔘 OTP buttons",
+            "🔘 OTP buttons",
+            "primary",
+            "callback",
+            "adm:otp_buttons",
+        ),
     ));
     owner_rows.extend(pair(
-        b("adm_admins", "👮 Admins", "👮 Admins", "primary", "callback", "adm:admins"),
+        b(
+            "adm_admins",
+            "👮 Admins",
+            "👮 Admins",
+            "primary",
+            "callback",
+            "adm:admins",
+        ),
         b(
             "adm_otp_settings",
             "📝 OTP settings",
@@ -336,7 +422,14 @@ fn default_layout() -> Layout {
             "adm:otp_settings",
         ),
     ));
-    owner_rows.push(b("adm_pe", "🎭 Premium Emoji", "🎭 Premium Emoji", "primary", "callback", "adm:pe"));
+    owner_rows.push(b(
+        "adm_pe",
+        "🎭 Premium Emoji",
+        "🎭 Premium Emoji",
+        "primary",
+        "callback",
+        "adm:pe",
+    ));
     for button in owner_rows.iter_mut() {
         button.owner_only = true;
     }
@@ -352,7 +445,14 @@ fn default_layout() -> Layout {
     maint.full = true;
     admin_rows.push(maint);
     admin_rows.extend(pair(
-        b("adm_support", "🔗 Support", "🔗 Support", "primary", "callback", "adm:support"),
+        b(
+            "adm_support",
+            "🔗 Support",
+            "🔗 Support",
+            "primary",
+            "callback",
+            "adm:support",
+        ),
         b(
             "adm_official",
             "📢 Official channel",
@@ -362,7 +462,14 @@ fn default_layout() -> Layout {
             "adm:official",
         ),
     ));
-    admin_rows.push(b("adm_close", "✖️ Close", "✖️ Close", "danger", "callback", "adm:close"));
+    admin_rows.push(b(
+        "adm_close",
+        "✖️ Close",
+        "✖️ Close",
+        "danger",
+        "callback",
+        "adm:close",
+    ));
 
     let mut language_buttons = vec![
         b(
@@ -405,7 +512,13 @@ fn default_layout() -> Layout {
         menus: vec![
             menu("main", "Main menu", "منوی اصلی", "reply", main_buttons),
             menu("wallet", "Wallet", "کیف پول", "reply", wallet_buttons),
-            menu("admin_home", "Admin panel", "پنل مدیریت", "inline", admin_rows),
+            menu(
+                "admin_home",
+                "Admin panel",
+                "پنل مدیریت",
+                "inline",
+                admin_rows,
+            ),
             menu("language", "Language", "زبان", "inline", language_buttons),
             menu(
                 "join",
@@ -427,7 +540,14 @@ fn default_layout() -> Layout {
                 "Close button",
                 "دکمهٔ بستن",
                 "inline",
-                vec![b("close", "❌ CLOSE", "❌ بستن", "danger", "callback", "ui:close")],
+                vec![b(
+                    "close",
+                    "❌ CLOSE",
+                    "❌ بستن",
+                    "danger",
+                    "callback",
+                    "ui:close",
+                )],
             ),
             menu(
                 "back",
@@ -574,11 +694,21 @@ fn seed_old_customizations(layout: &mut Layout) {
     }
     for menu in layout.menus.iter_mut() {
         for button in menu.buttons.iter_mut() {
-            let Some(item) = store.get(&button.key) else { continue };
-            if let Some(en) = item.get("en").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+            let Some(item) = store.get(&button.key) else {
+                continue;
+            };
+            if let Some(en) = item
+                .get("en")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+            {
                 button.en = en.to_string();
             }
-            if let Some(dr) = item.get("dr").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+            if let Some(dr) = item
+                .get("dr")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+            {
                 button.dr = dr.to_string();
             }
             if let Some(id) = item
@@ -679,9 +809,7 @@ pub fn menu_title(menu: &Menu, lang: Option<&str>) -> String {
 }
 
 fn visible(button: &Button, admin: bool, owner: bool) -> bool {
-    button.enabled
-        && (!button.admin_only || admin)
-        && (!button.owner_only || owner)
+    button.enabled && (!button.admin_only || admin) && (!button.owner_only || owner)
 }
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
@@ -712,7 +840,11 @@ fn reply_button(button: &Button, lang: Option<&str>) -> Value {
     Value::Object(map)
 }
 
-pub fn inline_button(button: &Button, lang: Option<&str>, vars: &[(&str, String)]) -> Option<Value> {
+pub fn inline_button(
+    button: &Button,
+    lang: Option<&str>,
+    vars: &[(&str, String)],
+) -> Option<Value> {
     let mut map = Map::new();
     map.insert("text".into(), json!(fill(&label(button, lang), vars)));
     styled(&mut map, &button.style);
@@ -768,7 +900,11 @@ pub fn inline_button(button: &Button, lang: Option<&str>, vars: &[(&str, String)
 }
 
 fn back_button(menu: &Menu, lang: Option<&str>) -> Value {
-    let text = if norm_lang(lang) == "dr" { BACK_DR } else { BACK_EN };
+    let text = if norm_lang(lang) == "dr" {
+        BACK_DR
+    } else {
+        BACK_EN
+    };
     json!({"text": text, "callback_data": format!("bm:open:{}", menu.parent)})
 }
 
@@ -794,7 +930,11 @@ pub fn render_reply(id: &str, lang: Option<&str>, admin: bool, owner: bool) -> O
         rows.push(row);
     }
     if !menu.parent.is_empty() {
-        let text = if norm_lang(lang) == "dr" { BACK_DR } else { BACK_EN };
+        let text = if norm_lang(lang) == "dr" {
+            BACK_DR
+        } else {
+            BACK_EN
+        };
         rows.push(vec![json!({"text": text})]);
     }
     Some(json!({
@@ -814,11 +954,7 @@ pub fn inline_rows(
     let menu = find_menu(id)?;
     let mut rows: Vec<Vec<Value>> = Vec::new();
     let mut row: Vec<Value> = Vec::new();
-    for button in menu
-        .buttons
-        .iter()
-        .filter(|b| visible(b, admin, owner))
-    {
+    for button in menu.buttons.iter().filter(|b| visible(b, admin, owner)) {
         let Some(built) = inline_button(button, lang, vars) else {
             continue;
         };
@@ -889,10 +1025,21 @@ pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
     if needle.is_empty() {
         return None;
     }
-    let back = normalize(if norm_lang(lang) == "dr" { BACK_DR } else { BACK_EN });
+    let back = normalize(if norm_lang(lang) == "dr" {
+        BACK_DR
+    } else {
+        BACK_EN
+    });
     for menu in snapshot().menus {
         if needle == back && !menu.parent.is_empty() {
-            return Some(b("__back", BACK_EN, BACK_DR, "primary", "text", &format!("menu:{}", menu.parent)));
+            return Some(b(
+                "__back",
+                BACK_EN,
+                BACK_DR,
+                "primary",
+                "text",
+                &format!("menu:{}", menu.parent),
+            ));
         }
         for button in &menu.buttons {
             if !button.enabled {

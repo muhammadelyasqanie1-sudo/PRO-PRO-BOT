@@ -202,9 +202,9 @@ impl PremiumEmoji {
             out.push_str(&text[last..start]);
             let emoji = &text[start..end];
             match self.map.get(&norm(emoji)) {
-                Some(id) => out.push_str(&format!(
-                    "<tg-emoji emoji-id=\"{id}\">{emoji}</tg-emoji>"
-                )),
+                Some(id) => {
+                    out.push_str(&format!("<tg-emoji emoji-id=\"{id}\">{emoji}</tg-emoji>"))
+                }
                 None => out.push_str(emoji),
             }
             last = end;
@@ -237,7 +237,10 @@ impl PremiumEmoji {
         if !self.active() {
             return;
         }
-        if let Some(rows) = markup.get_mut("inline_keyboard").and_then(|v| v.as_array_mut()) {
+        if let Some(rows) = markup
+            .get_mut("inline_keyboard")
+            .and_then(|v| v.as_array_mut())
+        {
             for row in rows {
                 if let Some(buttons) = row.as_array_mut() {
                     for btn in buttons {
@@ -288,10 +291,7 @@ pub fn reload(db: &crate::db::Db) {
 }
 
 pub fn is_active() -> bool {
-    REGISTRY
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .active()
+    REGISTRY.read().unwrap_or_else(|e| e.into_inner()).active()
 }
 
 pub fn decorate_text(text: &str) -> String {

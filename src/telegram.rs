@@ -62,8 +62,14 @@ fn get_i64(value: &Value, key: &str) -> i64 {
 
 pub async fn handle_update(app: SharedApp, update: Value) {
     if let Some(query) = update.get("callback_query") {
-        let Some(from) = query.get("from") else { return };
-        if from.get("is_bot").and_then(|v| v.as_bool()).unwrap_or(false) {
+        let Some(from) = query.get("from") else {
+            return;
+        };
+        if from
+            .get("is_bot")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+        {
             return;
         }
         let message = query.get("message").cloned().unwrap_or(Value::Null);
@@ -103,11 +109,19 @@ pub async fn handle_update(app: SharedApp, update: Value) {
     let Some(message) = update.get("message") else {
         return;
     };
-    let Some(from) = message.get("from") else { return };
-    if from.get("is_bot").and_then(|v| v.as_bool()).unwrap_or(false) {
+    let Some(from) = message.get("from") else {
+        return;
+    };
+    if from
+        .get("is_bot")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+    {
         return;
     }
-    let Some(chat) = message.get("chat") else { return };
+    let Some(chat) = message.get("chat") else {
+        return;
+    };
     if chat.get("type").and_then(|v| v.as_str()) != Some("private") {
         return;
     }
@@ -199,11 +213,11 @@ async fn guard(ctx: &Ctx) -> bool {
                 } else {
                     &ctx.first_name
                 });
-                let text = crate::i18n::fill(&t(referrer.lang.as_deref(), "new_referral"), &[("name", name)]);
-                let _ = app
-                    .tg
-                    .send_message(&json!(referrer.id), &text, None)
-                    .await;
+                let text = crate::i18n::fill(
+                    &t(referrer.lang.as_deref(), "new_referral"),
+                    &[("name", name)],
+                );
+                let _ = app.tg.send_message(&json!(referrer.id), &text, None).await;
             }
         }
     }
@@ -303,7 +317,13 @@ async fn handle_message(ctx: &Ctx) {
     match command {
         "/start" => {
             let session = ctx.app.session(ctx.user_id);
-            ctx.app.save_session(ctx.user_id, crate::app::Session { state: None, ..session });
+            ctx.app.save_session(
+                ctx.user_id,
+                crate::app::Session {
+                    state: None,
+                    ..session
+                },
+            );
             user::start(ctx).await;
             return;
         }

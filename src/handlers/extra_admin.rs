@@ -43,11 +43,18 @@ fn api_keys_view(ctx: &Ctx) -> (String, Value) {
             crate::keyboards::ib(
                 &format!(
                     "{} #{}",
-                    if item.active { "⏸ Disable" } else { "▶️ Enable" },
+                    if item.active {
+                        "⏸ Disable"
+                    } else {
+                        "▶️ Enable"
+                    },
                     item.id
                 ),
                 Some("primary"),
-                &[("callback_data", json!(format!("adm:api_toggle:{}", item.id)))],
+                &[(
+                    "callback_data",
+                    json!(format!("adm:api_toggle:{}", item.id)),
+                )],
             ),
             crate::keyboards::ib(
                 "🗑 Delete",
@@ -114,7 +121,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             let balance = owner.map(|u| u.points).unwrap_or(0);
             let rows = vec![
                 vec![crate::keyboards::btn("➕ Add Buy Coin", "adm:points_add")],
-                vec![crate::keyboards::btn("➖ Remove Buy Coin", "adm:points_sub")],
+                vec![crate::keyboards::btn(
+                    "➖ Remove Buy Coin",
+                    "adm:points_sub",
+                )],
                 vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
             ];
             edit(
@@ -130,7 +140,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             let mut session = app.session(ctx.user_id);
             session.state = Some(action.to_string());
             app.save_session(ctx.user_id, session);
-            let verb = if action == "points_add" { "add" } else { "remove" };
+            let verb = if action == "points_add" {
+                "add"
+            } else {
+                "remove"
+            };
             edit(
                 ctx,
                 &format!(
@@ -205,10 +219,15 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             return;
         }
         if app.db.get_user(target_id).is_none() {
-            ctx.reply("User not found. They must start the bot first.").await;
+            ctx.reply("User not found. They must start the bot first.")
+                .await;
             return;
         }
-        let delta = if state == "points_add" { amount } else { -amount };
+        let delta = if state == "points_add" {
+            amount
+        } else {
+            -amount
+        };
         if !app
             .db
             .adjust_points(target_id, delta, "admin_adjustment", Some(ctx.user_id))
