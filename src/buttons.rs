@@ -1252,7 +1252,11 @@ pub fn init(db: &Db) {
             menu.kind = "inline".into();
         }
         if menu.builtin && menu.id == "refer" {
-            if let Some(back) = menu.buttons.iter_mut().find(|button| button.key == "refer_close") {
+            if let Some(back) = menu
+                .buttons
+                .iter_mut()
+                .find(|button| button.key == "refer_close")
+            {
                 back.en = "🏠 MAIN MENU".into();
                 back.dr = "🏠 منوی اصلی".into();
                 back.action = "callback".into();
