@@ -238,6 +238,13 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
         }
     );
     let base = format!("{}:{}", menu_id, index);
+    let role = if button.owner_only {
+        "owner"
+    } else if button.admin_only {
+        "admins"
+    } else {
+        "everyone"
+    };
     let rows = vec![
         vec![
             row("✏️ English text", &format!("bm:field:{base}:en")),
@@ -265,6 +272,13 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
                 &format!("bm:toggle:{base}"),
             ),
             row("📁 Move to menu", &format!("bm:move:{base}")),
+        ],
+        vec![
+            row(&format!("👥 Role: {role}"), &format!("bm:role:{base}")),
+            row(
+                &format!("↔️ Row: {}", if button.full { "full" } else { "half" }),
+                &format!("bm:full:{base}"),
+            ),
         ],
         vec![
             row("⬆️ Move up", &format!("bm:up:{base}")),
@@ -532,6 +546,33 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             _ => "primary".into(),
                         };
                     });
+                    show_button(ctx, values[0], index).await;
+                }
+            }
+        }
+        "role" => {
+            let values = parts(arg);
+            if values.len() == 2 {
+                if let Some(index) = parse_index(values[1]) {
+                    update_button(db, values[0], index, |button| {
+                        if button.owner_only {
+                            button.owner_only = false;
+                        } else if button.admin_only {
+                            button.admin_only = false;
+                            button.owner_only = true;
+                        } else {
+                            button.admin_only = true;
+                        }
+                    });
+                    show_button(ctx, values[0], index).await;
+                }
+            }
+        }
+        "full" => {
+            let values = parts(arg);
+            if values.len() == 2 {
+                if let Some(index) = parse_index(values[1]) {
+                    update_button(db, values[0], index, |button| button.full = !button.full);
                     show_button(ctx, values[0], index).await;
                 }
             }

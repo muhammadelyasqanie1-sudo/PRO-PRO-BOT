@@ -56,6 +56,25 @@ fn disabled_or_empty_registry_leaves_text_alone() {
 }
 
 #[test]
+fn reads_animated_emoji_from_stickers() {
+    let sticker = json!({
+        "emoji": "🔥",
+        "custom_emoji_id": "5368324170671202286",
+        "is_animated": true,
+        "type": "custom_emoji"
+    });
+    assert_eq!(
+        proprob::emoji::sticker_emoji(&sticker),
+        Some(("🔥".to_string(), "5368324170671202286".to_string()))
+    );
+    assert_eq!(proprob::emoji::sticker_emoji(&json!({"emoji": "🔥"})), None);
+    assert_eq!(
+        proprob::emoji::sticker_emoji(&json!({"emoji": "🔥", "custom_emoji_id": "abc"})),
+        None
+    );
+}
+
+#[test]
 fn strips_leading_emoji_for_routing() {
     assert_eq!(strip_leading_emoji("📲 Get Number"), "Get Number");
     assert_eq!(strip_leading_emoji("Get Number"), "Get Number");

@@ -123,7 +123,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
             ctx.app.save_session(ctx.user_id, session);
             edit(
                 ctx,
-                "✨ Send me one or more messages containing <b>animated Premium emoji</b>.\nEvery animated emoji found is saved and replaces its normal version in the bot.\n\nSend /cancel when you are done.",
+                "✨ Send me one or more messages containing <b>animated Premium emoji</b> — as text, as a photo caption, or as an animated emoji sticker.\nEvery animated emoji found is saved and replaces its normal version in the bot.\n\nSend /cancel when you are done.",
                 Some(&back_to_pe()),
             )
             .await;
@@ -251,6 +251,13 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             let fallback = utf16_slice(source_text, offset, length);
             if !id.is_empty() && !fallback.is_empty() {
                 found.insert(norm(&fallback), id.to_string());
+            }
+        }
+        // An animated emoji may also be sent as a sticker, which carries the
+        // custom_emoji_id directly instead of a text entity.
+        if let Some(sticker) = &ctx.sticker {
+            if let Some((key, id)) = emoji::sticker_emoji(sticker) {
+                found.insert(key, id);
             }
         }
         if found.is_empty() {

@@ -20,6 +20,7 @@ pub struct Ctx {
     pub text: String,
     pub caption: String,
     pub document: Option<Value>,
+    pub sticker: Option<Value>,
     pub entities: Vec<Value>,
     pub callback_id: Option<String>,
     pub data: Option<String>,
@@ -96,6 +97,7 @@ pub async fn handle_update(app: SharedApp, update: Value) {
             text: String::new(),
             caption: String::new(),
             document: None,
+            sticker: None,
             entities: Vec::new(),
             callback_id: query.get("id").and_then(|v| v.as_str()).map(String::from),
             data: query.get("data").and_then(|v| v.as_str()).map(String::from),
@@ -153,6 +155,7 @@ pub async fn handle_update(app: SharedApp, update: Value) {
             .unwrap_or("")
             .to_string(),
         document: message.get("document").cloned(),
+        sticker: message.get("sticker").cloned(),
         entities: message
             .get("entities")
             .and_then(|v| v.as_array())

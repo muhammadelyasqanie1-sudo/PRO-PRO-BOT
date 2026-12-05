@@ -97,6 +97,20 @@ pub fn norm(emoji: &str) -> String {
     emoji.replace('\u{FE0F}', "")
 }
 
+/// Extract (plain emoji, custom_emoji_id) from a Telegram sticker object.
+/// Animated custom emoji are often sent as a sticker rather than as text.
+pub fn sticker_emoji(sticker: &Value) -> Option<(String, String)> {
+    let id = sticker.get("custom_emoji_id").and_then(|v| v.as_str())?;
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let emoji = sticker.get("emoji").and_then(|v| v.as_str())?;
+    if emoji.is_empty() {
+        return None;
+    }
+    Some((norm(emoji), id.to_string()))
+}
+
 pub fn extract_emoji(text: &str) -> Vec<String> {
     emoji_spans(text)
         .into_iter()

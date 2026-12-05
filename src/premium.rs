@@ -28,14 +28,21 @@ pub async fn autoseed(app: &SharedApp) -> usize {
             }
         }
         if stickers.is_empty() {
+            // A configured pack can be missing or private. Fall back to the
+            // official animated emoji instead of silently doing nothing.
             log::warn!(
-                "Emoji packs {} unreadable; keeping the current emoji",
+                "Emoji packs {} unreadable; using official animated emoji",
                 packs.join(",")
             );
-            return 0;
+            if let Ok(items) = app.tg.get_forum_topic_icon_stickers().await {
+                if let Some(array) = items.as_array() {
+                    stickers.extend(array.iter().cloned());
+                }
+            }
         }
         let signature = packs.join(",");
-        if app.db.get_setting("premium_emoji_packs_synced", "") != signature {
+        if !stickers.is_empty() && app.db.get_setting("premium_emoji_packs_synced", "") != signature
+        {
             REGISTRY
                 .write()
                 .unwrap_or_else(|e| e.into_inner())
