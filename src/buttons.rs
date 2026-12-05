@@ -1245,6 +1245,13 @@ pub fn init(db: &Db) {
             layout.menus.push(builtin);
         }
     }
+    // Upgrade persisted installations too: old databases may still store
+    // these built-in menus as reply keyboards from an earlier release.
+    for menu in layout.menus.iter_mut() {
+        if menu.builtin && matches!(menu.id.as_str(), "main" | "wallet") {
+            menu.kind = "inline".into();
+        }
+    }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
 }
 
