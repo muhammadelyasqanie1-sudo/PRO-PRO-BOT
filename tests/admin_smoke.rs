@@ -289,7 +289,9 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
     telegram::handle_update(app.clone(), callback_update(STRANGER, "bm:open:main")).await;
     let failed_edit = fake.since(before);
     assert!(
-        failed_edit.iter().any(|call| call.method == "editMessageText"),
+        failed_edit
+            .iter()
+            .any(|call| call.method == "editMessageText"),
         "failed-edit scenario did not attempt to edit the tapped message"
     );
     assert!(
