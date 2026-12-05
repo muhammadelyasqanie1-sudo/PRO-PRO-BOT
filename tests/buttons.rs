@@ -76,6 +76,31 @@ fn admin_sub_menus_are_editable_and_keep_callbacks() {
     let text = serde_json::json!(review).to_string();
     assert!(text.contains("adm:provider_reject:42"), "{text}");
     assert!(text.contains("adm:provider_pending"), "{text}");
+
+    // An existing sub-menu whose buttons are all disabled renders empty instead
+    // of silently bringing the old hardcoded keyboard back.
+    buttons::mutate(&db, |layout| {
+        let menu = layout
+            .menus
+            .iter_mut()
+            .find(|m| m.id == "admin_stats")
+            .expect("admin_stats");
+        for button in &mut menu.buttons {
+            button.enabled = false;
+        }
+    });
+    let fallback = serde_json::json!({
+        "inline_keyboard": [[{"text": "FALLBACK", "callback_data": "adm:home"}]]
+    });
+    assert_eq!(
+        buttons::sub_markup("admin_stats", None, true, &[], fallback.clone()),
+        serde_json::json!({"inline_keyboard": []})
+    );
+    // Only a menu that is missing from the layout falls back.
+    assert_eq!(
+        buttons::sub_markup("missing_admin_menu", None, true, &[], fallback.clone()),
+        fallback
+    );
 }
 
 #[test]

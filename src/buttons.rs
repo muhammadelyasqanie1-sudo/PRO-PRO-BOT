@@ -1509,6 +1509,8 @@ pub fn sub_rows(
 }
 
 /// Whole markup for a built-in admin sub-screen, with the same fallback.
+/// An existing menu whose buttons are all disabled renders an empty keyboard;
+/// only a missing menu (or one removed from the layout) uses the fallback.
 pub fn sub_markup(
     id: &str,
     lang: Option<&str>,
@@ -1517,8 +1519,8 @@ pub fn sub_markup(
     fallback: Value,
 ) -> Value {
     match inline_rows(id, lang, true, owner, vars) {
-        Some(rows) if !rows.is_empty() => json!({"inline_keyboard": rows}),
-        _ => fallback,
+        Some(rows) => json!({"inline_keyboard": rows}),
+        None => fallback,
     }
 }
 
