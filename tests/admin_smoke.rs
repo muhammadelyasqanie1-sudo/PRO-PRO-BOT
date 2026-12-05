@@ -265,7 +265,11 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
             .iter()
             .find(|call| call.method == "editMessageText")
             .expect("editMessageText");
-        let text = edit.params.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let text = edit
+            .params
+            .get("text")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
         assert!(!text.trim().is_empty(), "{data}: rendered an empty screen");
         check_markup(data, edit).expect("valid inline keyboard");
     }
