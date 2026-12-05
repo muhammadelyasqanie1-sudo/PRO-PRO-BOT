@@ -244,6 +244,32 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         .expect("fake api is reachable");
     let app = Arc::new(App::new(settings(db_path), db.clone(), tg));
 
+    // Regression coverage for the user-facing inline navigation: opening the
+    // main menu and entering Referral must edit the tapped message, never
+    // create a second message.
+    db.touch_user(STRANGER, "Smoke", "smoke", None);
+    db.set_lang(STRANGER, "en");
+    for data in ["bm:open:main", "bm:text:menu_invite"] {
+        let before = fake.len();
+        telegram::handle_update(app.clone(), callback_update(STRANGER, data)).await;
+        let calls = fake.since(before);
+        assert!(
+            calls.iter().any(|call| call.method == "editMessageText"),
+            "{data}: inline navigation did not edit the existing message: {calls:?}"
+        );
+        assert!(
+            !calls.iter().any(|call| call.method == "sendMessage"),
+            "{data}: inline navigation created a duplicate message: {calls:?}"
+        );
+        let edit = calls
+            .iter()
+            .find(|call| call.method == "editMessageText")
+            .expect("editMessageText");
+        let text = edit.params.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(!text.trim().is_empty(), "{data}: rendered an empty screen");
+        check_markup(data, edit).expect("valid inline keyboard");
+    }
+
     // A stranger must not reach an admin screen.
     let before = fake.len();
     telegram::handle_update(app.clone(), callback_update(STRANGER, "adm:stats")).await;
