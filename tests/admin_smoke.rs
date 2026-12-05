@@ -207,6 +207,17 @@ fn last_edit_markup(calls: &[Call]) -> Option<Value> {
         .and_then(|c| c.params.get("reply_markup").cloned())
 }
 
+fn last_edit_text(calls: &[Call]) -> String {
+    calls
+        .iter()
+        .rev()
+        .find(|c| c.method == "editMessageText")
+        .and_then(|c| c.params.get("text"))
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string()
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn replays_every_admin_screen_against_a_fake_telegram_api() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -450,6 +461,35 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         markup,
         json!({"inline_keyboard": []}),
         "disabled stats buttons fell back to a hardcoded keyboard"
+    );
+
+    // Deleting with an unknown id must still land on the number list, not the
+    // admin home screen.
+    app.db
+        .add_phone_number("WhatsApp", "Afghanistan", "+93700000099");
+    let before = fake.len();
+    telegram::handle_update(
+        app.clone(),
+        callback_update(OWNER, "adm:num_del:does-not-exist"),
+    )
+    .await;
+    let text = last_edit_text(&fake.since(before));
+    assert!(
+        text.contains("Available numbers"),
+        "an unknown num_del id did not show the number list: {text}"
+    );
+
+    // Accounts without a stored language must be labelled, not shown as "-".
+    let before = fake.len();
+    telegram::handle_update(app.clone(), callback_update(OWNER, "adm:stats")).await;
+    let text = last_edit_text(&fake.since(before));
+    assert!(
+        text.contains("Not set ("),
+        "stats did not label users without a language: {text}"
+    );
+    assert!(
+        !text.contains("Languages: -:"),
+        "stats still shows a dash instead of a language name: {text}"
     );
 
     println!(

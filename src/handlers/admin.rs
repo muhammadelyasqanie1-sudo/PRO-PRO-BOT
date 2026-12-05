@@ -162,7 +162,13 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             } else {
                 s.langs
                     .iter()
-                    .map(|(k, v)| format!("{}: {}", esc(k), v))
+                    .map(|(k, v)| {
+                        if k.is_empty() || k == "-" {
+                            format!("Not set ({v})")
+                        } else {
+                            format!("{}: {}", esc(k), v)
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(", ")
             };
@@ -683,58 +689,14 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             )
             .await;
         }
-        "num_stock" => {
-            let numbers = db.list_available_numbers(None, None, None);
-            if numbers.is_empty() {
-                edit(
-                    ctx,
-                    "📱 No available numbers.",
-                    Some(&sub(
-                        "admin_numbers",
-                        owner,
-                        &[],
-                        json!({"inline_keyboard": [
-                            [crate::keyboards::btn("➕ Add number", "adm:num_add")],
-                            [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                        ]}),
-                    )),
-                )
-                .await;
-            } else {
-                let mut rows: Vec<Vec<Value>> = numbers
-                    .iter()
-                    .map(|n| {
-                        let label: String =
-                            format!("🗑 #{} {} · {} · {}", n.id, n.service, n.country, n.number)
-                                .chars()
-                                .take(60)
-                                .collect();
-                        vec![crate::keyboards::btn(
-                            &label,
-                            &format!("adm:num_del:{}", n.id),
-                        )]
-                    })
-                    .collect();
-                rows.extend(sub_rows(
-                    "admin_numbers",
-                    owner,
-                    &[],
-                    vec![
-                        vec![crate::keyboards::btn("➕ Add number", "adm:num_add")],
-                        vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
-                    ],
-                ));
-                edit(
-                    ctx,
-                    "📱 <b>Available numbers</b>\nTap a number to remove it.",
-                    Some(&json!({"inline_keyboard": rows})),
-                )
-                .await;
-            }
-        }
+        "num_stock" => show_number_stock(ctx, owner).await,
         "num_del" => {
-            db.delete_phone_number(arg.parse().unwrap_or(0));
-            show_home(ctx).await;
+            let id = arg.parse::<i64>().unwrap_or(0);
+            if id <= 0 || db.delete_phone_number(id) == 0 {
+                ctx.answer(Some("That number is no longer available."), true)
+                    .await;
+            }
+            show_number_stock(ctx, owner).await;
         }
         "maint" => {
             let new = if db.get_setting("maintenance", "") == "1" {
@@ -793,6 +755,55 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "bc_yes" => start_broadcast(ctx).await,
         _ => {}
     }
+}
+
+async fn show_number_stock(ctx: &Ctx, owner: bool) {
+    let numbers = ctx.app.db.list_available_numbers(None, None, None);
+    if numbers.is_empty() {
+        edit(
+            ctx,
+            "📱 No available numbers.",
+            Some(&sub(
+                "admin_numbers",
+                owner,
+                &[],
+                json!({"inline_keyboard": [
+                    [crate::keyboards::btn("➕ Add number", "adm:num_add")],
+                    [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                ]}),
+            )),
+        )
+        .await;
+        return;
+    }
+    let mut rows: Vec<Vec<Value>> = numbers
+        .iter()
+        .map(|n| {
+            let label: String = format!("🗑 #{} {} · {} · {}", n.id, n.service, n.country, n.number)
+                .chars()
+                .take(60)
+                .collect();
+            vec![crate::keyboards::btn(
+                &label,
+                &format!("adm:num_del:{}", n.id),
+            )]
+        })
+        .collect();
+    rows.extend(sub_rows(
+        "admin_numbers",
+        owner,
+        &[],
+        vec![
+            vec![crate::keyboards::btn("➕ Add number", "adm:num_add")],
+            vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+        ],
+    ));
+    edit(
+        ctx,
+        "📱 <b>Available numbers</b>\nTap a number to remove it.",
+        Some(&json!({"inline_keyboard": rows})),
+    )
+    .await;
 }
 
 async fn show_channels(ctx: &Ctx) {
