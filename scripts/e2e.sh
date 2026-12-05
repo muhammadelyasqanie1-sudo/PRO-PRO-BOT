@@ -3,6 +3,24 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+missing=""
+for tool in cargo curl python3; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    missing="$missing $tool"
+  fi
+done
+if [ -n "$missing" ]; then
+  echo "==> cannot run scripts/e2e.sh: missing$missing" >&2
+  case "$missing" in
+    *python3* | *curl*)
+      echo "    The local health check needs curl and python3, because python3 serves the fake Telegram API." >&2
+      ;;
+  esac
+  echo "    The admin panel smoke test needs only cargo; run it on its own with:" >&2
+  echo "      cargo test --test admin_smoke" >&2
+  exit 1
+fi
+
 echo "==> building release binary"
 cargo build --release
 
