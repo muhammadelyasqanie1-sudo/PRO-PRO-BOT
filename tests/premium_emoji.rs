@@ -22,7 +22,10 @@ fn decorates_buttons_and_keeps_payloads() {
     registry.load("{}", "1");
     let mut markup = menu_keyboard(Some("en"), false);
     assert_eq!(markup["inline_keyboard"][0][0]["text"], "📲 GET NUMBER");
-    assert_eq!(markup["inline_keyboard"][0][0]["callback_data"], "bm:text:menu_numbers");
+    assert_eq!(
+        markup["inline_keyboard"][0][0]["callback_data"],
+        "bm:text:menu_numbers"
+    );
     assert!(markup["inline_keyboard"][0][0]
         .get("icon_custom_emoji_id")
         .is_none());
