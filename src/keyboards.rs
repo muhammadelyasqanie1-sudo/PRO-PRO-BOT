@@ -107,7 +107,7 @@ pub fn close_button(lang: Option<&str>, label: Option<&str>) -> Value {
 }
 
 pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
-    if let Some(markup) = crate::buttons::render_reply("main", lang, admin, false) {
+    if let Some(markup) = crate::buttons::render_inline("main", lang, admin, false, &[]) {
         return markup;
     }
     let mut rows = vec![
@@ -186,20 +186,20 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             Some("danger"),
         )]);
     }
-    reply(rows)
+    inline(rows)
 }
 
 pub fn wallet_keyboard(lang: Option<&str>) -> Value {
-    if let Some(markup) = crate::buttons::render_reply("wallet", lang, false, false) {
+    if let Some(markup) = crate::buttons::render_inline("wallet", lang, false, false, &[]) {
         return markup;
     }
-    reply(vec![
+    inline(vec![
         vec![
-            kb(&t(lang, "menu_daily_points"), Some("success")),
-            kb(&t(lang, "menu_invite"), Some("primary")),
+            ib(&t(lang, "menu_daily_points"), Some("success"), &[("callback_data", json!("bm:text:menu_daily_points"))]),
+            ib(&t(lang, "menu_invite"), Some("primary"), &[("callback_data", json!("bm:text:menu_invite"))]),
         ],
-        vec![kb(&t(lang, "menu_send_points"), Some("primary"))],
-        vec![kb(&t(lang, "menu_wallet_back"), Some("danger"))],
+        vec![ib(&t(lang, "menu_send_points"), Some("primary"), &[("callback_data", json!("bm:text:menu_send_points"))])],
+        vec![ib(&t(lang, "menu_wallet_back"), Some("danger"), &[("callback_data", json!("bm:text:menu_wallet_back"))])],
     ])
 }
 
