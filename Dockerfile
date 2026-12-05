@@ -14,7 +14,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY --from=build /src/target/release/proprob /usr/local/bin/proprob
 ENV DB_PATH=/data/bot.db
-VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=20s --timeout=5s --start-period=10s --retries=5 \
   CMD curl -fsS http://127.0.0.1:${PORT:-8080}/ready || exit 1
