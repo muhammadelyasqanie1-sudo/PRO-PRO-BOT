@@ -199,11 +199,27 @@ pub fn wallet_keyboard(lang: Option<&str>) -> Value {
     }
     inline(vec![
         vec![
-            ib(&t(lang, "menu_daily_points"), Some("success"), &[("callback_data", json!("bm:text:menu_daily_points"))]),
-            ib(&t(lang, "menu_invite"), Some("primary"), &[("callback_data", json!("bm:text:menu_invite"))]),
+            ib(
+                &t(lang, "menu_daily_points"),
+                Some("success"),
+                &[("callback_data", json!("bm:text:menu_daily_points"))],
+            ),
+            ib(
+                &t(lang, "menu_invite"),
+                Some("primary"),
+                &[("callback_data", json!("bm:text:menu_invite"))],
+            ),
         ],
-        vec![ib(&t(lang, "menu_send_points"), Some("primary"), &[("callback_data", json!("bm:text:menu_send_points"))])],
-        vec![ib(&t(lang, "menu_wallet_back"), Some("danger"), &[("callback_data", json!("bm:text:menu_wallet_back"))])],
+        vec![ib(
+            &t(lang, "menu_send_points"),
+            Some("primary"),
+            &[("callback_data", json!("bm:text:menu_send_points"))],
+        )],
+        vec![ib(
+            &t(lang, "menu_wallet_back"),
+            Some("danger"),
+            &[("callback_data", json!("bm:text:menu_wallet_back"))],
+        )],
     ])
 }
 
