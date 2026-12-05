@@ -71,8 +71,10 @@ pub async fn on_verify(ctx: &Ctx) {
     }
     ctx.answer(Some(&t(lang.as_deref(), "verify_ok")), false)
         .await;
-    let chat = json!(ctx.chat_id);
-    let _ = ctx.app.tg.delete_message(&chat, ctx.message_id).await;
+    if ctx.callback_id.is_none() {
+        let chat = json!(ctx.chat_id);
+        let _ = ctx.app.tg.delete_message(&chat, ctx.message_id).await;
+    }
     match lang {
         None => {
             let markup = language_keyboard("setlang");
@@ -90,8 +92,10 @@ pub async fn on_set_language(ctx: &Ctx, code: &str) {
     ctx.app.db.set_lang(ctx.user_id, code);
     ctx.answer(Some(&t(Some(code), "lang_changed")), false)
         .await;
-    let chat = json!(ctx.chat_id);
-    let _ = ctx.app.tg.delete_message(&chat, ctx.message_id).await;
+    if ctx.callback_id.is_none() {
+        let chat = json!(ctx.chat_id);
+        let _ = ctx.app.tg.delete_message(&chat, ctx.message_id).await;
+    }
     show_welcome(ctx, code).await;
 }
 

@@ -33,6 +33,33 @@ impl Ctx {
 
     pub async fn reply_markup(&self, text: &str, markup: Option<&Value>) {
         let chat = json!(self.chat_id);
+        // Callback-driven navigation stays inside the existing bot message.
+        // When a screen has no action-specific keyboard, provide a consistent
+        // inline route back to the main menu instead of leaving stale buttons.
+        if self.callback_id.is_some() {
+            let fallback = json!({"inline_keyboard": [[{
+                "text": if self.app.lang_of(self.user_id).as_deref() == Some("dr") {
+                    "🏠 منوی اصلی"
+                } else {
+                    "🏠 Main menu"
+                },
+                "callback_data": "bm:open:main"
+            }]]});
+            let keyboard = markup.or(Some(&fallback));
+            match self
+                .app
+                .tg
+                .edit_text(&chat, self.message_id, text, keyboard)
+                .await
+            {
+                Ok(()) => return,
+                Err(err) if err.is_not_modified() => return,
+                Err(err) => log::warn!(
+                    "editMessageText for {} failed; sending fallback message: {err}",
+                    self.chat_id
+                ),
+            }
+        }
         if let Err(err) = self.app.tg.send_message(&chat, text, markup).await {
             log::warn!("send_message to {} failed: {err}", self.chat_id);
         }

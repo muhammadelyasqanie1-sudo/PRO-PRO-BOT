@@ -21,16 +21,23 @@ fn decorates_buttons_and_keeps_payloads() {
     let mut registry = PremiumEmoji::default();
     registry.load("{}", "1");
     let mut markup = menu_keyboard(Some("en"), false);
-    assert_eq!(markup["keyboard"][0][0]["text"], "📲 GET NUMBER");
-    assert!(markup["keyboard"][0][0]
+    assert_eq!(markup["inline_keyboard"][0][0]["text"], "📲 GET NUMBER");
+    assert_eq!(
+        markup["inline_keyboard"][0][0]["callback_data"],
+        "bm:text:menu_numbers"
+    );
+    assert!(markup["inline_keyboard"][0][0]
         .get("icon_custom_emoji_id")
         .is_none());
 
     registry.load(r#"{"📲":"333"}"#, "1");
     registry.decorate_markup(&mut markup);
-    assert_eq!(markup["keyboard"][0][0]["text"], "GET NUMBER");
-    assert_eq!(markup["keyboard"][0][0]["style"], "success");
-    assert_eq!(markup["keyboard"][0][0]["icon_custom_emoji_id"], "333");
+    assert_eq!(markup["inline_keyboard"][0][0]["text"], "GET NUMBER");
+    assert_eq!(markup["inline_keyboard"][0][0]["style"], "success");
+    assert_eq!(
+        markup["inline_keyboard"][0][0]["icon_custom_emoji_id"],
+        "333"
+    );
 
     let mut inline = json!({"inline_keyboard": [[ib(
         "📲 x",

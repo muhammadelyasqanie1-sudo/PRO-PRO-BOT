@@ -501,11 +501,11 @@ fn default_layout() -> Layout {
     )];
     refer_buttons.push(b(
         "refer_close",
-        "❌ CLOSE",
-        "❌ بستن",
-        "danger",
+        "🏠 MAIN MENU",
+        "🏠 منوی اصلی",
+        "primary",
         "callback",
-        "ui:close",
+        "bm:open:main",
     ));
 
     let sub_menus = vec![
@@ -1019,8 +1019,8 @@ fn default_layout() -> Layout {
 
     let mut layout = Layout {
         menus: vec![
-            menu("main", "Main menu", "منوی اصلی", "reply", main_buttons),
-            menu("wallet", "Wallet", "کیف پول", "reply", wallet_buttons),
+            menu("main", "Main menu", "منوی اصلی", "inline", main_buttons),
+            menu("wallet", "Wallet", "کیف پول", "inline", wallet_buttons),
             menu(
                 "admin_home",
                 "Admin panel",
@@ -1243,6 +1243,25 @@ pub fn init(db: &Db) {
     for builtin in default_layout().menus {
         if !layout.menus.iter().any(|m| m.id == builtin.id) {
             layout.menus.push(builtin);
+        }
+    }
+    // Upgrade persisted installations too: old databases may still store
+    // these built-in menus as reply keyboards from an earlier release.
+    for menu in layout.menus.iter_mut() {
+        if menu.builtin && matches!(menu.id.as_str(), "main" | "wallet") {
+            menu.kind = "inline".into();
+        }
+        if menu.builtin && menu.id == "refer" {
+            if let Some(back) = menu
+                .buttons
+                .iter_mut()
+                .find(|button| button.key == "refer_close")
+            {
+                back.en = "🏠 MAIN MENU".into();
+                back.dr = "🏠 منوی اصلی".into();
+                back.action = "callback".into();
+                back.value = "bm:open:main".into();
+            }
         }
     }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;

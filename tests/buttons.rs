@@ -110,6 +110,13 @@ fn layout_edits_persist_and_custom_menus_render() {
     let db = Db::open(&dir.path().join("t.db")).expect("open db");
     buttons::init(&db);
 
+    // Existing persisted built-ins are upgraded to inline navigation.
+    assert_eq!(buttons::find_menu("main").unwrap().kind, "inline");
+    assert_eq!(buttons::find_menu("wallet").unwrap().kind, "inline");
+    let refer = buttons::render_inline("refer", Some("en"), false, false, &[])
+        .expect("referral inline keyboard");
+    assert!(refer.to_string().contains("bm:open:main"));
+
     buttons::mutate(&db, |layout| {
         let main = layout
             .menus
