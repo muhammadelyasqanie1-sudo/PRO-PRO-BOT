@@ -54,10 +54,16 @@ impl Ctx {
             {
                 Ok(()) => return,
                 Err(err) if err.is_not_modified() => return,
-                Err(err) => log::warn!(
-                    "editMessageText for {} failed; sending fallback message: {err}",
-                    self.chat_id
-                ),
+                Err(err) => {
+                    // Do not create a second message when inline navigation
+                    // cannot edit the tapped message; keep the one-message UI
+                    // invariant and leave the failure visible in service logs.
+                    log::warn!(
+                        "editMessageText for {} failed; keeping the current message to avoid duplicates: {err}",
+                        self.chat_id
+                    );
+                    return;
+                }
             }
         }
         if let Err(err) = self.app.tg.send_message(&chat, text, markup).await {
