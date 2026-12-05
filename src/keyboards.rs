@@ -83,7 +83,11 @@ fn custom_button(key: &str, lang: Option<&str>, fallback: &str, style: Option<&s
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string())
         .unwrap_or_else(|| fallback.to_string());
-    let mut button = kb(&label, style);
+    let mut button = ib(
+        &label,
+        style,
+        &[("callback_data", json!(format!("bm:text:{key}")))],
+    );
     if let Some(emoji_id) = item
         .and_then(|v| v.get("emoji_id"))
         .and_then(|v| v.as_str())
