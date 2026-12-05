@@ -7,6 +7,7 @@ fn env_nonempty(key: &str) -> String {
 #[derive(Clone, Debug)]
 pub struct Settings {
     pub bot_token: String,
+    pub telegram_api_base: String,
     pub owner_id: i64,
     pub db_path: PathBuf,
     pub log_level: String,
@@ -56,6 +57,14 @@ impl Settings {
 
         Ok(Settings {
             bot_token,
+            telegram_api_base: {
+                let v = env_nonempty("TELEGRAM_API_BASE");
+                if v.is_empty() {
+                    "https://api.telegram.org".into()
+                } else {
+                    v
+                }
+            },
             owner_id,
             db_path,
             log_level: if env_nonempty("LOG_LEVEL").is_empty() {

@@ -49,7 +49,12 @@ async fn main() {
     emoji::reload(&db);
     buttons::init(&db);
 
-    let tg = match api::Tg::new(settings.bot_token.clone()).await {
+    let tg = match api::Tg::new_with_base(
+        settings.bot_token.clone(),
+        settings.telegram_api_base.clone(),
+    )
+    .await
+    {
         Ok(tg) => tg,
         Err(message) => {
             log::error!("Cannot reach Telegram: {message}");

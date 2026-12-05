@@ -39,6 +39,12 @@ pub struct Tg {
 
 impl Tg {
     pub async fn new(token: String) -> Result<Self, String> {
+        Self::new_with_base(token, "https://api.telegram.org".into()).await
+    }
+
+    /// Build a client against another Bot API base. The local smoke test points
+    /// this at a fake API server so updates can be replayed without a token.
+    pub async fn new_with_base(token: String, base: String) -> Result<Self, String> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(70))
             .build()
@@ -46,7 +52,7 @@ impl Tg {
         let mut bot = Tg {
             http,
             token,
-            base: "https://api.telegram.org".into(),
+            base: base.trim_end_matches('/').to_string(),
             id: 0,
             username: String::new(),
         };

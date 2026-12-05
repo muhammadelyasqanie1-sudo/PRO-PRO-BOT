@@ -50,7 +50,7 @@ cp .env.example .env     # BOT_TOKEN و OWNER_ID را بنویسید
 cargo run --release
 ```
 
-متغیرها همان متغیرهای قبلی هستند: `BOT_TOKEN`، `OWNER_ID`، `DB_PATH`، `LOG_LEVEL`، `BROADCAST_RATE`، `MINI_APP_URL`، `WEB_HOST`، `WEB_PORT`/`PORT`، `AUGESTEL_*` و `KSI_WEBHOOK_SECRET`، `OTP_CHANNEL_ID`. گزینه‌های `BUTTON_STYLES=0` رنگ دکمه‌ها را خاموش می‌کند.
+متغیرها همان متغیرهای قبلی هستند: `BOT_TOKEN`، `OWNER_ID`، `DB_PATH`، `LOG_LEVEL`، `BROADCAST_RATE`، `MINI_APP_URL`، `WEB_HOST`، `WEB_PORT`/`PORT`، `AUGESTEL_*` و `KSI_WEBHOOK_SECRET`، `OTP_CHANNEL_ID`. `TELEGRAM_API_BASE` (اختیاری، پیش‌فرض `https://api.telegram.org`) آدرس Bot API را عوض می‌کند و برای همین تست محلی با سرور جعلی استفاده می‌شود. گزینه‌های `BUTTON_STYLES=0` رنگ دکمه‌ها را خاموش می‌کند.
 
 ## اجرا روی Railway
 
@@ -78,6 +78,25 @@ cargo test
 ```
 
 آزمون‌ها پایگاه‌داده (کاربران، دعوت، امتیاز، موجودی، API Key، OTP تکراری)، اعتبارسنجی امنیتی `initData` و تبدیل ایموجی پرمیوم را پوشش می‌دهند. CI در `.github/workflows/tests.yml` همین دستور را اجرا می‌کند.
+
+**آزمون smoke پنل ادمین (بدون توکن)**
+
+`tests/admin_smoke.rs` یک سرور جعلی Telegram Bot API بالا می‌آورد و همهٔ کالبک‌های زیرمنوهای پنل ادمین را روی آن اجرا می‌کند؛ بنابراین بدون `BOT_TOKEN` و بدون اکانت واقعی تلگرام می‌توان همهٔ صفحه‌های ادمین را دید و بررسی کرد.
+
+```bash
+cargo test --test admin_smoke                     # خلاصه
+SMOKE_DUMP=1 cargo test --test admin_smoke -- --nocapture   # متن و مارک‌آپ هر صفحه
+```
+
+این آزمون هر کالبک استاتیک LAYOUT و کالبک‌های داینامیک (با داده‌های seed) را بازپخش می‌کند، مارک‌آپ را اعتبارسنجی می‌کند (یک اکشن در هر ردیف، `callback_data` حداکثر ۶۴ بایت، بدون `{placeholder}`)، دسترسی کاربر غیرادمین را رد و منوی خالی را بررسی می‌کند.
+
+**یک دستور برای همه‌چیز**
+
+```bash
+scripts/e2e.sh    # بیلد release + smoke پنل ادمین + بررسی /health محلی
+```
+
+`scripts/e2e.sh` ابتدا باینری release را می‌سازد، سپس همان smoke پنل ادمین را اجرا می‌کند و در پایان یک سرور جعلی Telegram API بالا می‌آورد (`TELEGRAM_API_BASE`)، ربات را روی همان سرور اجرا می‌کند و `/health` را چک می‌کند. پس کل این مسیر بدون `BOT_TOKEN` هم اجرا می‌شود؛ فقط تست زندهٔ تلگرام انجام نمی‌شود.
 
 ## نکتهٔ امنیتی
 
