@@ -1121,6 +1121,15 @@ impl Db {
         );
     }
 
+    /// Lightweight readiness probe: runs a trivial query to confirm the
+    /// connection is still usable.
+    pub fn ping(&self) -> Result<(), String> {
+        self.lock()
+            .query_row("SELECT 1", [], |r| r.get::<_, i64>(0))
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     // ---------- helpers used by the Mini App ----------
     pub fn user_json(user: &User) -> Value {
         json!({

@@ -145,6 +145,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
     let router = Router::new()
         .route("/", get(index))
         .route("/health", get(health))
+        .route("/ready", get(ready))
         .route("/webhooks/ksiiprn", post(ksi_webhook))
         .route("/api/me", get(me))
         .route("/api/catalog", get(catalog))
@@ -178,6 +179,16 @@ async fn index() -> Html<&'static str> {
 
 async fn health() -> impl IntoResponse {
     Json(json!({"ok": true, "service": "telegram-mini-app"}))
+}
+
+async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
+    match app.db.ping() {
+        Ok(()) => (StatusCode::OK, Json(json!({"ok": true, "database": "ok"}))),
+        Err(error) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({"ok": false, "database": error})),
+        ),
+    }
 }
 
 async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
