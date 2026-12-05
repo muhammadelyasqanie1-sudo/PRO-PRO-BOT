@@ -34,7 +34,10 @@ fn decorates_buttons_and_keeps_payloads() {
     registry.decorate_markup(&mut markup);
     assert_eq!(markup["inline_keyboard"][0][0]["text"], "GET NUMBER");
     assert_eq!(markup["inline_keyboard"][0][0]["style"], "success");
-    assert_eq!(markup["inline_keyboard"][0][0]["icon_custom_emoji_id"], "333");
+    assert_eq!(
+        markup["inline_keyboard"][0][0]["icon_custom_emoji_id"],
+        "333"
+    );
 
     let mut inline = json!({"inline_keyboard": [[ib(
         "📲 x",
