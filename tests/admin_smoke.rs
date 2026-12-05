@@ -6,7 +6,7 @@
 //! `cargo test --test admin_smoke -- --nocapture`
 use std::collections::BTreeSet;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
@@ -34,6 +34,7 @@ struct Call {
 struct Fake {
     calls: Arc<Mutex<Vec<Call>>>,
     next_message_id: Arc<AtomicI64>,
+    fail_edits: Arc<AtomicBool>,
 }
 
 impl Fake {
@@ -57,6 +58,13 @@ async fn fake_api(
         method: method.clone(),
         params,
     });
+    if method == "editMessageText" && fake.fail_edits.load(Ordering::SeqCst) {
+        return Json(json!({
+            "ok": false,
+            "error_code": 400,
+            "description": "Bad Request: message can't be edited"
+        }));
+    }
     let result = match method.as_str() {
         "getMe" => {
             json!({"id": 42, "is_bot": true, "username": "smoke_bot", "first_name": "Smoke"})
@@ -273,6 +281,24 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         assert!(!text.trim().is_empty(), "{data}: rendered an empty screen");
         check_markup(data, edit).expect("valid inline keyboard");
     }
+
+    // If Telegram refuses an edit, do not violate the single-message UI
+    // by silently sending a duplicate replacement message.
+    fake.fail_edits.store(true, Ordering::SeqCst);
+    let before = fake.len();
+    telegram::handle_update(app.clone(), callback_update(STRANGER, "bm:open:main")).await;
+    let failed_edit = fake.since(before);
+    assert!(
+        failed_edit
+            .iter()
+            .any(|call| call.method == "editMessageText"),
+        "failed-edit scenario did not attempt to edit the tapped message"
+    );
+    assert!(
+        !failed_edit.iter().any(|call| call.method == "sendMessage"),
+        "failed inline edit created a duplicate message: {failed_edit:?}"
+    );
+    fake.fail_edits.store(false, Ordering::SeqCst);
 
     // A stranger must not reach an admin screen.
     let before = fake.len();
