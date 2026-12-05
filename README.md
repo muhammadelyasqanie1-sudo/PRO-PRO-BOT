@@ -63,6 +63,7 @@ cargo run --release
 ## مسیرهای HTTP
 
 - `GET /` رابط مینی‌اپ، `GET /health` بررسی سلامت
+- `GET /ready` بررسی آماده‌بودن سرویس؛ با اجرای `SELECT 1` اتصال پایگاه‌داده را تأیید می‌کند
 - `POST /webhooks/ksiiprn` وبهوک امضاشده (`X-KSIIPRNTECHNOLOGY-Signature`)
 - `GET /api/me`، `GET /api/catalog`، `GET /api/sessions`، `POST /api/number`
 - `GET /api/admin/overview`، `GET|POST /api/admin/user`، `GET|POST /api/admin/settings`
