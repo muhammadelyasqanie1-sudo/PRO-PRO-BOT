@@ -1019,8 +1019,8 @@ fn default_layout() -> Layout {
 
     let mut layout = Layout {
         menus: vec![
-            menu("main", "Main menu", "منوی اصلی", "reply", main_buttons),
-            menu("wallet", "Wallet", "کیف پول", "reply", wallet_buttons),
+            menu("main", "Main menu", "منوی اصلی", "inline", main_buttons),
+            menu("wallet", "Wallet", "کیف پول", "inline", wallet_buttons),
             menu(
                 "admin_home",
                 "Admin panel",
