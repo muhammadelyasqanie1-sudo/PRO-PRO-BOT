@@ -19,7 +19,8 @@ fn home_text() -> String {
 
 fn home_markup() -> Value {
     let enabled = REGISTRY.read().unwrap_or_else(|e| e.into_inner()).enabled;
-    json!({"inline_keyboard": [
+    let state = if enabled { "ON 🟢" } else { "OFF 🔴" };
+    let fallback = json!({"inline_keyboard": [
         [crate::keyboards::btn(
             "🪄 Auto-fill official animated emoji",
             "adm:pe_auto"
@@ -33,17 +34,30 @@ fn home_markup() -> Value {
             crate::keyboards::btn("📋 List", "adm:pe_list")
         ],
         [crate::keyboards::ib(
-            &format!("Premium emoji: {}", if enabled { "ON 🟢" } else { "OFF 🔴" }),
+            &format!("Premium emoji: {state}"),
             Some("success"),
             &[("callback_data", json!("adm:pe_toggle"))]
         )],
         [crate::keyboards::btn("🗑 Reset all", "adm:pe_reset")],
         [crate::keyboards::btn("⬅ Admin panel / پنل مدیریت", "adm:home")]
-    ]})
+    ]});
+    crate::buttons::sub_markup(
+        "admin_emoji",
+        None,
+        true,
+        &[("state", state.to_string())],
+        fallback,
+    )
 }
 
 fn back_to_pe() -> Value {
-    json!({"inline_keyboard": [[crate::keyboards::btn("⬅ Premium Emoji", "adm:pe")]]})
+    crate::buttons::sub_markup(
+        "admin_emoji_back",
+        None,
+        true,
+        &[],
+        json!({"inline_keyboard": [[crate::keyboards::btn("⬅ Premium Emoji", "adm:pe")]]}),
+    )
 }
 
 const ACTIONS: &[&str] = &[
@@ -195,10 +209,16 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
             edit(
                 ctx,
                 "🗑 Remove <b>all</b> saved animated emoji?",
-                Some(&json!({"inline_keyboard": [[
-                    crate::keyboards::btn("✅ Yes, reset", "adm:pe_reset_yes"),
-                    crate::keyboards::btn("❌ Cancel", "adm:pe")
-                ]]})),
+                Some(&crate::buttons::sub_markup(
+                    "admin_emoji_reset",
+                    None,
+                    true,
+                    &[],
+                    json!({"inline_keyboard": [[
+                        crate::keyboards::btn("✅ Yes, reset", "adm:pe_reset_yes"),
+                        crate::keyboards::btn("❌ Cancel", "adm:pe")
+                    ]]}),
+                )),
             )
             .await;
         }

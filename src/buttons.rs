@@ -508,6 +508,515 @@ fn default_layout() -> Layout {
         "ui:close",
     ));
 
+    let sub_menus = vec![
+        menu(
+            "admin_stats",
+            "Admin · Statistics",
+            "مدیریت · آمار",
+            "inline",
+            vec![b(
+                "adm_stats_back",
+                "⬅️ Admin panel / پنل مدیریت",
+                "⬅️ Admin panel / پنل مدیریت",
+                "primary",
+                "callback",
+                "adm:home",
+            )],
+        ),
+        menu(
+            "admin_broadcast",
+            "Admin · Broadcast",
+            "مدیریت · ارسال همگانی",
+            "inline",
+            vec![b(
+                "adm_broadcast_back",
+                "⬅️ Admin panel / پنل مدیریت",
+                "⬅️ Admin panel / پنل مدیریت",
+                "primary",
+                "callback",
+                "adm:home",
+            )],
+        ),
+        menu(
+            "admin_channels",
+            "Admin · Force join",
+            "مدیریت · عضویت اجباری",
+            "inline",
+            vec![
+                b(
+                    "adm_ch_add",
+                    "➕ Add channel",
+                    "➕ Add channel",
+                    "primary",
+                    "callback",
+                    "adm:ch_add",
+                ),
+                b(
+                    "adm_channels_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_admins",
+            "Admin · Admins",
+            "مدیریت · مدیران",
+            "inline",
+            vec![
+                b(
+                    "adm_ad_add",
+                    "➕ Add admin",
+                    "➕ Add admin",
+                    "primary",
+                    "callback",
+                    "adm:ad_add",
+                ),
+                b(
+                    "adm_admins_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_services",
+            "Admin · Services",
+            "مدیریت · سرویس‌ها",
+            "inline",
+            vec![
+                b(
+                    "adm_service_add",
+                    "➕ Add service",
+                    "➕ Add service",
+                    "primary",
+                    "callback",
+                    "adm:service_add",
+                ),
+                b(
+                    "adm_services_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_countries",
+            "Admin · Countries",
+            "مدیریت · کشورها",
+            "inline",
+            vec![
+                b(
+                    "adm_country_add",
+                    "➕ Add country / افزودن کشور",
+                    "➕ Add country / افزودن کشور",
+                    "primary",
+                    "callback",
+                    "adm:country_add",
+                ),
+                b(
+                    "adm_countries_back",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_provider",
+            "Admin · Provider sync",
+            "مدیریت · همگام‌سازی تأمین‌کننده",
+            "inline",
+            pair(
+                b(
+                    "adm_provider_review",
+                    "📥 Review pending",
+                    "📥 Review pending",
+                    "primary",
+                    "callback",
+                    "adm:provider_pending",
+                ),
+                b(
+                    "adm_provider_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_provider_pending",
+            "Admin · Provider pending list",
+            "مدیریت · فهرست انتظار تأمین‌کننده",
+            "inline",
+            pair(
+                b(
+                    "adm_provider_sync",
+                    "🔄 Provider sync",
+                    "🔄 Provider sync",
+                    "primary",
+                    "callback",
+                    "adm:provider_sync",
+                ),
+                b(
+                    "adm_provider_pending_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_provider_result",
+            "Admin · Provider result",
+            "مدیریت · نتیجهٔ تأمین‌کننده",
+            "inline",
+            pair(
+                b(
+                    "adm_provider_more",
+                    "📥 Review more",
+                    "📥 Review more",
+                    "primary",
+                    "callback",
+                    "adm:provider_pending",
+                ),
+                b(
+                    "adm_provider_result_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_provider_review",
+            "Admin · Provider review",
+            "مدیریت · بررسی تأمین‌کننده",
+            "inline",
+            vec![
+                b(
+                    "adm_provider_reject",
+                    "❌ Reject number",
+                    "❌ Reject number",
+                    "danger",
+                    "callback",
+                    "adm:provider_reject:{id}",
+                ),
+                b(
+                    "adm_provider_review_back",
+                    "⬅️ Pending list",
+                    "⬅️ Pending list",
+                    "primary",
+                    "callback",
+                    "adm:provider_pending",
+                ),
+            ],
+        ),
+        menu(
+            "admin_numbers",
+            "Admin · Numbers",
+            "مدیریت · شماره‌ها",
+            "inline",
+            pair(
+                b(
+                    "adm_num_add",
+                    "➕ Add number",
+                    "➕ Add number",
+                    "primary",
+                    "callback",
+                    "adm:num_add",
+                ),
+                b(
+                    "adm_numbers_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_number_add",
+            "Admin · Add number",
+            "مدیریت · افزودن شماره",
+            "inline",
+            pair(
+                b(
+                    "adm_number_add_service",
+                    "➕ Add service",
+                    "➕ Add service",
+                    "primary",
+                    "callback",
+                    "adm:service_add",
+                ),
+                b(
+                    "adm_number_add_cancel",
+                    "✖️ Cancel",
+                    "✖️ Cancel",
+                    "danger",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_number_country",
+            "Admin · Number country",
+            "مدیریت · کشور شماره",
+            "inline",
+            pair(
+                b(
+                    "adm_number_country_add",
+                    "➕ Add country / افزودن کشور",
+                    "➕ Add country / افزودن کشور",
+                    "primary",
+                    "callback",
+                    "adm:country_add",
+                ),
+                b(
+                    "adm_number_country_back",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_otp_settings",
+            "Admin · OTP settings",
+            "مدیریت · تنظیمات OTP",
+            "inline",
+            vec![
+                b(
+                    "adm_otp_edit",
+                    "📝 Edit OTP message",
+                    "📝 Edit OTP message",
+                    "primary",
+                    "callback",
+                    "adm:otp_template",
+                ),
+                b(
+                    "adm_otp_copy_label",
+                    "📋 Copy button label",
+                    "📋 Copy button label",
+                    "primary",
+                    "callback",
+                    "adm:otp_copy_label",
+                ),
+                b(
+                    "adm_otp_bot_label",
+                    "🤖 Bot button label",
+                    "🤖 Bot button label",
+                    "primary",
+                    "callback",
+                    "adm:otp_bot_label",
+                ),
+                b(
+                    "adm_otp_bot_link",
+                    "🔗 Bot button link",
+                    "🔗 Bot button link",
+                    "primary",
+                    "callback",
+                    "adm:otp_bot_link",
+                ),
+                b(
+                    "adm_otp_settings_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_api_keys",
+            "Admin · API keys",
+            "مدیریت · کلیدهای API",
+            "inline",
+            pair(
+                b(
+                    "adm_api_add",
+                    "➕ Add API key",
+                    "➕ Add API key",
+                    "primary",
+                    "callback",
+                    "adm:api_add",
+                ),
+                b(
+                    "adm_api_keys_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ),
+        ),
+        menu(
+            "admin_points",
+            "Admin · Buy Coin",
+            "مدیریت · بای‌کوین",
+            "inline",
+            vec![
+                b(
+                    "adm_points_add",
+                    "➕ Add Buy Coin",
+                    "➕ Add Buy Coin",
+                    "primary",
+                    "callback",
+                    "adm:points_add",
+                ),
+                b(
+                    "adm_points_sub",
+                    "➖ Remove Buy Coin",
+                    "➖ Remove Buy Coin",
+                    "primary",
+                    "callback",
+                    "adm:points_sub",
+                ),
+                b(
+                    "adm_points_back",
+                    "⬅️ Admin panel",
+                    "⬅️ Admin panel",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_emoji",
+            "Admin · Premium Emoji",
+            "مدیریت · ایموجی زنده",
+            "inline",
+            vec![
+                b(
+                    "adm_pe_auto",
+                    "🪄 Auto-fill official animated emoji",
+                    "🪄 Auto-fill official animated emoji",
+                    "primary",
+                    "callback",
+                    "adm:pe_auto",
+                ),
+                b(
+                    "adm_pe_add",
+                    "✨ Add animated emoji",
+                    "✨ Add animated emoji",
+                    "primary",
+                    "callback",
+                    "adm:pe_add",
+                ),
+                b(
+                    "adm_pe_pack",
+                    "📦 Add from pack",
+                    "📦 Add from pack",
+                    "primary",
+                    "callback",
+                    "adm:pe_pack",
+                ),
+                b(
+                    "adm_pe_preview",
+                    "👁 Preview",
+                    "👁 Preview",
+                    "primary",
+                    "callback",
+                    "adm:pe_preview",
+                ),
+                b(
+                    "adm_pe_list",
+                    "📋 List",
+                    "📋 List",
+                    "primary",
+                    "callback",
+                    "adm:pe_list",
+                ),
+                b(
+                    "adm_pe_toggle",
+                    "Premium emoji: {state}",
+                    "Premium emoji: {state}",
+                    "success",
+                    "callback",
+                    "adm:pe_toggle",
+                ),
+                b(
+                    "adm_pe_reset",
+                    "🗑 Reset all",
+                    "🗑 Reset all",
+                    "primary",
+                    "callback",
+                    "adm:pe_reset",
+                ),
+                b(
+                    "adm_pe_back",
+                    "⬅ Admin panel / پنل مدیریت",
+                    "⬅ Admin panel / پنل مدیریت",
+                    "primary",
+                    "callback",
+                    "adm:home",
+                ),
+            ],
+        ),
+        menu(
+            "admin_emoji_back",
+            "Admin · Emoji back",
+            "مدیریت · بازگشت ایموجی",
+            "inline",
+            vec![b(
+                "adm_pe_back_short",
+                "⬅ Premium Emoji",
+                "⬅ Premium Emoji",
+                "primary",
+                "callback",
+                "adm:pe",
+            )],
+        ),
+        menu(
+            "admin_emoji_reset",
+            "Admin · Emoji reset confirm",
+            "مدیریت · تأیید حذف ایموجی",
+            "inline",
+            pair(
+                b(
+                    "adm_pe_reset_yes",
+                    "✅ Yes, reset",
+                    "✅ Yes, reset",
+                    "success",
+                    "callback",
+                    "adm:pe_reset_yes",
+                ),
+                b(
+                    "adm_pe_reset_no",
+                    "❌ Cancel",
+                    "❌ Cancel",
+                    "danger",
+                    "callback",
+                    "adm:pe",
+                ),
+            ),
+        ),
+    ];
+
     let mut layout = Layout {
         menus: vec![
             menu("main", "Main menu", "منوی اصلی", "reply", main_buttons),
@@ -679,6 +1188,7 @@ fn default_layout() -> Layout {
             ),
         ],
     };
+    layout.menus.extend(sub_menus);
     seed_old_customizations(&mut layout);
     layout
 }
@@ -984,6 +1494,32 @@ pub fn render_inline(
         return None;
     }
     Some(json!({"inline_keyboard": rows}))
+}
+
+/// Rows for a built-in admin sub-screen, editable from the button editor.
+/// Falls back to the historical hardcoded keyboard when the menu is missing.
+pub fn sub_rows(
+    id: &str,
+    lang: Option<&str>,
+    owner: bool,
+    vars: &[(&str, String)],
+    fallback: Vec<Vec<Value>>,
+) -> Vec<Vec<Value>> {
+    inline_rows(id, lang, true, owner, vars).unwrap_or(fallback)
+}
+
+/// Whole markup for a built-in admin sub-screen, with the same fallback.
+pub fn sub_markup(
+    id: &str,
+    lang: Option<&str>,
+    owner: bool,
+    vars: &[(&str, String)],
+    fallback: Value,
+) -> Value {
+    match inline_rows(id, lang, true, owner, vars) {
+        Some(rows) if !rows.is_empty() => json!({"inline_keyboard": rows}),
+        _ => fallback,
+    }
 }
 
 pub fn first_inline_button(id: &str, lang: Option<&str>) -> Option<Value> {

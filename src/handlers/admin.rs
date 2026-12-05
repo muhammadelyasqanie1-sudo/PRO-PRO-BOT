@@ -14,6 +14,41 @@ use crate::ui::html_escape as esc;
 
 const CANCEL_HINT: &str = "\n\nSend /cancel to abort.";
 
+/// Keyboard of a built-in admin sub-screen; admins can edit it from the
+/// universal button editor, and the historical layout stays as a fallback.
+fn sub(id: &str, owner: bool, vars: &[(&str, String)], fallback: Value) -> Value {
+    crate::buttons::sub_markup(id, None, owner, vars, fallback)
+}
+
+fn sub_rows(
+    id: &str,
+    owner: bool,
+    vars: &[(&str, String)],
+    fallback: Vec<Vec<Value>>,
+) -> Vec<Vec<Value>> {
+    crate::buttons::sub_rows(id, None, owner, vars, fallback)
+}
+
+/// Footer of the provider-review screen. The reject button's callback keeps the
+/// pending number id through the `{id}` placeholder.
+fn provider_review_rows(owner: bool, id: i64) -> Vec<Vec<Value>> {
+    sub_rows(
+        "admin_provider_review",
+        owner,
+        &[("id", id.to_string())],
+        vec![
+            vec![crate::keyboards::btn(
+                "❌ Reject number",
+                &format!("adm:provider_reject:{id}"),
+            )],
+            vec![crate::keyboards::btn(
+                "⬅️ Pending list",
+                "adm:provider_pending",
+            )],
+        ],
+    )
+}
+
 fn prompt(action: &str) -> Option<String> {
     Some(match action {
         "user_info" => "Send a user's numeric ID or @username. / آی‌دی عددی یا نام کاربری کاربر را بفرستید.".into(),
@@ -135,7 +170,12 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 "📊 <b>Statistics</b>\n\n👥 Total users: <b>{}</b>\n🟢 Active (can receive messages): <b>{}</b>\n🚫 Banned: <b>{}</b>\n🆕 Joined today: <b>{}</b>\n📅 Joined last 7 days: <b>{}</b>\n🎁 Total referrals: <b>{}</b>\n🗣 Languages: {}",
                 s.total, s.active, s.banned, s.today, s.week, s.referrals, langs
             );
-            edit(ctx, &text, Some(&back_keyboard())).await;
+            edit(
+                ctx,
+                &text,
+                Some(&sub("admin_stats", owner, &[], back_keyboard())),
+            )
+            .await;
         }
         "user_info" | "ban" | "unban" | "ch_add" | "support" | "official" | "broadcast"
         | "otp_template" | "otp_buttons" => {
@@ -168,34 +208,44 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 }
                 _ => {
                     let text = format!("{}{}", prompt(action).unwrap_or_default(), CANCEL_HINT);
-                    edit(ctx, &text, Some(&back_keyboard())).await;
+                    let markup = if action == "broadcast" {
+                        sub("admin_broadcast", owner, &[], back_keyboard())
+                    } else {
+                        back_keyboard()
+                    };
+                    edit(ctx, &text, Some(&markup)).await;
                 }
             }
         }
         "otp_settings" => {
-            let rows = vec![
-                vec![crate::keyboards::ib(
-                    "📝 Edit OTP message",
-                    Some("primary"),
-                    &[("callback_data", json!("adm:otp_template"))],
-                )],
-                vec![crate::keyboards::ib(
-                    "📋 Copy button label",
-                    Some("primary"),
-                    &[("callback_data", json!("adm:otp_copy_label"))],
-                )],
-                vec![crate::keyboards::ib(
-                    "🤖 Bot button label",
-                    Some("primary"),
-                    &[("callback_data", json!("adm:otp_bot_label"))],
-                )],
-                vec![crate::keyboards::ib(
-                    "🔗 Bot button link",
-                    Some("primary"),
-                    &[("callback_data", json!("adm:otp_bot_link"))],
-                )],
-                vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
-            ];
+            let rows = sub_rows(
+                "admin_otp_settings",
+                owner,
+                &[],
+                vec![
+                    vec![crate::keyboards::ib(
+                        "📝 Edit OTP message",
+                        Some("primary"),
+                        &[("callback_data", json!("adm:otp_template"))],
+                    )],
+                    vec![crate::keyboards::ib(
+                        "📋 Copy button label",
+                        Some("primary"),
+                        &[("callback_data", json!("adm:otp_copy_label"))],
+                    )],
+                    vec![crate::keyboards::ib(
+                        "🤖 Bot button label",
+                        Some("primary"),
+                        &[("callback_data", json!("adm:otp_bot_label"))],
+                    )],
+                    vec![crate::keyboards::ib(
+                        "🔗 Bot button link",
+                        Some("primary"),
+                        &[("callback_data", json!("adm:otp_bot_link"))],
+                    )],
+                    vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+                ],
+            );
             edit(
                 ctx,
                 "📝 <b>OTP message settings</b>\n\nPlaceholders: {service}, {country}, {number}, {code}, {time}, {language}, {message}\nHTML formatting is supported.",
@@ -242,14 +292,21 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                     "adm:country_info",
                 )]);
             }
-            rows.push(vec![crate::keyboards::btn(
-                "➕ Add country / افزودن کشور",
-                "adm:country_add",
-            )]);
-            rows.push(vec![crate::keyboards::btn(
-                "⬅️ Admin panel / پنل مدیریت",
-                "adm:home",
-            )]);
+            rows.extend(sub_rows(
+                "admin_countries",
+                owner,
+                &[],
+                vec![
+                    vec![crate::keyboards::btn(
+                        "➕ Add country / افزودن کشور",
+                        "adm:country_add",
+                    )],
+                    vec![crate::keyboards::btn(
+                        "⬅️ Admin panel / پنل مدیریت",
+                        "adm:home",
+                    )],
+                ],
+            ));
             edit(
                 ctx,
                 "🌍 <b>Country management / مدیریت کشورها</b>\n\nBuilt-in countries are available when adding numbers. Add extra country names here; / نام کشور جدید را اضافه کنید.",
@@ -315,11 +372,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 })
                 .collect();
             let mut all = rows;
-            all.push(vec![crate::keyboards::btn(
-                "➕ Add service",
-                "adm:service_add",
-            )]);
-            all.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+            all.extend(sub_rows(
+                "admin_services",
+                owner,
+                &[],
+                vec![
+                    vec![crate::keyboards::btn("➕ Add service", "adm:service_add")],
+                    vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+                ],
+            ));
             edit(
                 ctx,
                 &format!(
@@ -333,10 +394,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(
                 ctx,
                 "KSI IPRN API key is configured in Railway. Provider synchronization is being migrated to KSI; no inventory was fetched by this button yet.",
-                Some(&json!({"inline_keyboard": [
-                    [crate::keyboards::btn("📥 Review pending", "adm:provider_pending")],
-                    [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                ]})),
+                Some(&sub(
+                    "admin_provider",
+                    owner,
+                    &[],
+                    json!({"inline_keyboard": [
+                        [crate::keyboards::btn("📥 Review pending", "adm:provider_pending")],
+                        [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                    ]}),
+                )),
             )
             .await;
         }
@@ -355,11 +421,18 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                     )]
                 })
                 .collect();
-            rows.push(vec![crate::keyboards::btn(
-                "🔄 Provider sync",
-                "adm:provider_sync",
-            )]);
-            rows.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+            rows.extend(sub_rows(
+                "admin_provider_pending",
+                owner,
+                &[],
+                vec![
+                    vec![crate::keyboards::btn(
+                        "🔄 Provider sync",
+                        "adm:provider_sync",
+                    )],
+                    vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+                ],
+            ));
             let text = if pending.is_empty() {
                 "📥 <b>No numbers awaiting approval.</b>\nProvider sync is being migrated to KSI."
             } else {
@@ -373,10 +446,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 edit(
                     ctx,
                     "This pending number was already reviewed or no longer exists.",
-                    Some(&json!({"inline_keyboard": [
-                        [crate::keyboards::btn("📥 Pending list", "adm:provider_pending")],
-                        [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                    ]})),
+                    Some(&sub(
+                        "admin_provider_result",
+                        owner,
+                        &[],
+                        json!({"inline_keyboard": [
+                            [crate::keyboards::btn("📥 Pending list", "adm:provider_pending")],
+                            [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                        ]}),
+                    )),
                 )
                 .await;
                 return;
@@ -403,26 +481,13 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 })
             );
             if active.is_empty() {
-                rows = vec![
-                    vec![crate::keyboards::btn("🧩 Manage services", "adm:services")],
-                    vec![crate::keyboards::btn(
-                        "❌ Reject number",
-                        &format!("adm:provider_reject:{}", item.id),
-                    )],
-                    vec![crate::keyboards::btn(
-                        "📥 Pending list",
-                        "adm:provider_pending",
-                    )],
-                ];
+                rows = vec![vec![crate::keyboards::btn(
+                    "🧩 Manage services",
+                    "adm:services",
+                )]];
+                rows.extend(provider_review_rows(owner, item.id));
             } else {
-                rows.push(vec![crate::keyboards::btn(
-                    "❌ Reject number",
-                    &format!("adm:provider_reject:{}", item.id),
-                )]);
-                rows.push(vec![crate::keyboards::btn(
-                    "⬅️ Pending list",
-                    "adm:provider_pending",
-                )]);
+                rows.extend(provider_review_rows(owner, item.id));
             }
             edit(ctx, &text, Some(&json!({"inline_keyboard": rows}))).await;
         }
@@ -438,10 +503,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 edit(
                     ctx,
                     "Choose an active service to approve this number.",
-                    Some(&json!({"inline_keyboard": [
-                        [crate::keyboards::btn("📥 Pending list", "adm:provider_pending")],
-                        [crate::keyboards::btn("🧩 Manage services", "adm:services")]
-                    ]})),
+                    Some(&sub(
+                        "admin_provider_result",
+                        owner,
+                        &[],
+                        json!({"inline_keyboard": [
+                            [crate::keyboards::btn("📥 Pending list", "adm:provider_pending")],
+                            [crate::keyboards::btn("🧩 Manage services", "adm:services")]
+                        ]}),
+                    )),
                 )
                 .await;
                 return;
@@ -457,10 +527,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(
                 ctx,
                 msg,
-                Some(&json!({"inline_keyboard": [
-                    [crate::keyboards::btn("📥 Review more", "adm:provider_pending")],
-                    [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                ]})),
+                Some(&sub(
+                    "admin_provider_result",
+                    owner,
+                    &[],
+                    json!({"inline_keyboard": [
+                        [crate::keyboards::btn("📥 Review more", "adm:provider_pending")],
+                        [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                    ]}),
+                )),
             )
             .await;
         }
@@ -473,10 +548,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 } else {
                     "This pending number was already reviewed."
                 },
-                Some(&json!({"inline_keyboard": [
-                    [crate::keyboards::btn("📥 Review more", "adm:provider_pending")],
-                    [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                ]})),
+                Some(&sub(
+                    "admin_provider_result",
+                    owner,
+                    &[],
+                    json!({"inline_keyboard": [
+                        [crate::keyboards::btn("📥 Review more", "adm:provider_pending")],
+                        [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                    ]}),
+                )),
             )
             .await;
         }
@@ -533,14 +613,21 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                         .collect()
                 })
                 .collect();
-            rows.push(vec![crate::keyboards::btn(
-                "➕ Add country / افزودن کشور",
-                "adm:country_add",
-            )]);
-            rows.push(vec![crate::keyboards::btn(
-                "⬅️ Admin panel / پنل مدیریت",
-                "adm:home",
-            )]);
+            rows.extend(sub_rows(
+                "admin_number_country",
+                owner,
+                &[],
+                vec![
+                    vec![crate::keyboards::btn(
+                        "➕ Add country / افزودن کشور",
+                        "adm:country_add",
+                    )],
+                    vec![crate::keyboards::btn(
+                        "⬅️ Admin panel / پنل مدیریت",
+                        "adm:home",
+                    )],
+                ],
+            ));
             let prompt_text = if countries.is_empty() {
                 "No countries configured for this service yet. Add a country first / هنوز کشوری برای این سرویس ثبت نشده؛ ابتدا کشور اضافه کنید."
             } else {
@@ -602,10 +689,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 edit(
                     ctx,
                     "📱 No available numbers.",
-                    Some(&json!({"inline_keyboard": [
-                        [crate::keyboards::btn("➕ Add number", "adm:num_add")],
-                        [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
-                    ]})),
+                    Some(&sub(
+                        "admin_numbers",
+                        owner,
+                        &[],
+                        json!({"inline_keyboard": [
+                            [crate::keyboards::btn("➕ Add number", "adm:num_add")],
+                            [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+                        ]}),
+                    )),
                 )
                 .await;
             } else {
@@ -623,8 +715,15 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                         )]
                     })
                     .collect();
-                rows.push(vec![crate::keyboards::btn("➕ Add number", "adm:num_add")]);
-                rows.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+                rows.extend(sub_rows(
+                    "admin_numbers",
+                    owner,
+                    &[],
+                    vec![
+                        vec![crate::keyboards::btn("➕ Add number", "adm:num_add")],
+                        vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+                    ],
+                ));
                 edit(
                     ctx,
                     "📱 <b>Available numbers</b>\nTap a number to remove it.",
@@ -717,8 +816,15 @@ async fn show_channels(ctx: &Ctx) {
             )]
         })
         .collect();
-    rows.push(vec![crate::keyboards::btn("➕ Add channel", "adm:ch_add")]);
-    rows.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+    rows.extend(sub_rows(
+        "admin_channels",
+        true,
+        &[],
+        vec![
+            vec![crate::keyboards::btn("➕ Add channel", "adm:ch_add")],
+            vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+        ],
+    ));
     edit(
         ctx,
         &format!("📢 <b>Force-join channels</b>\n\n{lines}"),
@@ -743,8 +849,15 @@ async fn show_admins(ctx: &Ctx) {
             )]
         })
         .collect();
-    rows.push(vec![crate::keyboards::btn("➕ Add admin", "adm:ad_add")]);
-    rows.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+    rows.extend(sub_rows(
+        "admin_admins",
+        true,
+        &[],
+        vec![
+            vec![crate::keyboards::btn("➕ Add admin", "adm:ad_add")],
+            vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+        ],
+    ));
     edit(
         ctx,
         &format!("👮 <b>Admins</b>\n\n{}", lines.join("\n")),

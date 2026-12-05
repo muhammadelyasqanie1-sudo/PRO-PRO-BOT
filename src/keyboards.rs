@@ -371,8 +371,16 @@ pub fn number_service_keyboard(services: &[String]) -> Value {
         .iter()
         .map(|s| vec![InlineSpec::new(s, "primary", format!("adm:num_service:{s}")).build()])
         .collect();
-    rows.push(vec![btn("➕ Add service", "adm:service_add")]);
-    rows.push(vec![btn("✖️ Cancel", "adm:home")]);
+    rows.extend(crate::buttons::sub_rows(
+        "admin_number_add",
+        None,
+        true,
+        &[],
+        vec![
+            vec![btn("➕ Add service", "adm:service_add")],
+            vec![btn("✖️ Cancel", "adm:home")],
+        ],
+    ));
     inline(rows)
 }
 

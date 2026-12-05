@@ -68,8 +68,16 @@ fn api_keys_view(ctx: &Ctx) -> (String, Value) {
     } else {
         lines.join("\n")
     };
-    rows.push(vec![crate::keyboards::btn("➕ Add API key", "adm:api_add")]);
-    rows.push(vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")]);
+    rows.extend(crate::buttons::sub_rows(
+        "admin_api_keys",
+        None,
+        true,
+        &[],
+        vec![
+            vec![crate::keyboards::btn("➕ Add API key", "adm:api_add")],
+            vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+        ],
+    ));
     (
         format!(
             "🔑 <b>API key management</b>\n\n{body}\n\nKeys are never shown in full. Active keys are tried in order."
@@ -119,14 +127,20 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "points" => {
             let owner = app.db.get_user(app.settings.owner_id);
             let balance = owner.map(|u| u.points).unwrap_or(0);
-            let rows = vec![
-                vec![crate::keyboards::btn("➕ Add Buy Coin", "adm:points_add")],
-                vec![crate::keyboards::btn(
-                    "➖ Remove Buy Coin",
-                    "adm:points_sub",
-                )],
-                vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
-            ];
+            let rows = crate::buttons::sub_rows(
+                "admin_points",
+                None,
+                true,
+                &[],
+                vec![
+                    vec![crate::keyboards::btn("➕ Add Buy Coin", "adm:points_add")],
+                    vec![crate::keyboards::btn(
+                        "➖ Remove Buy Coin",
+                        "adm:points_sub",
+                    )],
+                    vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
+                ],
+            );
             edit(
                 ctx,
                 &format!(

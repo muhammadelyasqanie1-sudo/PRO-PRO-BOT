@@ -1,8 +1,86 @@
 use proprob::buttons::{self, Button, Menu};
 use proprob::db::Db;
 
+/// The layout is process-wide, so tests that re-initialise it must not run
+/// concurrently.
+static LAYOUT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[test]
+fn admin_sub_menus_are_editable_and_keep_callbacks() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("t.db")).expect("open db");
+    buttons::init(&db);
+
+    for id in [
+        "admin_stats",
+        "admin_broadcast",
+        "admin_channels",
+        "admin_admins",
+        "admin_services",
+        "admin_countries",
+        "admin_provider",
+        "admin_provider_pending",
+        "admin_provider_result",
+        "admin_provider_review",
+        "admin_numbers",
+        "admin_number_add",
+        "admin_number_country",
+        "admin_otp_settings",
+        "admin_api_keys",
+        "admin_points",
+        "admin_emoji",
+        "admin_emoji_back",
+        "admin_emoji_reset",
+    ] {
+        let menu = buttons::find_menu(id).unwrap_or_else(|| panic!("missing menu {id}"));
+        assert!(menu.builtin, "{id} must be a built-in menu");
+        assert!(!menu.buttons.is_empty(), "{id} has no buttons");
+    }
+
+    // Renaming a sub-menu button from the editor keeps its callback and fills
+    // the same placeholders the hardcoded keyboard used.
+    buttons::mutate(&db, |layout| {
+        let menu = layout
+            .menus
+            .iter_mut()
+            .find(|m| m.id == "admin_emoji")
+            .expect("admin_emoji");
+        let button = menu
+            .buttons
+            .iter_mut()
+            .find(|b| b.key == "adm_pe_toggle")
+            .expect("toggle");
+        button.en = "Emoji state: {state}".into();
+        button.dr = "وضعیت ایموجی: {state}".into();
+    });
+    let markup = buttons::sub_markup(
+        "admin_emoji",
+        Some("en"),
+        true,
+        &[("state", "ON 🟢".to_string())],
+        serde_json::json!({"inline_keyboard": []}),
+    );
+    let text = markup.to_string();
+    assert!(text.contains("Emoji state: ON 🟢"), "{text}");
+    assert!(text.contains("adm:pe_toggle"), "{text}");
+
+    // A sub-menu with a dynamic value keeps its argument after templating.
+    let review = buttons::sub_rows(
+        "admin_provider_review",
+        None,
+        true,
+        &[("id", "42".to_string())],
+        Vec::new(),
+    );
+    let text = serde_json::json!(review).to_string();
+    assert!(text.contains("adm:provider_reject:42"), "{text}");
+    assert!(text.contains("adm:provider_pending"), "{text}");
+}
+
 #[test]
 fn layout_edits_persist_and_custom_menus_render() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().expect("tempdir");
     let db = Db::open(&dir.path().join("t.db")).expect("open db");
     buttons::init(&db);
