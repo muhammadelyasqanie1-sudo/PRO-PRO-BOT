@@ -501,11 +501,11 @@ fn default_layout() -> Layout {
     )];
     refer_buttons.push(b(
         "refer_close",
-        "❌ CLOSE",
-        "❌ بستن",
-        "danger",
+        "🏠 MAIN MENU",
+        "🏠 منوی اصلی",
+        "primary",
         "callback",
-        "ui:close",
+        "bm:open:main",
     ));
 
     let sub_menus = vec![
@@ -1250,6 +1250,14 @@ pub fn init(db: &Db) {
     for menu in layout.menus.iter_mut() {
         if menu.builtin && matches!(menu.id.as_str(), "main" | "wallet") {
             menu.kind = "inline".into();
+        }
+        if menu.builtin && menu.id == "refer" {
+            if let Some(back) = menu.buttons.iter_mut().find(|button| button.key == "refer_close") {
+                back.en = "🏠 MAIN MENU".into();
+                back.dr = "🏠 منوی اصلی".into();
+                back.action = "callback".into();
+                back.value = "bm:open:main".into();
+            }
         }
     }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
