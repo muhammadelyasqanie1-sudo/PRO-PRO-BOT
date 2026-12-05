@@ -46,10 +46,18 @@ impl Ctx {
                 "callback_data": "bm:open:main"
             }]]});
             let keyboard = markup.or(Some(&fallback));
-            match self.app.tg.edit_text(&chat, self.message_id, text, keyboard).await {
+            match self
+                .app
+                .tg
+                .edit_text(&chat, self.message_id, text, keyboard)
+                .await
+            {
                 Ok(()) => return,
                 Err(err) if err.is_not_modified() => return,
-                Err(err) => log::warn!("editMessageText for {} failed; sending fallback message: {err}", self.chat_id),
+                Err(err) => log::warn!(
+                    "editMessageText for {} failed; sending fallback message: {err}",
+                    self.chat_id
+                ),
             }
         }
         if let Err(err) = self.app.tg.send_message(&chat, text, markup).await {
