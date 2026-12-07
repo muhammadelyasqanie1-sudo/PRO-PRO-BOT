@@ -90,6 +90,52 @@ async fn main() {
     let web_settings = settings.clone();
     let app = Arc::new(App::new(settings, db, tg.clone()));
 
+    // Restore each customer-owned bot after a deployment or process restart.
+    // Tokens remain encrypted at rest and are never written to logs.
+    for record in app.db.tenant_bot_runtime_records() {
+        let token = match proprob::secrets::decrypt_bot_token(
+            &app.settings.bot_token_encryption_key,
+            &record.encrypted_token,
+        ) {
+            Ok(token) => token,
+            Err(error) => {
+                log::error!(
+                    "Cannot restore customer bot runtime {}: {}",
+                    record.bot_record_id,
+                    error
+                );
+                app.db.set_tenant_bot_status(record.bot_record_id, "error");
+                continue;
+            }
+        };
+        match api::Tg::new_with_base(token, app.settings.telegram_api_base.clone()).await {
+            Ok(bot) if bot.id == record.telegram_bot_id => {
+                proprob::tenant_runtime::start(
+                    app.clone(),
+                    record.bot_record_id,
+                    record.tenant_id,
+                    bot,
+                );
+            }
+            Ok(_) => {
+                log::error!(
+                    "Customer bot identity changed for bot record {}",
+                    record.bot_record_id
+                );
+                app.db.set_tenant_bot_status(record.bot_record_id, "error");
+            }
+            Err(error) => {
+                log::warn!(
+                    "Could not restore customer bot runtime {}: {}",
+                    record.bot_record_id,
+                    error
+                );
+                app.db.set_tenant_bot_status(record.bot_record_id, "error");
+            }
+        }
+    }
+
+
     // A broadcast that was mid-send when the process stopped continues from the
     // last delivered user id; a paused one waits for the admin to resume it.
     if let Some(mut job) = app.db.broadcast_job() {
