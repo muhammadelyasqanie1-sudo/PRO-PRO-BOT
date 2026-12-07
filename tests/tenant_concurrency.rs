@@ -90,10 +90,7 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
     assert_eq!(number.status, "available");
     assert_eq!(number.assigned_user_id, None);
     assert!(db.tenant_bot_runtime_records().is_empty());
-    assert_eq!(
-        db.tenant_bot_identity(bot_record_id).unwrap().2,
-        "revoked"
-    );
+    assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "revoked");
     assert_eq!(db.revoke_tenant_bot(bot_record_id), None);
 }
 
@@ -141,7 +138,9 @@ fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
         .id;
     assert!(db.assign_phone_number_for_tenant(number_id, 73004, tenant_id));
 
-    let route = db.tenant_otp_route("+15550002222").expect("active tenant route");
+    let route = db
+        .tenant_otp_route("+15550002222")
+        .expect("active tenant route");
     assert_eq!(route.telegram_user_id, 73004);
     assert_eq!(route.telegram_bot_id, 73002);
     assert_eq!(route.channel_id, Some(-10073003));
@@ -155,12 +154,10 @@ fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
     db.set_tenant_bot_status(bot_record_id, "disabled");
     assert!(db.tenant_otp_route("+15550002222").is_none());
     assert!(db.has_tenant_number_assignment("+15550002222"));
-    assert!(!db.assign_phone_number_for_tenant(
-        second_number_id,
-        73005,
-        tenant_id
-    ));
-    assert!(db.tenant_bot_secret_for_owner(73001, bot_record_id).is_none());
+    assert!(!db.assign_phone_number_for_tenant(second_number_id, 73005, tenant_id));
+    assert!(db
+        .tenant_bot_secret_for_owner(73001, bot_record_id)
+        .is_none());
 
     let (restored_tenant, restored_bot, encrypted) = db
         .enable_tenant_bot(bot_record_id)
