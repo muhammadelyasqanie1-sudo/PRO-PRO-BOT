@@ -571,3 +571,49 @@ fn concurrent_daily_claims_award_points_only_once() {
         1
     );
 }
+
+#[test]
+fn admin_balance_adjustment_replay_is_idempotent() {
+    let (_dir, db) = temp_db();
+    db.touch_user(801, "Admin", "admin", None);
+    db.touch_user(802, "Customer", "customer", None);
+
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            40,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:40",
+        )
+        .expect("first admin adjustment"));
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            40,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:40",
+        )
+        .expect("admin adjustment replay"));
+    assert_eq!(db.get_user(802).unwrap().points, 40);
+    assert_eq!(
+        db.points_history(802, 20)
+            .iter()
+            .filter(|entry| entry.reason == "admin_adjustment")
+            .count(),
+        1
+    );
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            45,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:45",
+        )
+        .is_err());
+}
