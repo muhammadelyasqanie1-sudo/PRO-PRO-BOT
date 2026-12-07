@@ -207,11 +207,24 @@ async fn main() {
                     drop(guard);
                     if result.is_err() {
                         log::error!("Background broadcast job {} panicked", queued.id);
-                        if let Err(error) = queue_app
+                        match queue_app
                             .db
                             .retry_background_job(queued.id, "Broadcast worker panicked")
                         {
-                            log::error!("Could not retry broadcast job {}: {error}", queued.id);
+                            Ok(status) if status == "failed" => {
+                                if let Some(mut failed) = queue_app.db.broadcast_job() {
+                                    failed.status = "failed".into();
+                                    queue_app.db.save_broadcast_job(&failed);
+                                }
+                                log::error!(
+                                    "Broadcast job {} exhausted its retry budget",
+                                    queued.id
+                                );
+                            }
+                            Ok(_) => {}
+                            Err(error) => {
+                                log::error!("Could not retry broadcast job {}: {error}", queued.id);
+                            }
                         }
                     }
                 }
