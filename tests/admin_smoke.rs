@@ -694,6 +694,39 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         "spam was refused with {alerts} alerts instead of exactly one"
     );
 
+    // A regular user cannot spam ordinary messages/commands either: messages
+    // past the per-user window cap are dropped, with one warning instead of a
+    // reply for every refused message.
+    let msg_spammer = 4243;
+    db.touch_user(msg_spammer, "MsgSpam", "msgspam", None);
+    db.set_lang(msg_spammer, "en");
+    let before = fake.len();
+    for _ in 0..40 {
+        telegram::handle_update(
+            app.clone(),
+            json!({
+                "update_id": 9000,
+                "message": {
+                    "message_id": 300,
+                    "date": 0,
+                    "chat": {"id": msg_spammer, "type": "private"},
+                    "from": {"id": msg_spammer, "is_bot": false, "first_name": "MsgSpam", "username": "msgspam", "language_code": "en"},
+                    "text": "/start"
+                }
+            }),
+        )
+        .await;
+    }
+    let msg_spam = fake.since(before);
+    let replies = msg_spam
+        .iter()
+        .filter(|c| c.method == "sendMessage")
+        .count();
+    assert!(
+        replies <= 21,
+        "message spam was not rate limited to the window cap: {replies} replies"
+    );
+
     println!(
         "replayed {} admin callbacks against the fake Telegram API ({} calls)",
         callbacks.len(),
