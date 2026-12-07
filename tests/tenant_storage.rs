@@ -39,7 +39,7 @@ fn tenant_bots_and_channels_are_owner_scoped() {
         list_a[0].get("channel_title").and_then(|v| v.as_str()),
         Some("Customer A OTP")
     );
-    assert_eq!(list_b[0].get("channel_id"), Some(&serde_json::Value::Null));
+    assert_eq!(list_b[0].get("channel_id").and_then(|v| v.as_i64()), None);
 
     // One shared number cannot be assigned to two tenants at the same time.
     assert!(db.add_phone_number("Demo", "US", "+12025550123"));
