@@ -694,6 +694,20 @@ async fn request_number(
         locks.entry(uid).or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(()))).clone()
     };
     let _guard = lock.lock().await;
+    // Another identical request may have completed while this one waited
+    // for the per-user lock. Re-check before enforcing the cooldown.
+    match app.db.idempotent_number_result(uid, "miniapp_number", key, &request_hash) {
+        Ok(Some(assigned)) => {
+            let first = assigned.first().cloned().unwrap_or(Value::Null);
+            return json_response(StatusCode::CREATED, json!({
+                "ok": true, "numbers": assigned, "number": first,
+                "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+                "replayed": true
+            }));
+        }
+        Err(error) => return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error})),
+        Ok(None) => {}
+    }
     let elapsed = {
         let times = app.request_times.lock().unwrap_or_else(|e| e.into_inner());
         times.get(&uid).map(|t| t.elapsed())
