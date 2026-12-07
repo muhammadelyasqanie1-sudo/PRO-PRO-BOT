@@ -1210,7 +1210,7 @@ impl Db {
     pub fn assigned_sessions(&self, user_id: i64, limit: i64) -> Vec<PhoneNumber> {
         self.all(
             "SELECT * FROM phone_numbers \
-             WHERE assigned_user_id=? AND status='assigned' ORDER BY id DESC LIMIT ?",
+             WHERE assigned_user_id=? AND status='assigned' AND assigned_tenant_id IS NULL ORDER BY id DESC LIMIT ?",
             params![user_id, limit],
             phone_from_row,
         )
