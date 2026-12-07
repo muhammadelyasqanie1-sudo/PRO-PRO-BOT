@@ -1690,8 +1690,16 @@ impl Db {
         if menu.get("menus").and_then(Value::as_array).is_some() {
             return menu;
         }
-        let get_number = menu.get("get_number_label").and_then(Value::as_str).unwrap_or("📱 Get a number").to_string();
-        let help = menu.get("help_label").and_then(Value::as_str).unwrap_or("❓ Help").to_string();
+        let get_number = menu
+            .get("get_number_label")
+            .and_then(Value::as_str)
+            .unwrap_or("📱 Get a number")
+            .to_string();
+        let help = menu
+            .get("help_label")
+            .and_then(Value::as_str)
+            .unwrap_or("❓ Help")
+            .to_string();
         if let Some(object) = menu.as_object_mut() {
             object.remove("get_number_label");
             object.remove("help_label");
@@ -1712,14 +1720,24 @@ impl Db {
     /// arbitrary Telegram callback payloads are never stored or executed.
     pub fn save_tenant_menu(&self, owner_user_id: i64, payload: &Value) -> Result<Value, String> {
         let clean = |value: &str, max: usize| -> String {
-            value.trim().chars().filter(|c| !c.is_control()).take(max).collect()
+            value
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(max)
+                .collect()
         };
-        let welcome = payload.get("welcome_text").and_then(Value::as_str).unwrap_or("");
+        let welcome = payload
+            .get("welcome_text")
+            .and_then(Value::as_str)
+            .unwrap_or("");
         let welcome = clean(welcome, 600);
         if welcome.is_empty() {
             return Err("Welcome message cannot be empty.".into());
         }
-        let menus = payload.get("menus").and_then(Value::as_array)
+        let menus = payload
+            .get("menus")
+            .and_then(Value::as_array)
             .ok_or_else(|| "Menu list is required.".to_string())?;
         if menus.is_empty() || menus.len() > 12 {
             return Err("Create between 1 and 12 menus.".into());
@@ -1727,19 +1745,36 @@ impl Db {
         let mut ids = std::collections::HashSet::new();
         for menu in menus {
             let id = menu.get("id").and_then(Value::as_str).unwrap_or("");
-            if id.is_empty() || id.len() > 24 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || !ids.insert(id.to_string()) {
-                return Err("Menu IDs must be unique, 1–24 characters, using letters, numbers, _ or -.".into());
+            if id.is_empty()
+                || id.len() > 24
+                || !id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                || !ids.insert(id.to_string())
+            {
+                return Err(
+                    "Menu IDs must be unique, 1–24 characters, using letters, numbers, _ or -."
+                        .into(),
+                );
             }
         }
         let mut normalized = Vec::new();
         for menu in menus {
             let id = menu["id"].as_str().unwrap_or("");
-            let title_en = clean(menu.get("title_en").and_then(Value::as_str).unwrap_or(""), 48);
-            let title_dr = clean(menu.get("title_dr").and_then(Value::as_str).unwrap_or(""), 48);
+            let title_en = clean(
+                menu.get("title_en").and_then(Value::as_str).unwrap_or(""),
+                48,
+            );
+            let title_dr = clean(
+                menu.get("title_dr").and_then(Value::as_str).unwrap_or(""),
+                48,
+            );
             if title_en.is_empty() && title_dr.is_empty() {
                 return Err(format!("Menu {id} needs an English or Dari title."));
             }
-            let buttons = menu.get("buttons").and_then(Value::as_array)
+            let buttons = menu
+                .get("buttons")
+                .and_then(Value::as_array)
                 .ok_or_else(|| format!("Menu {id} has an invalid button list."))?;
             if buttons.len() > 20 {
                 return Err(format!("Menu {id} can contain at most 20 buttons."));
@@ -1748,24 +1783,57 @@ impl Db {
             let mut button_ids = std::collections::HashSet::new();
             for button in buttons {
                 let button_id = button.get("id").and_then(Value::as_str).unwrap_or("");
-                let label_en = clean(button.get("label_en").and_then(Value::as_str).unwrap_or(""), 48);
-                let label_dr = clean(button.get("label_dr").and_then(Value::as_str).unwrap_or(""), 48);
+                let label_en = clean(
+                    button.get("label_en").and_then(Value::as_str).unwrap_or(""),
+                    48,
+                );
+                let label_dr = clean(
+                    button.get("label_dr").and_then(Value::as_str).unwrap_or(""),
+                    48,
+                );
                 let action = button.get("action").and_then(Value::as_str).unwrap_or("");
-                let value = clean(button.get("value").and_then(Value::as_str).unwrap_or(""), 400);
-                let enabled = button.get("enabled").and_then(Value::as_bool).unwrap_or(true);
-                if button_id.is_empty() || button_id.len() > 24 || !button_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || !button_ids.insert(button_id.to_string()) {
-                    return Err("Button IDs must use letters, numbers, _ or - (max 24 characters).".into());
+                let value = clean(
+                    button.get("value").and_then(Value::as_str).unwrap_or(""),
+                    400,
+                );
+                let enabled = button
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                if button_id.is_empty()
+                    || button_id.len() > 24
+                    || !button_id
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                    || !button_ids.insert(button_id.to_string())
+                {
+                    return Err(
+                        "Button IDs must use letters, numbers, _ or - (max 24 characters).".into(),
+                    );
                 }
                 if label_en.is_empty() && label_dr.is_empty() {
-                    return Err(format!("Button {button_id} needs an English or Dari label."));
+                    return Err(format!(
+                        "Button {button_id} needs an English or Dari label."
+                    ));
                 }
-                if !matches!(action, "get_numbers" | "help" | "orders" | "submenu" | "text" | "url") {
+                if !matches!(
+                    action,
+                    "get_numbers" | "help" | "orders" | "submenu" | "text" | "url"
+                ) {
                     return Err(format!("Button {button_id} uses an unsupported action."));
                 }
                 match action {
-                    "submenu" if !ids.contains(&value) => return Err(format!("Button {button_id} points to a menu that does not exist.")),
-                    "text" if value.is_empty() => return Err(format!("Button {button_id} needs reply text.")),
-                    "url" if !value.starts_with("https://") || value.len() > 400 => return Err(format!("Button {button_id} needs a secure https URL.")),
+                    "submenu" if !ids.contains(&value) => {
+                        return Err(format!(
+                            "Button {button_id} points to a menu that does not exist."
+                        ))
+                    }
+                    "text" if value.is_empty() => {
+                        return Err(format!("Button {button_id} needs reply text."))
+                    }
+                    "url" if !value.starts_with("https://") || value.len() > 400 => {
+                        return Err(format!("Button {button_id} needs a secure https URL."))
+                    }
                     _ => {}
                 }
                 clean_buttons.push(json!({
@@ -1786,7 +1854,11 @@ impl Db {
             "UPDATE tenant_bots SET menu_json=? WHERE id=(SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.status NOT IN ('revoked') LIMIT 1)",
             params![value.to_string(), owner_user_id],
         );
-        if changed == 1 { Ok(value) } else { Err("Connect a customer bot before saving its menu.".into()) }
+        if changed == 1 {
+            Ok(value)
+        } else {
+            Err("Connect a customer bot before saving its menu.".into())
+        }
     }
 
     /// Read the public identity/status of a tenant bot; never returns its token.
