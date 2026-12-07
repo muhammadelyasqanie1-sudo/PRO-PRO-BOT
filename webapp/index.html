@@ -961,6 +961,10 @@ select.input{
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
       if (state.isOwner) {
         document.querySelectorAll("[data-owner-only]").forEach(function (el) { el.hidden = false; });
+        var tenantRefresh = document.getElementById("tenantAdminRefresh");
+        if (tenantRefresh) { tenantRefresh.addEventListener("click", function () {
+          loadAdminTenantBots().catch(function (err) { toast(err.message, "err"); });
+        }); }
         jobs.push(loadAdminTenantBots());
       }
       return Promise.all(jobs);
