@@ -52,7 +52,7 @@ flowchart TD
 | Persistence | `src/db.rs` | SQLite schema، migration و query |
 | Secret encryption | `src/secrets.rs` | رمزگذاری توکن ربات مشتری |
 | Tenant runtime | `src/tenant_runtime.rs` | polling پایهٔ ربات مشتری |
-| Durable queue | `src/queue.rs`, `background_jobs` | claim/lease، retry، backoff و progress کارها |
+| Durable queue | `src/main.rs` و `src/db.rs`, `background_jobs` | claim/lease، retry، backoff و progress کارها |
 | Backup | `src/backup.rs` | snapshot و retention |
 
 ## 4. هویت و دسترسی
@@ -106,7 +106,7 @@ flowchart TD
 - callbackهای منو از registry داخلی اعتبارسنجی می‌شوند و تغییر roleهای دکمه فقط در اختیار مالک است.
 - مسیر بازکردن منو در Backend، منوهای مدیریتی را برای کاربران عادی رد می‌کند.
 - تخصیص شماره، انتقال امتیاز و updateهای Telegram با کلیدهای idempotency در برابر retry محافظت می‌شوند.
-- صف durable در `src/queue.rs` کارها را با claim/lease، retry limit، backoff و progress ذخیره می‌کند؛ enqueue وضعیت broadcast و queue record به‌صورت اتمیک انجام می‌شود.
+- صف durable در `src/main.rs` و `src/db.rs` کارها را با claim/lease، retry limit، backoff و progress ذخیره می‌کند؛ enqueue وضعیت broadcast و queue record به‌صورت اتمیک انجام می‌شود.
 - Backup روی همان Volume برای خرابی منطقی مفید است، اما جای نسخهٔ خارج از Volume را نمی‌گیرد.
 
 ## 9. معیارهای پذیرش
@@ -122,4 +122,4 @@ flowchart TD
 
 
 ## Durable job processing
-The latest main baseline includes `src/queue.rs` running in the existing Tokio process. `background_jobs` persists work state, attempt count, scheduled retry, lease and progress. The worker atomically claims jobs, recovers expired leases after restart and applies bounded retry/backoff. Broadcast creation and queue insertion are atomic, avoiding a broadcast record without a corresponding durable job. This worker is not a separate service.
+The latest main baseline includes `src/main.rs` و `src/db.rs` running in the existing Tokio process. `background_jobs` persists work state, attempt count, scheduled retry, lease and progress. The worker atomically claims jobs, recovers expired leases after restart and applies bounded retry/backoff. Broadcast creation and queue insertion are atomic, avoiding a broadcast record without a corresponding durable job. This worker is not a separate service.

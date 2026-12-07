@@ -38,7 +38,7 @@
 
 
 ### Durable background queue (preserved from latest main)
-- `background_jobs` and the in-process `src/queue.rs` worker provide atomic claim, lease recovery, retry budget, backoff and progress.
+- `background_jobs` and the in-process `src/main.rs` و `src/db.rs` worker provide atomic claim, lease recovery, retry budget, backoff and progress.
 - Broadcast and queue records are created in one transaction; jobs survive process restart.
-- Queue tests cover concurrent claims, lease recovery and retry behavior.
+- Queue regression tests in `tests/db.rs` cover concurrent claims, lease recovery, atomic broadcast enqueue, pause/resume/cancel and retry behavior.
 - Combined hardening branch: 75 tests and release build passed in CI run `47883407952`; Security passed in `47883407905`.

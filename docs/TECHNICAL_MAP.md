@@ -83,7 +83,7 @@
 - Backup: `VACUUM INTO` در `backups` کنار DB؛ retention پیش‌فرض 7 snapshot.
 
 ## صف پایدار کارها
-- `src/queue.rs` worker در همان پردازش Tokio اجرا می‌شود؛ سرویس یا worker جداگانه ساخته نشده است.
+- `src/main.rs` و `src/db.rs` worker در همان پردازش Tokio اجرا می‌شود؛ سرویس یا worker جداگانه ساخته نشده است.
 - `background_jobs` صف پایدار با status، attempts، next_run_at، lease و progress است.
 - worker با claim اتمیک، lease renewal، backoff و retry budget کار می‌کند؛ lease منقضی‌شده پس از restart قابل بازیابی است.
 - ایجاد broadcast و job record در یک transaction اتمیک انجام می‌شود؛ Mini App و پنل مدیر progress را نمایش می‌دهند.
@@ -103,7 +103,7 @@
 
 
 ## Durable job queue (main baseline ee3ffa32)
-- `src/queue.rs` runs as a worker inside the existing Tokio process; no second worker service is required.
+- `src/main.rs` و `src/db.rs` runs as a worker inside the existing Tokio process; no second worker service is required.
 - `background_jobs` persists status, attempts, `next_run_at`, lease and progress.
 - Claims are atomic; expired leases can be recovered after restart; retry budget and backoff bound repeated attempts.
 - Broadcast state and its queue record are inserted atomically. Admin/Mini App surfaces expose job progress.

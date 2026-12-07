@@ -14,7 +14,7 @@
 
 ## پوشش تست‌ها
 - `tests/db.rs`: migration rollback، رد schema آینده، cursorهای Telegram، idempotency تخصیص شماره و انتقال امتیاز.
-- `tests/queue.rs`: claim هم‌زمان، lease recovery، retry budget، progress و atomic broadcast enqueue.
+- `tests/db.rs`: claim هم‌زمان background job، lease recovery، retry budget، progress، pause/resume/cancel و atomic broadcast enqueue.
 - `tests/backup.rs`: snapshot، retention و restore drill ایزوله.
 - `tests/buttons.rs`: callback registry، نقش مالک، جلوگیری از دسترسی کاربر عادی به منوی admin، اعتبارسنجی action و حفظ layout.
 - `tests/miniapp_auth.rs`: امضای initData، انقضا، فیلد تکراری و hash با حروف بزرگ.
