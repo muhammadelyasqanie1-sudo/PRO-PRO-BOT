@@ -666,8 +666,10 @@ fn failed_layout_database_write_does_not_update_memory() {
          WHEN NEW.key='button_layout_v1'
          BEGIN
              SELECT RAISE(ABORT, 'forced layout insert failure');
-         END;
-         CREATE TRIGGER reject_button_layout_update
+         END;",
+    );
+    db.raw_exec(
+        "CREATE TRIGGER reject_button_layout_update
          BEFORE UPDATE ON settings
          WHEN OLD.key='button_layout_v1'
          BEGIN
