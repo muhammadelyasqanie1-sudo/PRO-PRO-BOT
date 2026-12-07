@@ -257,7 +257,8 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                                     .or_else(|| app.db.latest_background_job("broadcast", "paused"))
                                 {
                                     let percent = if queue.progress_total > 0 {
-                                        queue.progress_current.saturating_mul(100) / queue.progress_total
+                                        queue.progress_current.saturating_mul(100)
+                                            / queue.progress_total
                                     } else {
                                         0
                                     };
@@ -1650,7 +1651,12 @@ async fn resume_broadcast(ctx: &Ctx) {
         let key = format!("broadcast-resume:{}:{nonce}", job.admin_chat);
         if let Err(error) = app.db.enqueue_background_job("broadcast", &key, "{}", 5) {
             log::error!("Could not resume broadcast queue entry: {error}");
-            edit(ctx, "The broadcast could not be resumed. Please try again.", Some(&back_keyboard())).await;
+            edit(
+                ctx,
+                "The broadcast could not be resumed. Please try again.",
+                Some(&back_keyboard()),
+            )
+            .await;
             return;
         }
     }
@@ -1745,7 +1751,8 @@ pub async fn run_broadcast(app: SharedApp, mut job: BroadcastJob, queue_job_id: 
     let markup = if paused {
         job.status = Db::BROADCAST_PAUSED.to_string();
         app.db.save_broadcast_job(&job);
-        app.db.pause_background_job(queue_job_id, "Paused by administrator");
+        app.db
+            .pause_background_job(queue_job_id, "Paused by administrator");
         app.clear_broadcast_pause();
         log::info!(
             "Broadcast paused at user {} ({} sent, {} blocked, {} failed)",
