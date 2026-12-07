@@ -462,13 +462,16 @@ select.input{
       </div>
     </div>
     <div class="section" id="customerMenuEditor" hidden>
-      <div class="section-head"><h2>Customize your bot menu</h2></div>
+      <div class="section-head"><h2>Complete customer menu editor</h2><span class="chip">Customer bot</span></div>
       <div class="card" style="padding:15px">
         <div class="field"><label for="tenantWelcomeText">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
-        <div class="field"><label for="tenantGetNumberLabel">Get-number button</label><input class="input" id="tenantGetNumberLabel" maxlength="48" value="📱 Get a number"></div>
-        <div class="field"><label for="tenantHelpLabel">Help button</label><input class="input" id="tenantHelpLabel" maxlength="48" value="❓ Help"></div>
-        <button class="btn mint" id="saveTenantMenu">Save customer bot menu</button>
-        <div class="hint" style="margin-top:8px">Only button labels and welcome text are customizable. Secure actions and callback routes remain controlled by the platform.</div>
+        <div class="row" style="justify-content:space-between;border:0;padding:0;background:none">
+          <div class="title">Menus and submenus</div>
+          <button class="btn ghost" id="tenantAddMenu" style="width:auto;padding:9px 12px">+ Add menu</button>
+        </div>
+        <div id="tenantMenuWorkspace"></div>
+        <button class="btn mint" id="saveTenantMenu">Save all menus and buttons</button>
+        <div class="hint" style="margin-top:8px">Edit menu titles, add or remove menus and buttons, change labels in English and Dari, enable/disable, reorder, and select safe actions. Callback/security actions stay controlled by the platform.</div>
       </div>
     </div>
     <div class="section">
