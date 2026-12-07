@@ -100,11 +100,8 @@ pub async fn on_set_language(ctx: &Ctx, code: &str) {
 }
 
 pub async fn open_mini_app(ctx: &Ctx) {
-    if !ctx.is_admin() {
-        ctx.reply("This Mini App is available only to the bot owner and administrators.")
-            .await;
-        return;
-    }
+    // Customer bot onboarding is available to every registered, non-banned user.
+    // Administrative API routes remain separately role-protected server-side.
     let mut url = ctx.app.settings.mini_app_url.trim().to_string();
     if url.is_empty() {
         let domain = std::env::var("RAILWAY_PUBLIC_DOMAIN").unwrap_or_default();
