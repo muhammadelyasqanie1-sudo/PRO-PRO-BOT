@@ -7,9 +7,6 @@ use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use serde_json::{json, Value};
 
 const SCHEMA: &str = r#"
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
-
 CREATE TABLE IF NOT EXISTS users (
     id          INTEGER PRIMARY KEY,
     first_name  TEXT    NOT NULL DEFAULT '',
@@ -404,14 +401,17 @@ fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool, S
 impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
         let mut conn = Connection::open(path).map_err(|e| e.to_string())?;
-        conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
+            .map_err(|e| format!("Cannot configure SQLite: {e}"))?;
 
-        // All in-place upgrades and the version stamp are one transaction.
-        // If any probe or statement fails, SQLite rolls the migration back and
-        // the caller refuses to start against a partially upgraded database.
+        // Base tables/indexes, legacy column upgrades and the version stamp
+        // share one transaction. A failed schema statement leaves no partial
+        // schema behind and the caller refuses to start.
         let tx = conn
             .transaction()
             .map_err(|e| format!("Cannot begin database migration: {e}"))?;
+        tx.execute_batch(SCHEMA)
+            .map_err(|e| format!("Cannot create database schema: {e}"))?;
 
         if !column_exists(&tx, "users", "points")? {
             tx.execute(
