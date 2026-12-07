@@ -1364,6 +1364,20 @@ impl Db {
         ).is_some()
     }
 
+    pub fn tenant_user_info(&self, tenant_id: i64, user_id: i64) -> Option<Value> {
+        self.one(
+            "SELECT first_name,username,is_banned FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
+            params![tenant_id, user_id],
+            |r| {
+                Ok(json!({
+                    "first_name": r.get::<_, String>(0)?,
+                    "username": r.get::<_, String>(1)?,
+                    "is_banned": r.get::<_, i64>(2)? != 0
+                }))
+            },
+        )
+    }
+
     pub fn tenant_active_order_count(&self, tenant_id: i64, user_id: i64) -> i64 {
         self.one(
             "SELECT COUNT(*) FROM tenant_orders WHERE tenant_id=? AND telegram_user_id=? AND status='active'",
