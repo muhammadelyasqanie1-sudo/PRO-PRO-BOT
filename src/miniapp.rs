@@ -1170,28 +1170,47 @@ async fn admin_broadcast_action(
                     json!({"ok": false, "error": "Nothing to resume."}),
                 );
             };
-            let Some(guard) = app.try_begin_broadcast() else {
+            if !job.paused() {
                 return json_response(
                     StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "Another broadcast is still running."}),
+                    json!({"ok": false, "error": "The broadcast is not paused."}),
                 );
-            };
+            }
             app.clear_broadcast_pause();
+            let resumed = app
+                .db
+                .latest_background_job("broadcast", "paused")
+                .filter(|queued| app.db.resume_background_job(queued.id))
+                .map(|queued| queued.id);
+            if resumed.is_none() {
+                let nonce = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos();
+                let key = format!("broadcast-resume-api:{}:{nonce}", job.admin_chat);
+                if let Err(error) = app.db.enqueue_background_job("broadcast", &key, "{}", 5) {
+                    log::error!("Mini App could not resume broadcast queue: {error}");
+                    return json_response(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        json!({"ok": false, "error": "The broadcast could not be resumed."}),
+                    );
+                }
+            }
             job.status = crate::db::Db::BROADCAST_RUNNING.to_string();
             app.db.save_broadcast_job(&job);
             app.db
                 .log_action(session.row.id, "api:broadcast_resume", "mini app");
-            let resume_app = app.clone();
-            tokio::spawn(async move {
-                let _guard = guard;
-                crate::handlers::admin::run_broadcast(resume_app, job).await;
-            });
             json_response(
                 StatusCode::OK,
                 json!({"ok": true, "message": "Broadcast resumed."}),
             )
         }
         "discard" => {
+            for status in ["paused", "queued", "failed"] {
+                if let Some(queued) = app.db.latest_background_job("broadcast", status) {
+                    app.db.cancel_background_job(queued.id);
+                }
+            }
             app.db.clear_broadcast_job();
             app.clear_broadcast_pause();
             app.db
