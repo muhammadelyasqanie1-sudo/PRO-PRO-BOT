@@ -775,12 +775,17 @@ impl Db {
             params![kind, idempotency_key, payload_json, max_attempts, now, now, now],
         )
         .map_err(|e| e.to_string())?;
-        conn.query_row(
-            "SELECT id FROM background_jobs WHERE kind=? AND idempotency_key=?",
-            params![kind, idempotency_key],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())
+        let (id, stored_payload): (i64, String) = conn
+            .query_row(
+                "SELECT id,payload_json FROM background_jobs WHERE kind=? AND idempotency_key=?",
+                params![kind, idempotency_key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| e.to_string())?;
+        if stored_payload != payload_json {
+            return Err("This background job key was already used for a different payload.".into());
+        }
+        Ok(id)
     }
 
     pub fn enqueue_broadcast_job(
@@ -826,13 +831,16 @@ impl Db {
             params![idempotency_key, payload_json, now, now, now],
         )
         .map_err(|e| e.to_string())?;
-        let id = tx
+        let (id, stored_payload): (i64, String) = tx
             .query_row(
-                "SELECT id FROM background_jobs WHERE kind='broadcast' AND idempotency_key=?",
+                "SELECT id,payload_json FROM background_jobs WHERE kind='broadcast' AND idempotency_key=?",
                 params![idempotency_key],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .map_err(|e| e.to_string())?;
+        if stored_payload != payload_json {
+            return Err("This broadcast key was already used for a different payload.".into());
+        }
         tx.commit().map_err(|e| e.to_string())?;
         Ok(id)
     }
