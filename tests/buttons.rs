@@ -476,3 +476,32 @@ fn mini_app_editor_saves_a_valid_layout_and_rejects_broken_ones() {
         "GET NUMBER"
     );
 }
+
+#[test]
+fn mini_app_editor_cannot_remove_a_builtin_menu() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("builtins.db")).expect("open db");
+    buttons::init(&db);
+
+    let before = db.get_setting(buttons::SETTING_KEY, "");
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    layout["menus"]
+        .as_array_mut()
+        .expect("menus")
+        .retain(|menu| menu["id"] != "admin_home");
+
+    let error = buttons::replace_layout(&db, &layout)
+        .expect_err("built-in admin menu cannot be removed");
+    assert!(error.contains("Built-in menu admin_home cannot be deleted."), "{error}");
+    assert_eq!(
+        db.get_setting(buttons::SETTING_KEY, ""),
+        before,
+        "rejected layout must not change persisted settings"
+    );
+    assert!(
+        buttons::find_menu("admin_home").is_some(),
+        "rejected layout must not change the in-memory layout"
+    );
+}
+
