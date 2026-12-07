@@ -119,7 +119,10 @@ async fn handle_update(
     tenant_id: i64,
     update: Value,
 ) {
-    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+    if matches!(
+        app.db.tenant_bot_status(bot_record_id).as_deref(),
+        Some("disabled" | "revoked")
+    ) {
         return;
     }
     if let Some(query) = update.get("callback_query") {
@@ -224,11 +227,7 @@ async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i6
         ]
     });
     let _ = bot
-        .send_message(
-            &json!(chat_id),
-            &html_escape(welcome),
-            Some(&markup),
-        )
+        .send_message(&json!(chat_id), &html_escape(welcome), Some(&markup))
         .await;
 }
 
