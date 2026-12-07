@@ -62,8 +62,8 @@ pub fn mask_number(number: &str) -> String {
     }
     let hidden = if chars.len() >= 9 { 4 } else { 3 };
     let visible = chars.len() - hidden;
-    let head_len = visible.div_ceil(2);
-    let tail_len = visible - head_len;
+    let tail_len = 4.min(visible.saturating_sub(2));
+    let head_len = visible - tail_len;
     let head: String = chars[..head_len].iter().collect();
     let tail: String = chars[chars.len() - tail_len..].iter().collect();
     format!("{head}{}{}", "•".repeat(hidden), tail)
