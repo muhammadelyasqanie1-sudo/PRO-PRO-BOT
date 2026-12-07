@@ -25,7 +25,13 @@
 - رابط Mini App دارای بخش اتصال ربات مشتری، اتصال کانال OTP و تاریخچهٔ سفارش مشتری شده است؛ اتصال کانال دسترسی bot و اجازهٔ post را بررسی می‌کند.
 - `tests/tenant_storage.rs` تست جداسازی سفارش‌ها و retry OTP را پوشش می‌دهد.
 
+### صف پایدار کارها و broadcast
+- افزودن/حفظ `background_jobs` و worker درون‌پردازشی با claim اتمیک، lease renewal، retry budget، backoff و progress.
+- ایجاد broadcast و queue record در یک transaction اتمیک انجام می‌شود؛ lease منقضی‌شده پس از restart قابل بازیابی است.
+- وضعیت صف و progress در پنل مدیریت و Mini App نمایش داده می‌شود.
+- تست‌های صف برای claim هم‌زمان، lease recovery، retry limit و atomic enqueue اضافه شده‌اند.
+
 ### نتیجهٔ بررسی CI برای کد ادغام‌شده
-- GitHub Actions CI: شاخهٔ ترکیبی فعلی 75 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47883407952`؛ کد `cc436fd1`). main مبنا 55 تست موفق داشته است.
+- GitHub Actions CI: شاخهٔ ترکیبی فعلی 75 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47883407952`؛ کد `cc436fd1`). main مبنا 62 تست موفق داشته است.
 - GitHub Actions Security: gitleaks و cargo audit روی شاخهٔ ترکیبی فعلی موفق (run `47883407905`).
 - تست زنده Telegram Android/Desktop، provider OTP و Production در این مرحله انجام نشده است.

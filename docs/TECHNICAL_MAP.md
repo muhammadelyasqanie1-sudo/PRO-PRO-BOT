@@ -43,7 +43,7 @@
 - `user_sessions`: wizardهای پایدار.
 - `audit_log`: اقدامات مدیریتی.
 - `broadcast_job`: وضعیت و cursor ارسال همگانی.
-- `schema_version`: نسخهٔ schema برنامه (5).
+- `schema_version`: نسخهٔ schema برنامه (6).
 - `operation_idempotency`: cache نتیجهٔ عملیات با کلید یکتا و hash درخواست.
 - `telegram_update_cursors`: آخرین update پردازش‌شده برای هر ربات.
 - `background_jobs`: صف پایدار کارها با lease، retry budget، زمان‌بندی مجدد و progress.
@@ -81,6 +81,12 @@
 - تاریخچهٔ سفارش مشتری: فقط سفارش‌های مالک همان tenant؛ شماره در API mask می‌شود و OTP message/code در خروجی وجود ندارد.
 - Broadcast: cursor و شمارنده‌ها در DB ذخیره و بعد از restart ادامه داده می‌شوند.
 - Backup: `VACUUM INTO` در `backups` کنار DB؛ retention پیش‌فرض 7 snapshot.
+
+## صف پایدار کارها
+- `src/queue.rs` worker در همان پردازش Tokio اجرا می‌شود؛ سرویس یا worker جداگانه ساخته نشده است.
+- `background_jobs` صف پایدار با status، attempts، next_run_at، lease و progress است.
+- worker با claim اتمیک، lease renewal، backoff و retry budget کار می‌کند؛ lease منقضی‌شده پس از restart قابل بازیابی است.
+- ایجاد broadcast و job record در یک transaction اتمیک انجام می‌شود؛ Mini App و پنل مدیر progress را نمایش می‌دهند.
 
 ## Migration و سلامت دیتابیس
 - بررسی ستون‌ها با خطای قابل انتشار انجام می‌شود؛ probe ناموفق به معنی «ستون وجود دارد» فرض نمی‌شود.

@@ -6,8 +6,8 @@
 
 | مرجع | نتیجه | جزئیات |
 |---|---|---|
-| `main` · `75b6c8b5` · CI `47877542773` | PASS | rustfmt، clippy، build، cargo test و release build؛ 55 تست موفق. |
-| `main` · Security `47877543229` | PASS | gitleaks و cargo audit موفق. |
+| `main` · `ee3ffa32` · CI `47882449538` | PASS | rustfmt، clippy، build، cargo test و release build؛ 62 تست موفق، شامل صف durable. |
+| `main` · Security `47882449490` | PASS | gitleaks و cargo audit موفق. |
 | hardening snapshot · `c47a5be7` · CI `47871363901` | PASS | rustfmt، clippy، build، cargo test و release build؛ 50 تست موفق. |
 | hardening snapshot · Security `47871363800` | PASS | gitleaks و cargo audit موفق. |
 | شاخهٔ ترکیبی فعلی · کد `cc436fd1` · CI `47883407952` | PASS | rustfmt، clippy، build، cargo test با 75 تست و release build همگی موفق. |
@@ -16,6 +16,7 @@
 
 ## پوشش تست‌ها
 - `tests/db.rs`: migration قدیمی، نسخهٔ schema، cursorهای Telegram، idempotency تخصیص شماره/انتقال امتیاز، هم‌زمانی و عملیات دیتابیس.
+- `tests/queue.rs`: claim هم‌زمان، lease recovery، retry budget، progress و atomic broadcast enqueue.
 - `tests/backup.rs`: snapshot، چرخش بکاپ و restore drill ایزوله روی دیتابیس آزمایشی.
 - `tests/buttons.rs`: حفظ منوهای built-in، اعتبارسنجی actionها، نقش‌ها و جلوگیری از تغییر حافظه در شکست ذخیره.
 - `tests/miniapp_auth.rs`: امضای initData، انقضا، فیلد تکراری و hash با حروف بزرگ.

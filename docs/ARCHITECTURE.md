@@ -33,7 +33,7 @@ flowchart TD
     API --> APP
     APP --> DB[(SQLite WAL)]
     APP --> PROVIDER[OTP webhook and inventory sync]
-    APP --> BG[Backup, broadcast, janitor and tenant bot tasks]
+    APP --> BG[Durable queue worker, backup, janitor and tenant bot tasks]
 ```
 
 ## 3. اجزای اصلی
@@ -52,6 +52,7 @@ flowchart TD
 | Persistence | `src/db.rs` | SQLite schema، migration و query |
 | Secret encryption | `src/secrets.rs` | رمزگذاری توکن ربات مشتری |
 | Tenant runtime | `src/tenant_runtime.rs` | polling پایهٔ ربات مشتری |
+| Durable queue | `src/queue.rs`, `background_jobs` | claim/lease، retry، backoff و progress کارها |
 | Backup | `src/backup.rs` | snapshot و retention |
 
 ## 4. هویت و دسترسی
@@ -72,7 +73,8 @@ flowchart TD
 - `otp_messages`: dedupe رویدادهای OTP؛ marker در خطای موقت مسیر tenant پاک می‌شود تا provider بتواند retry کند.
 - `settings.button_layout_v1`: منبع واحد چیدمان دکمه‌های ربات و Mini App.
 - `audit_log`: ردپای عملیات تغییردهندهٔ مدیر.
-- `broadcast_job`: وضعیت پایدار ارسال همگانی.
+- `broadcast_job`: وضعیت و cursor ارسال همگانی.
+- `background_jobs`: صف durable کارها با lease، retry limit و progress.
 - `schema_version`: نسخهٔ دیتابیس مورد انتظار برنامه (نسخهٔ فعلی 6).
 - `operation_idempotency`: نتیجهٔ عملیات قابل retry با کلید یکتا و hash درخواست.
 - `telegram_update_cursors`: جلوگیری از پردازش مجدد updateهای هر ربات.
