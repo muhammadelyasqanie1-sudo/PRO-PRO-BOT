@@ -617,3 +617,179 @@ fn admin_balance_adjustment_replay_is_idempotent() {
         )
         .is_err());
 }
+
+#[test]
+fn background_jobs_are_idempotently_enqueued_and_claimed_once() {
+    let (_dir, db) = temp_db();
+    let first = db
+        .enqueue_background_job("broadcast", "broadcast-key-0001", r#"{"src_chat":1}"#, 4)
+        .expect("enqueue");
+    let duplicate = db
+        .enqueue_background_job("broadcast", "broadcast-key-0001", r#"{"src_chat":1}"#, 4)
+        .expect("idempotent enqueue");
+    assert_eq!(first, duplicate);
+    assert!(db
+        .enqueue_background_job("broadcast", "broadcast-key-0001", r#"{"src_chat":2}"#, 4)
+        .is_err());
+
+    let claimed = db
+        .claim_next_background_job("worker-a", 30)
+        .expect("claim")
+        .expect("job");
+    assert_eq!(claimed.id, first);
+    assert_eq!(claimed.status, "running");
+    assert_eq!(claimed.attempts, 1);
+    assert!(db
+        .claim_next_background_job("worker-b", 30)
+        .expect("second claim")
+        .is_none());
+
+    assert!(db.update_background_job_progress(first, 3, 10, "Sending messages"));
+    let updated = db.background_job(first).unwrap();
+    assert_eq!(updated.progress_current, 3);
+    assert_eq!(updated.progress_total, 10);
+    assert_eq!(updated.progress_message, "Sending messages");
+    assert!(db.complete_background_job(first));
+    assert_eq!(db.background_job(first).unwrap().status, "completed");
+}
+
+#[test]
+fn background_jobs_retry_then_fail_after_max_attempts() {
+    let (_dir, db) = temp_db();
+    let id = db
+        .enqueue_background_job("provider_sync", "provider-sync-0001", "{}", 2)
+        .expect("enqueue");
+
+    let first = db
+        .claim_next_background_job("worker-a", 30)
+        .expect("first claim")
+        .unwrap();
+    assert_eq!(first.attempts, 1);
+    assert_eq!(
+        db.retry_background_job(id, "temporary provider timeout")
+            .expect("retry"),
+        "queued"
+    );
+    db.raw_exec("UPDATE background_jobs SET available_at='2000-01-01T00:00:00+00:00' WHERE id=1");
+
+    let second = db
+        .claim_next_background_job("worker-a", 30)
+        .expect("second claim")
+        .unwrap();
+    assert_eq!(second.attempts, 2);
+    assert_eq!(
+        db.retry_background_job(id, "provider still unavailable")
+            .expect("terminal retry"),
+        "failed"
+    );
+    let failed = db.background_job(id).unwrap();
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.last_error, "provider still unavailable");
+    assert!(failed.finished_at.is_some());
+}
+
+#[test]
+fn expired_background_job_lease_can_be_reclaimed_safely() {
+    let (_dir, db) = temp_db();
+    let id = db
+        .enqueue_background_job("broadcast", "broadcast-key-0002", "{}", 5)
+        .expect("enqueue");
+    let first = db
+        .claim_next_background_job("worker-a", 30)
+        .expect("first claim")
+        .unwrap();
+    assert_eq!(first.worker_id.as_deref(), Some("worker-a"));
+
+    db.raw_exec("UPDATE background_jobs SET locked_at='2000-01-01T00:00:00+00:00' WHERE id=1");
+    let reclaimed = db
+        .claim_next_background_job("worker-b", 30)
+        .expect("reclaim")
+        .unwrap();
+    assert_eq!(reclaimed.id, id);
+    assert_eq!(reclaimed.worker_id.as_deref(), Some("worker-b"));
+    assert_eq!(reclaimed.attempts, 2);
+}
+
+#[test]
+fn paused_background_jobs_can_be_resumed_or_cancelled() {
+    let (_dir, db) = temp_db();
+    let id = db
+        .enqueue_background_job("broadcast", "broadcast-key-0003", "{}", 5)
+        .expect("enqueue");
+    db.claim_next_background_job("worker-a", 30)
+        .expect("claim")
+        .unwrap();
+    assert!(db.pause_background_job(id, "Paused by administrator"));
+    assert_eq!(db.background_job(id).unwrap().status, "paused");
+    assert!(db.resume_background_job(id));
+    assert_eq!(db.background_job(id).unwrap().status, "queued");
+    assert!(db.cancel_background_job(id));
+    assert_eq!(db.background_job(id).unwrap().status, "cancelled");
+}
+
+#[test]
+fn broadcast_state_and_queue_entry_are_created_atomically() {
+    let (_dir, db) = temp_db();
+    let broadcast = proprob::db::BroadcastJob::new(-100, 42, 9001);
+    let queue_id = db
+        .enqueue_broadcast_job(
+            &broadcast,
+            "broadcast-atomic-key-01",
+            r#"{"src_chat":-100,"src_msg":42,"admin_chat":9001}"#,
+        )
+        .expect("atomic broadcast enqueue");
+    assert_eq!(db.broadcast_job().unwrap().src_msg, 42);
+    let queued = db.background_job(queue_id).unwrap();
+    assert_eq!(queued.kind, "broadcast");
+    assert_eq!(queued.status, "queued");
+    assert_eq!(queued.max_attempts, 5);
+}
+
+#[test]
+fn concurrent_workers_cannot_claim_the_same_background_job() {
+    use std::sync::{Arc, Barrier};
+
+    let (_dir, db) = temp_db();
+    db.enqueue_background_job("provider_sync", "provider-concurrent-01", "{}", 3)
+        .expect("enqueue");
+    let db = Arc::new(db);
+    let barrier = Arc::new(Barrier::new(10));
+    let mut workers = Vec::new();
+    for index in 0..10 {
+        let db = db.clone();
+        let barrier = barrier.clone();
+        workers.push(std::thread::spawn(move || {
+            barrier.wait();
+            db.claim_next_background_job(&format!("worker-{index}"), 30)
+                .expect("claim")
+                .is_some()
+        }));
+    }
+    let claimed = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("worker"))
+        .filter(|claimed| *claimed)
+        .count();
+    assert_eq!(claimed, 1);
+}
+
+#[test]
+fn expired_job_at_retry_limit_is_failed_instead_of_claimed_again() {
+    let (_dir, db) = temp_db();
+    let id = db
+        .enqueue_background_job("provider_sync", "provider-max-attempts-01", "{}", 1)
+        .expect("enqueue");
+    db.claim_next_background_job("worker-a", 30)
+        .expect("first claim")
+        .unwrap();
+    db.raw_exec("UPDATE background_jobs SET locked_at='2000-01-01T00:00:00+00:00' WHERE id=1");
+
+    assert!(db
+        .claim_next_background_job("worker-b", 30)
+        .expect("second worker")
+        .is_none());
+    let expired = db.background_job(id).unwrap();
+    assert_eq!(expired.status, "failed");
+    assert_eq!(expired.attempts, 1);
+    assert!(expired.last_error.contains("maximum attempts"));
+}
