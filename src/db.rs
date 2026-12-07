@@ -1533,9 +1533,7 @@ impl Db {
     /// Recent orders belonging to one user inside one customer tenant.
     pub fn tenant_orders_for_user(&self, tenant_id: i64, user_id: i64, limit: i64) -> Vec<Value> {
         self.all(
-            "SELECT o.id,o.status,o.created_at,p.service,p.country,p.number \\
-             FROM tenant_orders o JOIN phone_numbers p ON p.id=o.phone_number_id \\
-             WHERE o.tenant_id=? AND o.telegram_user_id=? ORDER BY o.id DESC LIMIT ?",
+            "SELECT o.id,o.status,o.created_at,p.service,p.country,p.number FROM tenant_orders o JOIN phone_numbers p ON p.id=o.phone_number_id WHERE o.tenant_id=? AND o.telegram_user_id=? ORDER BY o.id DESC LIMIT ?",
             params![tenant_id, user_id, limit.clamp(1, 20)],
             |r| {
                 Ok(json!({
