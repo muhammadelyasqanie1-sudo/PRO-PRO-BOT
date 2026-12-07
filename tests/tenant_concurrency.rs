@@ -16,7 +16,13 @@ fn only_one_concurrent_request_can_claim_a_shared_number() {
     let (_dir, db) = test_db();
     db.add_phone_numbers_bulk("WhatsApp", "United States", &["+15550001111".to_string()]);
     let bot_record_id = db
-        .register_tenant_bot(70001, "Concurrency test", 70002, "concurrency_test_bot", "test-encrypted-token")
+        .register_tenant_bot(
+            70001,
+            "Concurrency test",
+            70002,
+            "concurrency_test_bot",
+            "test-encrypted-token",
+        )
         .expect("register isolated tenant bot");
     let tenant_id = db.tenant_id_for_owner(70001).expect("tenant exists");
     let number_id = db
@@ -52,7 +58,10 @@ fn only_one_concurrent_request_can_claim_a_shared_number() {
         .sum();
     assert_eq!(total_active_orders, 1);
     assert_eq!(db.tenant_bot_runtime_records().len(), 1);
-    assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "connected_pending_runtime");
+    assert_eq!(
+        db.tenant_bot_identity(bot_record_id).unwrap().2,
+        "connected_pending_runtime"
+    );
 }
 
 #[test]
@@ -60,7 +69,13 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
     let (_dir, db) = test_db();
     db.add_phone_numbers_bulk("Telegram", "United Kingdom", &["+447700900123".to_string()]);
     let bot_record_id = db
-        .register_tenant_bot(71001, "Revocation test", 71002, "revocation_test_bot", "encrypted-secret")
+        .register_tenant_bot(
+            71001,
+            "Revocation test",
+            71002,
+            "revocation_test_bot",
+            "encrypted-secret",
+        )
         .expect("register isolated tenant bot");
     let tenant_id = db.tenant_id_for_owner(71001).expect("tenant exists");
     let number_id = db
@@ -75,7 +90,10 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
     assert_eq!(number.status, "available");
     assert_eq!(number.assigned_user_id, None);
     assert!(db.tenant_bot_runtime_records().is_empty());
-    assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "revoked");
+    assert_eq!(
+        db.tenant_bot_identity(bot_record_id).unwrap().2,
+        "revoked"
+    );
     assert_eq!(db.revoke_tenant_bot(bot_record_id), None);
 }
 
@@ -94,7 +112,10 @@ fn customer_menu_labels_are_tenant_owned_and_persisted() {
     assert_eq!(menu["welcome_text"], "Hello from my service");
     assert_eq!(menu["get_number_label"], "📲 Request a number");
     assert_eq!(menu["help_label"], "🆘 Customer help");
-    assert_eq!(db.tenant_menu_for_owner(72002)["get_number_label"], "📱 Get a number");
+    assert_eq!(
+        db.tenant_menu_for_owner(72002)["get_number_label"],
+        "📱 Get a number"
+    );
 }
 
 #[test]
@@ -102,7 +123,13 @@ fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
     let (_dir, db) = test_db();
     db.add_phone_numbers_bulk("WhatsApp", "Testland", &["+15550002222".to_string()]);
     let bot_record_id = db
-        .register_tenant_bot(73001, "OTP route test", 73002, "otp_route_test_bot", "encrypted-token")
+        .register_tenant_bot(
+            73001,
+            "OTP route test",
+            73002,
+            "otp_route_test_bot",
+            "encrypted-token",
+        )
         .expect("register tenant bot");
     let tenant_id = db.tenant_id_for_owner(73001).expect("tenant exists");
     db.save_tenant_channel(73001, bot_record_id, -10073003, "OTP test channel", "")
@@ -130,5 +157,8 @@ fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
     assert_eq!(restored_tenant, tenant_id);
     assert_eq!(restored_bot, 73002);
     assert_eq!(encrypted, "encrypted-token");
-    assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "connected_pending_runtime");
+    assert_eq!(
+        db.tenant_bot_identity(bot_record_id).unwrap().2,
+        "connected_pending_runtime"
+    );
 }
