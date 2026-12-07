@@ -772,3 +772,24 @@ fn concurrent_workers_cannot_claim_the_same_background_job() {
         .count();
     assert_eq!(claimed, 1);
 }
+
+#[test]
+fn expired_job_at_retry_limit_is_failed_instead_of_claimed_again() {
+    let (_dir, db) = temp_db();
+    let id = db
+        .enqueue_background_job("provider_sync", "provider-max-attempts-01", "{}", 1)
+        .expect("enqueue");
+    db.claim_next_background_job("worker-a", 30)
+        .expect("first claim")
+        .unwrap();
+    db.raw_exec("UPDATE background_jobs SET locked_at='2000-01-01T00:00:00+00:00' WHERE id=1");
+
+    assert!(db
+        .claim_next_background_job("worker-b", 30)
+        .expect("second worker")
+        .is_none());
+    let expired = db.background_job(id).unwrap();
+    assert_eq!(expired.status, "failed");
+    assert_eq!(expired.attempts, 1);
+    assert!(expired.last_error.contains("maximum attempts"));
+}
