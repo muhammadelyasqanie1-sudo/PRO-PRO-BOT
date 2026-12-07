@@ -75,7 +75,9 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     );
     assert!(db.assign_phone_number_for_tenant(number.id, 303, tenant_a));
     assert!(!db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
-    assert!(db.release_number(number.id, 303));
+    // Main-bot release permissions must not release a tenant-owned reservation.
+    assert!(!db.release_number(number.id, 303));
+    assert!(db.release_tenant_number(number.id, 303, tenant_a));
     assert!(db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
 }
 
