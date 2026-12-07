@@ -1383,6 +1383,99 @@ async fn ksi_webhook(
         return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
     }
 
+    // Resolve tenant-owned reservations first so a customer OTP is delivered
+    // through that customer's bot and never crosses into another tenant.
+    if let Some(route) = app.db.tenant_otp_route(&number) {
+        let token = match crate::secrets::decrypt_bot_token(
+            &app.settings.bot_token_encryption_key,
+            &route.encrypted_token,
+        ) {
+            Ok(token) => token,
+            Err(error) => {
+                log::error!("Could not decrypt customer bot token for OTP delivery: {error}");
+                return json_response(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    json!({"ok": false, "error": "Customer bot credentials are temporarily unavailable."}),
+                );
+            }
+        };
+        let tenant_bot = match crate::api::Tg::new_with_base(
+            token,
+            app.settings.telegram_api_base.clone(),
+        )
+        .await
+        {
+            Ok(bot) if bot.id == route.telegram_bot_id => bot,
+            _ => {
+                log::error!("Customer bot identity could not be verified for OTP delivery.");
+                return json_response(
+                    StatusCode::BAD_GATEWAY,
+                    json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
+                );
+            }
+        };
+        let code = extract_code(&message).unwrap_or_else(|| "not detected".into());
+        let masked_number = crate::ui::mask_number(&route.number);
+        let private_text = if code == "not detected" {
+            format!(
+                "🔐 <b>New verification message</b>\n\nService: <b>{}</b>\nCountry: <b>{}</b>\nNumber: <code>{}</code>\nTime: {}\n\nMessage:\n<pre>{}</pre>",
+                html_escape(&route.service),
+                html_escape(&route.country),
+                html_escape(&route.number),
+                html_escape(if received.is_empty() { "N/A" } else { &received }),
+                html_escape(&message.chars().take(1800).collect::<String>())
+            )
+        } else {
+            format!(
+                "🔐 <b>Your verification code</b>\n\nService: <b>{}</b>\nCountry: <b>{}</b>\nNumber: <code>{}</code>\nCode: <code>{}</code>\nTime: {}",
+                html_escape(&route.service),
+                html_escape(&route.country),
+                html_escape(&route.number),
+                html_escape(&code),
+                html_escape(if received.is_empty() { "N/A" } else { &received })
+            )
+        };
+        let private_delivered = match tenant_bot
+            .send_message(&json!(route.telegram_user_id), &private_text, None)
+            .await
+        {
+            Ok(_) => true,
+            Err(error) => {
+                log::warn!(
+                    "Could not deliver tenant OTP privately to user {}: {}",
+                    route.telegram_user_id,
+                    error
+                );
+                false
+            }
+        };
+        if let Some(channel_id) = route.channel_id {
+            let channel_text = format!(
+                "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\n{}",
+                html_escape(&route.service),
+                html_escape(&masked_number),
+                if private_delivered {
+                    "The verification message was delivered privately to the order owner."
+                } else {
+                    "A verification message arrived, but private delivery needs attention."
+                }
+            );
+            let _ = tenant_bot
+                .send_message(&json!(channel_id), &channel_text, None)
+                .await;
+        }
+        return json_response(
+            StatusCode::OK,
+            json!({
+                "ok": true,
+                "event": event,
+                "tenant_routed": true,
+                "private_delivered": private_delivered,
+                "channel_notified": route.channel_id.is_some()
+            }),
+        );
+    }
+
     let mut assigned = app.db.assigned_users_for_number(&number);
     if assigned.is_empty() {
         assigned = app
@@ -1438,9 +1531,15 @@ async fn ksi_webhook(
         }
         if !app.settings.otp_channel_id.trim().is_empty() {
             if let Ok(channel_id) = app.settings.otp_channel_id.trim().parse::<i64>() {
+                // Channel subscribers must not receive private authentication codes.
+                let channel_text = format!(
+                    "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\nThe verification message was delivered privately to the assigned user.",
+                    html_escape(&source),
+                    html_escape(&crate::ui::mask_number(&number))
+                );
                 let _ = app
                     .tg
-                    .send_message(&json!(channel_id), &text, Some(&markup))
+                    .send_message(&json!(channel_id), &channel_text, None)
                     .await;
             }
         }
