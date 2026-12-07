@@ -394,3 +394,49 @@ fn refuses_to_open_a_database_from_a_newer_schema_version() {
     };
     assert!(error.contains("newer than this binary supports"), "{error}");
 }
+
+#[test]
+fn available_prefix_counts_are_grouped_and_never_return_phone_numbers() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("WhatsApp", "United States", "+1 (202) 555-0123"));
+    assert!(db.add_phone_number("WhatsApp", "United States", "+1 (202) 555-0124"));
+    assert!(db.add_phone_number("WhatsApp", "Canada", "+1 (204) 555-0123"));
+    assert!(db.add_phone_number("Telegram", "United States", "+1 (202) 555-0125"));
+    assert!(db.add_phone_number("Inactive", "United States", "+1 (202) 555-0199"));
+
+    let active = vec!["WhatsApp".to_string(), "Telegram".to_string()];
+    let counts = db.available_prefix_counts("120", &active);
+    assert_eq!(
+        counts,
+        vec![
+            ("Telegram".to_string(), "United States".to_string(), 1),
+            ("WhatsApp".to_string(), "Canada".to_string(), 1),
+            ("WhatsApp".to_string(), "United States".to_string(), 2),
+        ]
+    );
+
+    // A number that is assigned must disappear from the available count.
+    let candidate = db
+        .list_available_numbers(Some("WhatsApp"), Some("United States"), None)
+        .into_iter()
+        .next()
+        .expect("matching stock");
+    assert!(db.assign_phone_number(candidate.id, 77));
+    let refreshed = db.available_prefix_counts("120", &active);
+    assert_eq!(
+        refreshed
+            .iter()
+            .find(|(service, country, _)| service == "WhatsApp" && country == "United States")
+            .map(|(_, _, count)| *count),
+        Some(1)
+    );
+
+    assert!(db.available_prefix_counts("12", &active).is_empty());
+    assert!(db.available_prefix_counts("120", &[]).is_empty());
+    assert!(
+        db.available_prefix_counts("120", &["Inactive".to_string()])
+            .iter()
+            .all(|(service, _, _)| service == "Inactive")
+    );
+}
+
