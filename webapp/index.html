@@ -461,6 +461,16 @@ select.input{
         <div class="hint" style="margin-top:10px" data-i18n="channel_hint">Add your bot as a channel administrator and allow it to post before connecting.</div>
       </div>
     </div>
+    <div class="section" id="customerMenuEditor" hidden>
+      <div class="section-head"><h2>Customize your bot menu</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="tenantWelcomeText">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
+        <div class="field"><label for="tenantGetNumberLabel">Get-number button</label><input class="input" id="tenantGetNumberLabel" maxlength="48" value="📱 Get a number"></div>
+        <div class="field"><label for="tenantHelpLabel">Help button</label><input class="input" id="tenantHelpLabel" maxlength="48" value="❓ Help"></div>
+        <button class="btn mint" id="saveTenantMenu">Save customer bot menu</button>
+        <div class="hint" style="margin-top:8px">Only button labels and welcome text are customizable. Secure actions and callback routes remain controlled by the platform.</div>
+      </div>
+    </div>
     <div class="section">
       <div class="section-head"><h2 data-i18n="h_customer_orders">Recent customer orders</h2><span class="chip" id="tenantOrderCount">0</span></div>
       <div class="card" id="tenantOrders"><div class="skel-row"><div class="skel" style="width:60%"></div></div></div>
@@ -730,7 +740,7 @@ select.input{
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, tenantMenu: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -1089,6 +1099,35 @@ select.input{
       .catch(function (err) { toast(err.message || t("failed"), "err"); });
   }
 
+  function loadTenantMenu() {
+    var panel = document.getElementById("customerMenuEditor");
+    return api("/api/bots/menu").then(function (res) {
+      state.tenantMenu = res.menu || {};
+      panel.hidden = false;
+      document.getElementById("tenantWelcomeText").value = state.tenantMenu.welcome_text || "";
+      document.getElementById("tenantGetNumberLabel").value = state.tenantMenu.get_number_label || "📱 Get a number";
+      document.getElementById("tenantHelpLabel").value = state.tenantMenu.help_label || "❓ Help";
+    }).catch(function (err) {
+      panel.hidden = true;
+      if (err.status !== 404 && err.status !== 401 && err.status !== 403) { toast(err.message || t("failed"), "err"); }
+    });
+  }
+
+  function saveTenantMenu() {
+    var button = document.getElementById("saveTenantMenu");
+    button.disabled = true;
+    api("/api/bots/menu", { method: "POST", body: {
+      welcome_text: document.getElementById("tenantWelcomeText").value,
+      get_number_label: document.getElementById("tenantGetNumberLabel").value,
+      help_label: document.getElementById("tenantHelpLabel").value
+    }}).then(function (res) {
+      state.tenantMenu = res.menu || {};
+      toast("Customer bot menu saved.", "ok");
+      return loadTenantMenu();
+    }).catch(function (err) { toast(err.message || t("failed"), "err"); })
+      .finally(function () { button.disabled = false; });
+  }
+
   function loadTenantOrders() {
     return api("/api/bots/orders").then(function (res) {
       state.tenantOrders = res.orders || [];
@@ -1320,7 +1359,7 @@ select.input{
   function refreshAll() {
     haptic("light");
     return loadMe().then(function () {
-      var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders()];
+      var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders(), loadTenantMenu()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
@@ -1339,7 +1378,7 @@ select.input{
         input.value = "";
         haptic("medium");
         toast(t("saved"), "ok");
-        return Promise.all([loadBots(), loadTenantOrders()]);
+        return Promise.all([loadBots(), loadTenantOrders(), loadTenantMenu()]);
       })
       .catch(function (err) { toast(err.message, "err"); })
       .then(function () { button.disabled = false; });
@@ -1491,7 +1530,7 @@ select.input{
     });
     haptic("light");
     if (name === "sessions") { loadSessions(); }
-    if (name === "bots") { loadBots(); loadTenantOrders(); if (state.isAdmin) { loadAdminTenantBots(); } }
+    if (name === "bots") { loadBots(); loadTenantOrders(); loadTenantMenu(); if (state.isAdmin) { loadAdminTenantBots(); } }
     if (name === "inventory") { loadCatalog(); }
     if (name === "overview") { loadOverview(); loadCatalog(); }
     if (name === "settings") { loadSettings(); }
@@ -1515,7 +1554,8 @@ select.input{
 
     document.getElementById("search").addEventListener("input", renderCatalog);
     document.getElementById("sessionsRefresh").onclick = function () { haptic("light"); loadSessions(); };
-    document.getElementById("botsRefresh").onclick = function () { haptic("light"); loadBots(); loadTenantOrders(); if (state.isAdmin) { loadAdminTenantBots(); } };
+    document.getElementById("botsRefresh").onclick = function () { haptic("light"); loadBots(); loadTenantOrders(); loadTenantMenu(); if (state.isAdmin) { loadAdminTenantBots(); } };
+    document.getElementById("saveTenantMenu").onclick = saveTenantMenu;
     document.getElementById("adminTenantBotsRefresh").onclick = loadAdminTenantBots;
     document.getElementById("adminTenantBots").addEventListener("click", function (event) {
       var button = event.target.closest("[data-tenant-action]");
