@@ -21,6 +21,8 @@ pub struct Settings {
     pub augestel_messages_path: String,
     pub otp_channel_id: String,
     pub ksi_webhook_secret: String,
+    /// 32-byte hex key used to encrypt customer bot tokens at rest.
+    pub bot_token_encryption_key: String,
 }
 
 impl Settings {
@@ -100,6 +102,7 @@ impl Settings {
             },
             otp_channel_id: env_nonempty("OTP_CHANNEL_ID"),
             ksi_webhook_secret: env_nonempty("KSI_WEBHOOK_SECRET"),
+            bot_token_encryption_key: env_nonempty("BOT_TOKEN_ENCRYPTION_KEY"),
         })
     }
 }
