@@ -1,119 +1,113 @@
 # ARCHITECTURE — PRO PRO BOT
 
 تاریخ: 2026-12-07
-شاخهٔ مبنا: `main`
-Commit مبنا: `4193747e2b5c14cad075967c0a84eeb0030d5e4f`
+شاخهٔ کاری: `audit/phase2-3-hardening-2026-12-07`
+مبنای کدنویسی: Rust + Tokio + Axum + SQLite
 
 ## 1. تصمیم معماری
 
 پروژه به‌صورت یک سامانهٔ واحد حفظ می‌شود:
-- یک باینری Rust به نام `proprob`
-- یک پردازش Tokio برای ربات اصلی، وب‌سرور Mini App و taskهای پس‌زمینه
-- یک دیتابیس SQLite مشترک و موجود
-- یک رابط Mini App ایستا که با `include_str!` در باینری embed می‌شود
-- یک حساب هویتی تلگرام برای ربات اصلی و Mini App؛ نقش‌ها از دیتابیس سمت سرور خوانده می‌شوند
+- یک باینری Rust به نام `proprob`.
+- یک پردازش Tokio برای polling ربات اصلی، وب‌سرور Mini App و taskهای پس‌زمینه.
+- یک دیتابیس SQLite مشترک و موجود.
+- رابط Mini App ایستا که با `include_str!` در همان باینری embed می‌شود.
+- هویت کاربران با Telegram و نقش‌ها از دیتابیس سمت سرور خوانده می‌شوند.
 
-ساخت Backend، دیتابیس، ربات یا Mini App موازی در این معماری مجاز نیست.
+Backend، دیتابیس، ربات یا Mini App موازی ساخته نمی‌شود.
 
 ## 2. نمای منطقی
 
 ```mermaid
 flowchart TD
-    TG[Telegram user] --> BOT[Telegram Bot API]
-    TG --> WEB[Telegram WebView]
-    BOT --> POLL[Polling loop]
+    U[Telegram user] --> TG[Telegram Bot API]
+    U --> WV[Telegram WebView]
+    TG --> POLL[Long polling]
     POLL --> ROUTER[telegram.rs update guard and dispatch]
-    ROUTER --> HANDLERS[User and Admin handlers]
-    WEB --> STATIC[webapp/index.html]
-    STATIC --> HTTP[axum Mini App API]
+    ROUTER --> H[User and Admin handlers]
+    WV --> HTML[webapp/index.html]
+    HTML --> HTTP[Axum Mini App API]
     HTTP --> AUTH[initData HMAC validation]
     AUTH --> ROLE[Server-side role and ban checks]
-    ROLE --> API[User and Admin API handlers]
-    HANDLERS --> APP[Shared App state]
+    ROLE --> API[User and Admin endpoints]
+    H --> APP[Shared App state]
     API --> APP
     APP --> DB[(SQLite WAL)]
-    APP --> PROVIDER[OTP provider webhook / inventory sync]
-    APP --> BG[Backup, broadcast, janitor, tenant bot tasks]
+    APP --> PROVIDER[OTP webhook and inventory sync]
+    APP --> BG[Backup, broadcast, janitor and tenant bot tasks]
 ```
 
-## 3. اجزای اجرایی و مرز مسئولیت
+## 3. اجزای اصلی
 
-| جزء | فایل/ماژول | مسئولیت |
+| جزء | مسیر | مسئولیت |
 |---|---|---|
-| Composition root | `src/main.rs` | بارگذاری تنظیمات، DB، Bot API، taskها و polling |
+| Composition root | `src/main.rs` | تنظیمات، DB، Bot API، taskها و polling |
 | تنظیمات | `src/config.rs` | Environment Variables |
-| Bot API client | `src/api.rs` | درخواست‌های Telegram، redaction خطاها |
+| Bot API client | `src/api.rs` | درخواست Telegram و redaction خطا |
 | Update router | `src/telegram.rs` | ثبت کاربر، guard، rate limit و dispatch |
-| User handlers | `src/handlers/user.rs` | منوها، شماره، کیف پول، دعوت و زبان |
-| Admin handlers | `src/handlers/admin.rs` | مدیریت و عملیات مدیریتی |
-| Button editor | `src/buttons.rs`, `src/handlers/buttons_admin.rs` | مدل، اعتبارسنجی، ذخیره و رندر منو |
-| HTTP API | `src/miniapp.rs` | احراز هویت Mini App و endpointها |
-| Frontend | `webapp/index.html` | رابط موبایل‌محور Mini App |
-| Persistence | `src/db.rs` | SQLite schema، migration و queryها |
-| Secret envelope | `src/secrets.rs` | رمزگذاری توکن ربات مشتریان |
-| Tenant runtime | `src/tenant_runtime.rs` | polling پایهٔ ربات‌های مشتریان |
+| User handlers | `src/handlers/user.rs` | منو، شماره، کیف پول، دعوت و زبان |
+| Admin handlers | `src/handlers/admin.rs` | عملیات مدیریتی و broadcast |
+| Button editor | `src/buttons.rs`, `src/handlers/buttons_admin.rs` | تعریف، اعتبارسنجی و رندر Layout |
+| HTTP API | `src/miniapp.rs` | احراز هویت و endpointهای Mini App |
+| Frontend | `webapp/index.html` | رابط Telegram Mini App |
+| Persistence | `src/db.rs` | SQLite schema، migration و query |
+| Secret encryption | `src/secrets.rs` | رمزگذاری توکن ربات مشتری |
+| Tenant runtime | `src/tenant_runtime.rs` | polling پایهٔ ربات مشتری |
 | Backup | `src/backup.rs` | snapshot و retention |
 
 ## 4. هویت و دسترسی
 
-1. Mini App فقط `Telegram.WebApp.initData` خام را از header `X-Telegram-Init-Data` به سرور می‌فرستد.
-2. سرور HMAC را با Bot Token اصلی اعتبارسنجی می‌کند؛ `initDataUnsafe` مرجع احراز هویت نیست.
-3. شناسهٔ کاربر از دادهٔ امضاشده استخراج و با کاربر ثبت‌شدهٔ دیتابیس تطبیق داده می‌شود.
+1. Frontend فقط `Telegram.WebApp.initData` خام را در `X-Telegram-Init-Data` می‌فرستد.
+2. سرور HMAC را با Bot Token اصلی اعتبارسنجی می‌کند؛ `initDataUnsafe` مدرک احراز هویت نیست.
+3. شناسهٔ کاربر از دادهٔ امضاشده استخراج و با کاربر ثبت‌شده تطبیق داده می‌شود.
 4. وضعیت ban و maintenance بررسی می‌شود.
-5. هر route مدیریتی باید از `require_admin` عبور کند؛ پنهان‌کردن tab در Frontend فقط UX است.
-6. مالک از `OWNER_ID` و مدیران دیگر از جدول `admins` تشخیص داده می‌شوند.
+5. route مدیریتی از `require_admin` عبور می‌کند؛ مخفی‌کردن Tab در Frontend فقط UX است.
+6. مالک از `OWNER_ID` و مدیران از جدول `admins` تشخیص داده می‌شوند.
 
-## 5. قراردادهای داده
+## 5. مدل داده و مالکیت
 
-- `users` مالک پروفایل و نقش پایهٔ کاربر در ربات اصلی است.
-- `settings` تنظیمات پایدار ربات و چیدمان دکمه‌ها را نگه می‌دارد.
-- `phone_numbers` موجودی مشترک شماره‌ها را نگه می‌دارد؛ مالک تخصیص اصلی یا tenant در ستون‌های اختصاصی مشخص است.
-- `tenant_*` داده‌های کاربران/ربات‌ها/کانال‌های مشتریان را با کلید tenant جدا می‌کند.
-- `otp_messages.provider_key` برای dedupe رویدادهای ارائه‌دهنده استفاده می‌شود.
-- `audit_log` اقدامات تغییردهندهٔ مدیر را ثبت می‌کند.
-- `broadcast_job` وضعیت تنها عملیات ارسال همگانی فعال/قابل ادامه را نگه می‌دارد.
-- `schema_version` نسخهٔ ساختار مورد انتظار برنامه را ثبت می‌کند.
+- `users`: هویت و پروفایل کاربر اصلی.
+- `phone_numbers`: موجودی مشترک؛ `assigned_tenant_id` مالکیت تخصیص tenant را جدا می‌کند.
+- `tenant_users` و `tenant_orders`: هویت و سفارش‌ها در محدودهٔ tenant.
+- `tenant_bots` و `tenant_channels`: ربات و کانال تأییدشدهٔ مالک مشتری.
+- `otp_messages`: dedupe رویدادهای OTP؛ marker در خطای موقت مسیر tenant پاک می‌شود تا provider بتواند retry کند.
+- `settings.button_layout_v1`: منبع واحد چیدمان دکمه‌های ربات و Mini App.
+- `audit_log`: ردپای عملیات تغییردهندهٔ مدیر.
+- `broadcast_job`: وضعیت پایدار ارسال همگانی.
+- `schema_version`: نسخهٔ دیتابیس مورد انتظار برنامه.
 
-## 6. قرارداد اتصال ربات و Mini App
+تاریخچهٔ نشست ربات اصلی فقط تخصیص‌های با `assigned_tenant_id IS NULL` را می‌خواند تا سفارش tenant به کاربر در ربات مرکزی نشت نکند.
 
-- ربات با دکمهٔ Telegram `web_app`، رابط را باز می‌کند.
-- URL باید HTTPS و در `MINI_APP_URL` باشد (یا از دامنهٔ Railway resolve شود).
-- رابط در همان Origin، API را فراخوانی می‌کند.
-- وضعیت‌ها/داده‌های کاربر از Backend خوانده می‌شوند؛ Frontend منبع حقیقت برای role، موجودی، OTP یا پرداخت نیست.
-- ویرایشگر دکمهٔ Mini App و ویرایشگر داخل ربات باید فقط مدل واحد `settings.button_layout_v1` را تغییر دهند.
+## 6. اتصال Mini App
 
-## 7. معماری چندرباتی مشتریان
+- ربات با دکمهٔ Telegram `web_app` رابط را باز می‌کند.
+- URL عمومی باید HTTPS و در `MINI_APP_URL` باشد.
+- Frontend و API روی همان Origin هستند.
+- اطلاعات کاربر، نقش، موجودی و OTP از Backend می‌آیند.
+- ویرایشگر ربات و Mini App هر دو `settings.button_layout_v1` را تغییر می‌دهند.
 
-ربات‌های مشتریان داخل همان پردازش و دیتابیس اجرا می‌شوند. توکن هر ربات با AES-256-GCM و کلید `BOT_TOKEN_ENCRYPTION_KEY` رمز می‌شود. برای هر مشتری runtime polling مستقل و tenant ID مجزا وجود دارد.
+## 7. ربات‌های مشتریان
 
-**مرز فعلی:** کد `tenant_runtime.rs` صریحاً مرحلهٔ پایه است؛ جریان فعلی آن عمدتاً `/start`، `/help`، `/number` و callbackهای دریافت/آزادسازی شماره را پوشش می‌دهد. این بخش هنوز هم‌ارز کامل همهٔ امکانات ربات اصلی نیست. نباید در UI یا گزارش‌ها ادعای feature parity شود.
+توکن BotFather با AES-256-GCM و کلید `BOT_TOKEN_ENCRYPTION_KEY` رمز می‌شود. مالک می‌تواند ربات خود را وصل کند، سپس کانال OTP را با بررسی دسترسی مدیر/اجازهٔ ارسال تأیید کند. مسیر `GET /api/bots/orders` فقط سفارش‌های متعلق به همان مالک را برمی‌گرداند؛ شماره‌ها mask می‌شوند و محتوای OTP در این تاریخچه ارائه نمی‌شود.
 
-## 8. محدودیت‌ها و ریسک‌های معماری
+**مرز فعلی:** `src/tenant_runtime.rs` همچنان runtime پایه است (شروع، راهنما، دریافت شماره و callbackهای مربوط). این بخش هنوز feature parity کامل با ربات مرکزی ندارد و نباید چنین معرفی شود.
 
-| ریسک | اثر | اقدام |
-|---|---|---|
-| یک SQLite connection پشت Mutex | عملیات هم‌زمان serialize می‌شوند | حفظ برای نسخهٔ فعلی؛ سنجش فشار قبل از مهاجرت |
-| Bot polling و HTTP در یک پردازش | خطای panic/منابع می‌تواند هر دو را متاثر کند | health/readiness و تست shutdown/restart |
-| Rate-limit mapهای درون‌حافظه‌ای | با Restart صفر می‌شوند | فقط محافظت کوتاه‌مدت؛ محدودیت‌های حساس باید سمت DB/Proxy هم باشند |
-| Backup روی همان Volume | در حذف Volume یا خرابی دیسک کافی نیست | بعداً نسخهٔ خارج از Volume با تأیید مالک |
-| Runtime مشتریان پایه است | قابلیت‌های مشتریان محدودتر از ربات اصلی است | تکمیل جداگانه پس از آزمون معماری tenant |
-| گزارش deployment قدیمی است | وضعیت Live قابل استنتاج نیست | بررسی فقط‌خواندنی Railway پیش از هر اقدام عملیاتی |
+## 8. امنیت و پایداری
 
-## 9. ترتیب امن تکمیل
+- Migrationهای ستونی و ثبت schema version در یک transaction اجرا می‌شوند؛ خطا باعث rollback و توقف راه‌اندازی می‌شود.
+- دیتابیس با schema version بالاتر از نسخهٔ برنامه رد می‌شود تا downgrade ناامن اتفاق نیفتد.
+- شکست SQLite `quick_check` باعث توقف fail-closed سرویس می‌شود.
+- امضای initData با `Mac::verify_slice` و مقایسهٔ constant-time بررسی می‌شود.
+- حذف منوی built-in در endpoint ویرایش Layout رد می‌شود.
+- API rate limit و body limit در Backend اعمال می‌شوند.
+- Backup روی همان Volume برای خرابی منطقی مفید است، اما جای نسخهٔ خارج از Volume را نمی‌گیرد.
 
-1. تثبیت Migration و Integrity Check؛ هیچ داده‌ای حذف یا بازنویسی نشود.
-2. تکمیل اعتبارسنجی server-side چیدمان و منوهای built-in.
-3. سخت‌سازی امضای initData و پوشش تست‌های واحد.
-4. تکمیل API و UI بر اساس همان قراردادها.
-5. تست‌های CI، سپس سناریوهای staging.
-6. ارزیابی Production به‌صورت read-only؛ هر تغییر Production جداگانه تأیید می‌خواهد.
+## 9. معیارهای پذیرش
 
-## 10. معیارهای پذیرش
-
-- هیچ سرویس/دیتابیس موازی ایجاد نشود.
-- هر Migration در صورت شکست rollback و خطا را به startup برگرداند.
-- منوهای built-in با درخواست API حذف نشوند.
-- امضای initData با مقایسهٔ constant-time بررسی شود.
-- کاربر عادی نتواند endpoint مدیریتی را فراخوانی کند.
-- هیچ ادعای PASS برای تست اجرا‌نشده یا Telegram client واقعی صادر نشود.
-- شاخهٔ کاری تا بازبینی و تأیید نهایی از `main` جدا بماند.
+- هیچ DB یا سرویس موازی ایجاد نشود.
+- هیچ Migration با خطای نادیده‌گرفته‌شده commit نشود.
+- منوی built-in با payload ناقص حذف نشود.
+- initData با HMAC constant-time بررسی شود.
+- نقش مدیر در سمت سرور کنترل شود.
+- OTP tenant به نشست اصلی یا تاریخچهٔ مالک ربات نشت نکند.
+- PASS فقط برای تست اجراشده و دارای شاهد CI صادر شود.
+- انتشار Production و Merge به `main` نیازمند تأیید جداگانه است.
