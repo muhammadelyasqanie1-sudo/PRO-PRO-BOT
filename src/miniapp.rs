@@ -725,6 +725,9 @@ async fn admin_tenant_bot_action(
             if current_status != "disabled" {
                 return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": "Only a disabled bot can be re-enabled."}));
             }
+            if app.tenant_bots_running.lock().unwrap_or_else(|e| e.into_inner()).contains(&bot_id) {
+                return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": "The bot runtime is still stopping. Wait a few seconds, refresh, and enable it again."}));
+            }
             let Some((saved_tenant_id, saved_bot_id, encrypted_token)) = app.db.enable_tenant_bot(bot_id) else {
                 return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": "The bot state changed. Refresh and try again."}));
             };
