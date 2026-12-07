@@ -99,6 +99,11 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     assert_eq!(owner_b_orders[0]["telegram_user_id"], 404);
     assert!(owner_a_orders[0].get("otp_message").is_none());
     assert!(owner_b_orders[0].get("otp_message").is_none());
+    let user_a_history = db.tenant_orders_for_user(tenant_a, 303, 10);
+    let user_b_history = db.tenant_orders_for_user(tenant_b, 303, 10);
+    assert_eq!(user_a_history.len(), 1);
+    assert_eq!(user_b_history.len(), 0);
+    assert_eq!(user_a_history[0]["number"], "+12025550123");
 }
 
 #[test]
