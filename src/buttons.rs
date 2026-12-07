@@ -1379,7 +1379,7 @@ pub fn snapshot() -> Layout {
 pub fn save(db: &Db) {
     let layout = snapshot();
     if let Ok(text) = serde_json::to_string(&layout) {
-        db.set_setting(SETTING_KEY, &text);
+        db.set_setting_checked(SETTING_KEY, &text)?;
     }
 }
 
@@ -1578,7 +1578,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
 
     // bm:text callbacks resolve a button by its key. Repeated keys are only
     // safe when they describe the same action and target in every menu.
-    let mut key_targets: std::collections::HashMap<String, (String, String, bool, bool)> =
+    let mut key_targets: std::collections::HashMap<String, (String, String, bool, bool, bool)> =
         std::collections::HashMap::new();
     for menu in &layout.menus {
         for button in &menu.buttons {
