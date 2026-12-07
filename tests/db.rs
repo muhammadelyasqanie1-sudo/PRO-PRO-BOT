@@ -300,3 +300,56 @@ fn schema_version_is_recorded_and_survives_reopens() {
     let db = Db::open(&path).expect("reopen legacy db");
     assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
 }
+
+#[test]
+fn telegram_update_cursor_deduplicates_per_bot_and_never_moves_backwards() {
+    let (_dir, db) = temp_db();
+
+    assert!(!db.telegram_update_processed(1001, 10));
+    assert!(db.mark_telegram_update_processed(1001, 10));
+    assert!(db.telegram_update_processed(1001, 10));
+    assert!(db.telegram_update_processed(1001, 9));
+    assert!(!db.telegram_update_processed(1001, 11));
+
+    // Customer bot cursors are independent from the platform bot.
+    assert!(!db.telegram_update_processed(2002, 10));
+    assert!(db.mark_telegram_update_processed(2002, 4));
+    assert!(db.mark_telegram_update_processed(1001, 12));
+    assert!(db.telegram_update_processed(1001, 12));
+    assert!(db.telegram_update_processed(1001, 10));
+    assert!(!db.telegram_update_processed(2002, 5));
+}
+
+#[test]
+fn concurrent_duplicate_user_creation_rewards_referral_only_once() {
+    use std::sync::{Arc, Barrier};
+
+    let (_dir, db) = temp_db();
+    db.touch_user(1, "Referrer", "referrer", None);
+    let db = Arc::new(db);
+    let barrier = Arc::new(Barrier::new(12));
+    let mut workers = Vec::new();
+
+    for _ in 0..12 {
+        let db = db.clone();
+        let barrier = barrier.clone();
+        workers.push(std::thread::spawn(move || {
+            barrier.wait();
+            db.touch_user(2, "Invited", "invited", Some(1));
+        }));
+    }
+    for worker in workers {
+        worker.join().expect("worker");
+    }
+
+    let referrer = db.get_user(1).expect("referrer");
+    assert_eq!(referrer.referrals, 1);
+    assert_eq!(referrer.points, 10);
+    assert_eq!(
+        db.points_history(1, 20)
+            .iter()
+            .filter(|entry| entry.reason == "referral")
+            .count(),
+        1
+    );
+}
