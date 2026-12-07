@@ -81,6 +81,9 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     );
     assert!(db.assign_phone_number_for_tenant(number.id, 303, tenant_a));
     assert!(!db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
+    // Main-bot session history must not expose a tenant reservation even when
+    // the Telegram user ID is identical in both bots.
+    assert!(db.assigned_sessions(303, 100).is_empty());
     // Main-bot release permissions must not release a tenant-owned reservation.
     assert!(!db.release_number(number.id, 303));
     assert!(db.release_tenant_number(number.id, 303, tenant_a));
@@ -115,4 +118,32 @@ fn tenant_schema_migrates_existing_shared_inventory_without_losing_rows() {
         vec![("Demo".to_string(), "Test".to_string(), 1)]
     );
     db.ping().expect("database remains usable after migration");
+}
+
+#[test]
+fn otp_dedupe_marker_can_be_retried_after_delivery_failure() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let db = Db::open(&dir.path().join("otp-retry.sqlite")).expect("database opens");
+
+    assert!(db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
+    assert!(!db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
+
+    // Failed delivery clears the marker so the same provider event can retry.
+    db.remove_otp_once("provider-event-1");
+    assert!(db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
 }
