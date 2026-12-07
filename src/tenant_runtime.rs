@@ -298,7 +298,10 @@ async fn send_tenant_orders(
         orders
             .iter()
             .map(|order| {
-                let service = order.get("service").and_then(Value::as_str).unwrap_or("Service");
+                let service = order
+                    .get("service")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Service");
                 let country = order.get("country").and_then(Value::as_str).unwrap_or("");
                 let number = order.get("number").and_then(Value::as_str).unwrap_or("");
                 let status = order.get("status").and_then(Value::as_str).unwrap_or("");
@@ -313,7 +316,9 @@ async fn send_tenant_orders(
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let _ = bot.send_message(&json!(chat_id), &reply, None).await;
+    let _ = bot
+        .send_message(&json!(chat_id), &reply, None)
+        .await;
 }
 
 async fn send_services(app: &SharedApp, bot: &Tg, chat_id: i64) {
