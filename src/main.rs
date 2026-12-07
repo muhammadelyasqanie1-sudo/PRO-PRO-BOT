@@ -100,6 +100,20 @@ async fn main() {
         }
     });
 
+    // Return expired assignments to stock so the shared pool keeps flowing.
+    let janitor_app = app.clone();
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(60));
+        loop {
+            ticker.tick().await;
+            let ttl = janitor_app.db.number_ttl_minutes();
+            let released = janitor_app.db.release_expired_numbers(ttl);
+            if released > 0 {
+                log::info!("Released {released} expired number(s) back to stock (TTL {ttl}m)");
+            }
+        }
+    });
+
     let mut offset: i64 = 0;
     loop {
         match tg.get_updates(offset).await {

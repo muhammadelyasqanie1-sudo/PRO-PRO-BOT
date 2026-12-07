@@ -250,6 +250,27 @@ const STRINGS: &[Entry] = &[
         "<i>💠 این چت را باز نگه دارید — کد به‌محض رسیدن همین‌جا نمایش داده می‌شود.</i>",
     ),
     ("assigned_change", "🔄  NEW NUMBERS (10s)", "🔄  شماره‌های جدید (۱۰ ثانیه)"),
+    (
+        "assigned_expiry",
+        "⏳  Numbers return to stock automatically after about {minutes} min.",
+        "⏳  شماره‌ها پس از حدود {minutes} دقیقه به‌صورت خودکار آزاد می‌شوند.",
+    ),
+    ("assigned_release", "♻️  RELEASE", "♻️  آزادسازی"),
+    (
+        "assigned_released",
+        "Number released back to stock.",
+        "شماره آزاد شد و به موجودی برگشت.",
+    ),
+    (
+        "assigned_released_all",
+        "♻️  All your numbers are released. Tap 📲 Get Number for a new one.",
+        "♻️  همهٔ شماره‌های شما آزاد شد. برای دریافت شمارهٔ جدید روی 📲 دریافت شماره بزنید.",
+    ),
+    (
+        "assigned_release_missing",
+        "That number is not assigned to you anymore.",
+        "این شماره دیگر به شما اختصاص داده نشده است.",
+    ),
     ("assigned_back_countries", "⬅️  COUNTRIES", "⬅️  کشورها"),
     ("assigned_back_services", "⬅️  SERVICES", "⬅️  سرویس‌ها"),
     ("assigned_otp_channel", "CHANNEL", "کانال"),

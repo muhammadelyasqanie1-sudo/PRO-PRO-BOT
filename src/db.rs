@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS phone_numbers (
     number TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL DEFAULT 'available',
     assigned_user_id INTEGER,
+    assigned_at TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_phone_numbers_status ON phone_numbers(status, service, country);
@@ -145,6 +146,7 @@ pub struct PhoneNumber {
     pub number: String,
     pub status: String,
     pub assigned_user_id: Option<i64>,
+    pub assigned_at: Option<String>,
     pub created_at: String,
 }
 
@@ -156,6 +158,7 @@ fn phone_from_row(r: &Row) -> rusqlite::Result<PhoneNumber> {
         number: r.get("number")?,
         status: r.get("status")?,
         assigned_user_id: r.get("assigned_user_id").ok().flatten(),
+        assigned_at: r.get("assigned_at").ok().flatten(),
         created_at: r
             .get::<_, Option<String>>("created_at")?
             .unwrap_or_default(),
@@ -221,30 +224,42 @@ pub struct Db {
 
 pub type SharedDb = Arc<Db>;
 
+/// True when `table` already has `column`. A failed probe assumes the column
+/// exists so a migration never tries to add it twice.
+fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
+    conn.prepare(&format!("PRAGMA table_info({table})"))
+        .and_then(|mut st| {
+            let cols = st.query_map([], |r| r.get::<_, String>(1))?;
+            for c in cols {
+                if c? == column {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        })
+        .unwrap_or(true)
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
         // Migration for databases created before Buy Coin existed.
-        let has_points: bool = conn
-            .prepare("PRAGMA table_info(users)")
-            .and_then(|mut st| {
-                let cols = st.query_map([], |r| r.get::<_, String>(1))?;
-                let mut found = false;
-                for c in cols {
-                    if c? == "points" {
-                        found = true;
-                    }
-                }
-                Ok(found)
-            })
-            .unwrap_or(true);
-        if !has_points {
+        if !column_exists(&conn, "users", "points") {
             let _ = conn.execute(
                 "ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0",
                 [],
             );
         }
+        // Migration for databases created before assigned numbers expired.
+        if !column_exists(&conn, "phone_numbers", "assigned_at") {
+            let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", []);
+        }
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_phone_numbers_assigned \
+             ON phone_numbers(status, assigned_at)",
+            [],
+        );
         let _ = conn.execute(
             "UPDATE phone_numbers SET service='Other Services' WHERE lower(service)='any service'",
             [],
@@ -606,8 +621,9 @@ impl Db {
 
     pub fn assign_phone_number(&self, number_id: i64, user_id: i64) -> bool {
         self.exec(
-            "UPDATE phone_numbers SET status='assigned', assigned_user_id=? WHERE id=? AND status='available'",
-            params![user_id, number_id],
+            "UPDATE phone_numbers SET status='assigned', assigned_user_id=?, assigned_at=? \
+             WHERE id=? AND status='available'",
+            params![user_id, now_iso(), number_id],
         ) == 1
     }
 
@@ -616,6 +632,63 @@ impl Db {
             "DELETE FROM phone_numbers WHERE id=? AND status='available'",
             params![number_id],
         )
+    }
+
+    // ---------- number lifecycle ----------
+    pub const DEFAULT_TTL_MINUTES: i64 = 20;
+    pub const MAX_TTL_MINUTES: i64 = 1440;
+
+    /// How long an assignment is kept before the number returns to stock.
+    /// `0` disables automatic expiry.
+    pub fn number_ttl_minutes(&self) -> i64 {
+        self.get_setting("number_ttl_minutes", "")
+            .trim()
+            .parse::<i64>()
+            .unwrap_or(Db::DEFAULT_TTL_MINUTES)
+            .clamp(0, Db::MAX_TTL_MINUTES)
+    }
+
+    pub fn set_number_ttl_minutes(&self, minutes: i64) {
+        let minutes = minutes.clamp(0, Db::MAX_TTL_MINUTES);
+        self.set_setting("number_ttl_minutes", &minutes.to_string());
+    }
+
+    pub fn assigned_count(&self) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM phone_numbers WHERE status='assigned'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    /// Give one of a user's numbers back to stock. Numbers owned by somebody
+    /// else (or already released) are left alone.
+    pub fn release_number(&self, number_id: i64, user_id: i64) -> bool {
+        self.exec(
+            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
+             WHERE id=? AND status='assigned' AND assigned_user_id=?",
+            params![number_id, user_id],
+        ) == 1
+    }
+
+    /// Release every number assigned before `cutoff` (RFC 3339).
+    pub fn release_assigned_before(&self, cutoff: &str) -> usize {
+        self.exec(
+            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
+             WHERE status='assigned' AND COALESCE(assigned_at, created_at) < ?",
+            params![cutoff],
+        )
+    }
+
+    /// Release assignments older than `ttl_minutes`. `0` disables expiry.
+    pub fn release_expired_numbers(&self, ttl_minutes: i64) -> usize {
+        if ttl_minutes <= 0 {
+            return 0;
+        }
+        let cutoff = (Utc::now() - Duration::minutes(ttl_minutes))
+            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        self.release_assigned_before(&cutoff)
     }
 
     pub fn catalog_counts(&self, services: &[String]) -> Vec<(String, String, i64)> {
@@ -834,7 +907,7 @@ impl Db {
 
     pub fn assigned_sessions(&self, user_id: i64, limit: i64) -> Vec<PhoneNumber> {
         self.all(
-            "SELECT id, service, country, number, status, assigned_user_id, created_at FROM phone_numbers \
+            "SELECT * FROM phone_numbers \
              WHERE assigned_user_id=? AND status='assigned' ORDER BY id DESC LIMIT ?",
             params![user_id, limit],
             |r| phone_from_row(r),

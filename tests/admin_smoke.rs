@@ -419,6 +419,8 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         // Populated lists: real row callbacks carry ids and long labels.
         "adm:channels".to_string(),
         "adm:num_stock".to_string(),
+        "adm:num_ttl".to_string(),
+        "adm:num_release".to_string(),
         "adm:admins".to_string(),
         "adm:services".to_string(),
         "adm:countries".to_string(),
@@ -547,6 +549,88 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         !text.contains("Languages: -:"),
         "stats still shows a dash instead of a language name: {text}"
     );
+
+    // A user can hand a number back to stock, and the released number becomes
+    // assignable again while the new keyboard still renders valid buttons.
+    let user = 4242;
+    db.set_setting("maintenance", "0");
+    db.touch_user(user, "Holder", "holder", None);
+    db.set_lang(user, "en");
+    db.set_setting("active_services", "WhatsApp");
+    db.set_number_ttl_minutes(15);
+    db.add_phone_number("WhatsApp", "Afghanistan", "+93700000123");
+    let number_id = db
+        .list_available_numbers(None, None, None)
+        .last()
+        .map(|n| n.id)
+        .expect("number to release");
+    assert!(db.assign_phone_number(number_id, user));
+    let before = fake.len();
+    telegram::handle_update(
+        app.clone(),
+        callback_update(user, &format!("number:release:{number_id}")),
+    )
+    .await;
+    let calls = fake.since(before);
+    assert!(
+        calls.iter().any(|c| c.method == "answerCallbackQuery"),
+        "release did not acknowledge the tap: {calls:?}"
+    );
+    assert!(
+        db.get_phone_number(number_id)
+            .map(|n| n.status == "available")
+            .unwrap_or(false),
+        "the released number did not return to stock: {:?} / {calls:?}",
+        db.get_phone_number(number_id)
+    );
+    // Callback replies edit the tapped message instead of sending a new one.
+    let reply = calls
+        .iter()
+        .find(|c| c.method == "editMessageText")
+        .expect("release confirmation message");
+    let text = reply
+        .params
+        .get("text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    assert!(
+        text.contains("released"),
+        "release confirmation is missing: {text}"
+    );
+
+    // The assigned-numbers screen must show the lifecycle hint and one
+    // release button per number that Telegram accepts.
+    let mut session = app.session(user);
+    session.selected_service = "WhatsApp".into();
+    session.selected_country = "Afghanistan".into();
+    app.save_session(user, session);
+    let before = fake.len();
+    telegram::handle_update(app.clone(), callback_update(user, "number:get:0")).await;
+    let calls = fake.since(before);
+    let assigned = calls
+        .iter()
+        .find(|c| c.method == "editMessageText")
+        .expect("assigned numbers screen");
+    check_markup("number:get", assigned).expect("valid assigned-numbers keyboard");
+    let text = assigned
+        .params
+        .get("text")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    assert!(
+        text.contains("after about 15 min"),
+        "the assigned screen is missing the expiry hint: {text}"
+    );
+    let markup = assigned
+        .params
+        .get("reply_markup")
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        markup.to_string().contains("number:release:"),
+        "the assigned screen has no release button: {markup}"
+    );
+    db.set_number_ttl_minutes(20);
 
     println!(
         "replayed {} admin callbacks against the fake Telegram API ({} calls)",

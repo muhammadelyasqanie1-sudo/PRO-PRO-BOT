@@ -110,6 +110,48 @@ fn admins_channels_settings_and_stock() {
 }
 
 #[test]
+fn assigned_numbers_return_to_stock() {
+    let (_dir, db) = temp_db();
+
+    assert_eq!(db.number_ttl_minutes(), 20);
+    db.set_number_ttl_minutes(5);
+    assert_eq!(db.number_ttl_minutes(), 5);
+    db.set_number_ttl_minutes(-10);
+    assert_eq!(db.number_ttl_minutes(), 0);
+    db.set_number_ttl_minutes(99_999);
+    assert_eq!(db.number_ttl_minutes(), 1440);
+    db.set_number_ttl_minutes(20);
+
+    assert!(db.add_phone_number("WhatsApp", "United States", "+12025550123"));
+    let id = db.list_available_numbers(None, None, None)[0].id;
+    assert_eq!(db.release_expired_numbers(0), 0, "TTL 0 must keep numbers");
+
+    assert!(db.assign_phone_number(id, 42));
+    assert_eq!(db.assigned_count(), 1);
+    assert!(db.list_available_numbers(None, None, None).is_empty());
+    let held = db.assigned_sessions(42, 5);
+    assert_eq!(held.len(), 1);
+    assert!(
+        held[0].assigned_at.is_some(),
+        "assignment timestamp missing"
+    );
+
+    // Nobody else can release a number they do not hold.
+    assert!(!db.release_number(id, 7));
+    assert!(db.release_number(id, 42));
+    assert_eq!(db.assigned_count(), 0);
+    assert_eq!(db.list_available_numbers(None, None, None).len(), 1);
+    assert!(db.assigned_sessions(42, 5).is_empty());
+
+    // The sweep releases everything assigned before its cutoff, and keeps
+    // anything newer.
+    assert!(db.assign_phone_number(id, 99));
+    assert_eq!(db.release_assigned_before("1970-01-01T00:00:00+00:00"), 0);
+    assert_eq!(db.release_assigned_before("9999-12-31T23:59:59+00:00"), 1);
+    assert_eq!(db.list_available_numbers(None, None, None).len(), 1);
+}
+
+#[test]
 fn points_api_keys_and_otp_dedup() {
     let (_dir, db) = temp_db();
     db.touch_user(1, "Ali", "ali", None);

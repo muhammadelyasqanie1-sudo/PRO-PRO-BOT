@@ -576,22 +576,39 @@ fn assigned_payload(
         ],
     )];
     lines.extend(blocks);
+    let ttl = ctx.app.db.number_ttl_minutes();
+    if ttl > 0 {
+        lines.push(fill(
+            &t(Some(lang), "assigned_expiry"),
+            &[("minutes", ttl.to_string())],
+        ));
+    }
     lines.push(t(Some(lang), "assigned_footer"));
     let buttons: Vec<Vec<Value>> = assigned
         .iter()
         .map(|item| {
-            vec![crate::buttons::render_button(
-                "copy_number",
-                Some(lang),
-                &[("number", item.number.clone())],
-            )
-            .unwrap_or_else(|| {
-                ib(
-                    &format!("📋  {}", item.number),
-                    Some("success"),
-                    &[("copy_text", json!({"text": item.number}))],
+            vec![
+                crate::buttons::render_button(
+                    "copy_number",
+                    Some(lang),
+                    &[("number", item.number.clone())],
                 )
-            })]
+                .unwrap_or_else(|| {
+                    ib(
+                        &format!("📋  {}", item.number),
+                        Some("success"),
+                        &[("copy_text", json!({"text": item.number}))],
+                    )
+                }),
+                ib(
+                    &t(Some(lang), "assigned_release"),
+                    Some("danger"),
+                    &[(
+                        "callback_data",
+                        json!(format!("number:release:{}", item.id)),
+                    )],
+                ),
+            ]
         })
         .collect();
     let mut buttons = buttons;
@@ -928,6 +945,28 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
             &session.selected_country,
         )
         .await;
+        return;
+    }
+
+    if parts.len() >= 2 && parts[0] == "release" {
+        let Ok(number_id) = parts[1].parse::<i64>() else {
+            return;
+        };
+        if !app.db.release_number(number_id, ctx.user_id) {
+            ctx.answer(Some(&t(Some(&lang), "assigned_release_missing")), true)
+                .await;
+            return;
+        }
+        ctx.answer(Some(&t(Some(&lang), "assigned_released")), false)
+            .await;
+        let remaining = app.db.assigned_sessions(ctx.user_id, 6);
+        if remaining.is_empty() {
+            ctx.reply(&t(Some(&lang), "assigned_released_all")).await;
+        } else {
+            let service = remaining[0].service.clone();
+            let (text, markup) = assigned_payload(ctx, &lang, &service, &remaining);
+            ctx.reply_markup(&text, Some(&markup)).await;
+        }
         return;
     }
 

@@ -690,6 +690,22 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "num_stock" => show_number_stock(ctx, owner).await,
+        "num_ttl" => {
+            let current = db.number_ttl_minutes();
+            db.set_number_ttl_minutes(ttl_next(current));
+            show_number_stock(ctx, owner).await;
+        }
+        "num_release" => {
+            let released = db.release_expired_numbers(db.number_ttl_minutes());
+            if released > 0 {
+                ctx.answer(
+                    Some(&format!("♻️ Released {released} expired number(s).")),
+                    true,
+                )
+                .await;
+            }
+            show_number_stock(ctx, owner).await;
+        }
         "num_del" => {
             let id = arg.parse::<i64>().unwrap_or(0);
             if id <= 0 || db.delete_phone_number(id) == 0 {
@@ -757,18 +773,51 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
     }
 }
 
+/// Auto-release choices cycled by the numbers screen.
+const TTL_STEPS: [i64; 7] = [0, 5, 10, 20, 30, 60, 120];
+
+fn ttl_label(minutes: i64) -> String {
+    if minutes == 0 {
+        "OFF".into()
+    } else {
+        format!("{minutes}m")
+    }
+}
+
+fn ttl_next(minutes: i64) -> i64 {
+    TTL_STEPS
+        .iter()
+        .position(|step| *step == minutes)
+        .map(|index| TTL_STEPS[(index + 1) % TTL_STEPS.len()])
+        .unwrap_or(crate::db::Db::DEFAULT_TTL_MINUTES)
+}
+
 async fn show_number_stock(ctx: &Ctx, owner: bool) {
-    let numbers = ctx.app.db.list_available_numbers(None, None, None);
+    let db = &ctx.app.db;
+    let numbers = db.list_available_numbers(None, None, None);
+    let assigned = db.assigned_count();
+    let ttl = db.number_ttl_minutes();
+    let lifecycle = format!(
+        "🟢 Available: <b>{}</b>  ·  🔒 Assigned: <b>{}</b>\n⏱ Auto-release / آزادسازی خودکار: <b>{}</b>",
+        numbers.len(),
+        assigned,
+        ttl_label(ttl)
+    );
+    let lifecycle_row = vec![
+        crate::keyboards::btn(&format!("⏱ TTL: {}", ttl_label(ttl)), "adm:num_ttl"),
+        crate::keyboards::btn("♻️ Release expired", "adm:num_release"),
+    ];
     if numbers.is_empty() {
         edit(
             ctx,
-            "📱 No available numbers.",
+            &format!("📱 <b>Available numbers</b>\n{lifecycle}\n\nNo numbers in stock."),
             Some(&sub(
                 "admin_numbers",
                 owner,
                 &[],
                 json!({"inline_keyboard": [
                     [crate::keyboards::btn("➕ Add number", "adm:num_add")],
+                    lifecycle_row,
                     [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
                 ]}),
             )),
@@ -795,12 +844,13 @@ async fn show_number_stock(ctx: &Ctx, owner: bool) {
         &[],
         vec![
             vec![crate::keyboards::btn("➕ Add number", "adm:num_add")],
+            lifecycle_row,
             vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
         ],
     ));
     edit(
         ctx,
-        "📱 <b>Available numbers</b>\nTap a number to remove it.",
+        &format!("📱 <b>Available numbers</b>\n{lifecycle}\n\nTap a number to remove it."),
         Some(&json!({"inline_keyboard": rows})),
     )
     .await;
