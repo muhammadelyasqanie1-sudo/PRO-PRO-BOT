@@ -300,3 +300,71 @@ fn schema_version_is_recorded_and_survives_reopens() {
     let db = Db::open(&path).expect("reopen legacy db");
     assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
 }
+
+#[test]
+fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("legacy-failing.sqlite");
+    {
+        let conn = rusqlite::Connection::open(&path).expect("legacy database");
+        conn.execute_batch(
+            "CREATE TABLE users (
+                id INTEGER PRIMARY KEY,
+                first_name TEXT NOT NULL DEFAULT '',
+                username TEXT NOT NULL DEFAULT '',
+                lang TEXT,
+                referrer_id INTEGER,
+                referrals INTEGER NOT NULL DEFAULT 0,
+                is_banned INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                joined_at TEXT NOT NULL,
+                last_seen TEXT NOT NULL
+            );
+            CREATE TABLE phone_numbers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                service TEXT NOT NULL,
+                country TEXT NOT NULL,
+                number TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'available',
+                assigned_user_id INTEGER,
+                assigned_at TEXT,
+                created_at TEXT NOT NULL
+            );
+            INSERT INTO phone_numbers(service,country,number,status,created_at)
+            VALUES('Any Service','Test','+12025550123','available','2026-01-01T00:00:00Z');
+            CREATE TRIGGER abort_legacy_service_normalization
+            BEFORE UPDATE OF service ON phone_numbers
+            WHEN lower(OLD.service) = 'any service'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced migration failure');
+            END;"
+        )
+        .expect("create legacy schema and deliberate migration failure");
+    }
+
+    let error = Db::open(&path).expect_err("migration must fail closed");
+    assert!(error.contains("normalize legacy service names"), "{error}");
+
+    let conn = rusqlite::Connection::open(&path).expect("reopen unchanged legacy database");
+    fn has_column(conn: &rusqlite::Connection, table: &str, column: &str) -> bool {
+        let mut statement = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .expect("table info");
+        statement
+            .query_map([], |row| row.get::<_, String>(1))
+            .expect("columns")
+            .filter_map(Result::ok)
+            .any(|name| name == column)
+    }
+    assert!(!has_column(&conn, "users", "points"));
+    assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
+    let version_rows: i64 = conn
+        .query_row("SELECT COUNT(*) FROM schema_version", [], |row| row.get(0))
+        .expect("schema version table exists");
+    assert_eq!(version_rows, 0, "failed migration must not stamp the schema");
+    let number: String = conn
+        .query_row("SELECT number FROM phone_numbers", [], |row| row.get(0))
+        .expect("legacy number must remain");
+    assert_eq!(number, "+12025550123");
+}
+
