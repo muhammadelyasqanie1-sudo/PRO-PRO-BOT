@@ -1447,6 +1447,36 @@ impl Db {
             .map_err(|e| e.to_string())
     }
 
+    /// SQLite's own consistency check, run once at startup after migrations so
+    /// a broken database shows up in the logs instead of at the first request.
+    pub fn integrity_check(&self) -> Result<String, String> {
+        self.lock()
+            .query_row("PRAGMA quick_check", [], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Row count of a known table, for startup logging and data checks.
+    pub fn count(&self, table: &str) -> i64 {
+        if !matches!(
+            table,
+            "users"
+                | "phone_numbers"
+                | "otp_messages"
+                | "settings"
+                | "admins"
+                | "channels"
+                | "api_keys"
+                | "pending_provider_numbers"
+                | "audit_log"
+                | "points_ledger"
+                | "user_sessions"
+        ) {
+            return 0;
+        }
+        self.one(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap_or(0)
+    }
+
     // ---------- helpers used by the Mini App ----------
     pub fn user_json(user: &User) -> Value {
         json!({

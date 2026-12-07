@@ -39,6 +39,23 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    match db.integrity_check() {
+        Ok(verdict) => log::info!(
+            "Database integrity check: {verdict} (schema v{})",
+            db.schema_version()
+        ),
+        Err(error) => log::error!("Database integrity check failed: {error}"),
+    }
+    log::info!(
+        "Database rows: users={} numbers={} otp={} settings={} admins={} audit={} sessions={}",
+        db.count("users"),
+        db.count("phone_numbers"),
+        db.count("otp_messages"),
+        db.count("settings"),
+        db.count("admins"),
+        db.count("audit_log"),
+        db.count("user_sessions")
+    );
     db.ensure_owner_points(settings.owner_id, 100_000);
 
     if let Ok(value) = serde_json::from_str::<Value>(&db.get_setting("button_customizations", "{}"))
