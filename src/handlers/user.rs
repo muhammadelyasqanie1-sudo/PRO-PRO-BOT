@@ -1102,14 +1102,33 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
         };
         let session = app.session(ctx.user_id);
         let recipient_id = session.points_recipient;
+        let ok = match recipient_id {
+            Some(id) => {
+                let request_key = format!("bot:{}:update:{}", app.tg.id, ctx.update_id);
+                let request_hash = format!("{id}:{amount}");
+                match app.db.transfer_points_idempotent(
+                    ctx.user_id,
+                    id,
+                    amount,
+                    &request_key,
+                    &request_hash,
+                ) {
+                    Ok(success) => success,
+                    Err(error) => {
+                        log::error!("Points transfer idempotency failed: {}", error);
+                        false
+                    }
+                }
+            }
+            None => false,
+        };
+        // Persist the cleared state only after the transaction commits. If the
+        // process restarts in between, replaying this update returns the cached
+        // transfer result instead of moving the balance a second time.
         let mut cleaned = session;
         cleaned.state = None;
         cleaned.points_recipient = None;
         app.save_session(ctx.user_id, cleaned);
-        let ok = match recipient_id {
-            Some(id) => app.db.transfer_points(ctx.user_id, id, amount),
-            None => false,
-        };
         if ok {
             let text = fill(
                 &t(lang.as_deref(), "send_points_success"),
