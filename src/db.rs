@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS tenant_bots (
     username TEXT NOT NULL,
     encrypted_token TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'connected_pending_runtime',
+    menu_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
     last_verified_at TEXT NOT NULL
 );
@@ -408,6 +409,13 @@ impl Db {
         if !column_exists(&conn, "users", "points") {
             let _ = conn.execute(
                 "ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0",
+                [],
+            );
+        }
+        // Customer bot menu configuration is added without rewriting existing tenant data.
+        if !column_exists(&conn, "tenant_bots", "menu_json") {
+            let _ = conn.execute(
+                "ALTER TABLE tenant_bots ADD COLUMN menu_json TEXT NOT NULL DEFAULT '{}'",
                 [],
             );
         }
@@ -1617,6 +1625,59 @@ impl Db {
             "UPDATE tenant_bots SET status=? WHERE id=?",
             params![status, bot_record_id],
         );
+    }
+
+    fn default_tenant_menu() -> Value {
+        json!({
+            "welcome_text": "Welcome! Choose an option below to continue.",
+            "get_number_label": "📱 Get a number",
+            "help_label": "❓ Help"
+        })
+    }
+
+    pub fn tenant_menu_for_owner(&self, owner_user_id: i64) -> Value {
+        let raw = self.one(
+            "SELECT b.menu_json FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.status NOT IN ('revoked')",
+            params![owner_user_id],
+            |r| r.get::<_, String>(0),
+        );
+        raw.and_then(|value| serde_json::from_str::<Value>(&value).ok())
+            .filter(Value::is_object)
+            .unwrap_or_else(Self::default_tenant_menu)
+    }
+
+    pub fn tenant_menu_for_bot(&self, bot_record_id: i64) -> Value {
+        let raw = self.one(
+            "SELECT menu_json FROM tenant_bots WHERE id=? AND status NOT IN ('disabled','revoked')",
+            params![bot_record_id],
+            |r| r.get::<_, String>(0),
+        );
+        raw.and_then(|value| serde_json::from_str::<Value>(&value).ok())
+            .filter(Value::is_object)
+            .unwrap_or_else(Self::default_tenant_menu)
+    }
+
+    /// Save only supported menu labels/text; callback actions remain server-controlled.
+    pub fn save_tenant_menu(
+        &self,
+        owner_user_id: i64,
+        welcome_text: &str,
+        get_number_label: &str,
+        help_label: &str,
+    ) -> bool {
+        let clean = |value: &str, max: usize, fallback: &str| {
+            let value: String = value.trim().chars().filter(|c| !c.is_control()).take(max).collect();
+            if value.is_empty() { fallback.to_string() } else { value }
+        };
+        let menu = json!({
+            "welcome_text": clean(welcome_text, 600, "Welcome! Choose an option below to continue."),
+            "get_number_label": clean(get_number_label, 48, "📱 Get a number"),
+            "help_label": clean(help_label, 48, "❓ Help")
+        });
+        self.exec(
+            "UPDATE tenant_bots SET menu_json=? WHERE id=(SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.status NOT IN ('revoked') LIMIT 1)",
+            params![menu.to_string(), owner_user_id],
+        ) == 1
     }
 
     /// Read the public identity/status of a tenant bot; never returns its token.
