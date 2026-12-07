@@ -81,4 +81,3 @@ fn accepts_valid_signature_encoded_with_uppercase_hex() {
         Some("Test")
     );
 }
-
