@@ -1630,8 +1630,15 @@ impl Db {
     fn default_tenant_menu() -> Value {
         json!({
             "welcome_text": "Welcome! Choose an option below to continue.",
-            "get_number_label": "📱 Get a number",
-            "help_label": "❓ Help"
+            "menus": [{
+                "id": "main",
+                "title_en": "Main menu",
+                "title_dr": "منوی اصلی",
+                "buttons": [
+                    {"id":"get_number","label_en":"📱 Get a number","label_dr":"📱 دریافت شماره","action":"get_numbers","value":"","enabled":true},
+                    {"id":"help","label_en":"❓ Help","label_dr":"❓ راهنما","action":"help","value":"","enabled":true}
+                ]
+            }]
         })
     }
 
@@ -1643,6 +1650,7 @@ impl Db {
         );
         raw.and_then(|value| serde_json::from_str::<Value>(&value).ok())
             .filter(Value::is_object)
+            .map(Self::upgrade_tenant_menu)
             .unwrap_or_else(Self::default_tenant_menu)
     }
 
@@ -1654,39 +1662,110 @@ impl Db {
         );
         raw.and_then(|value| serde_json::from_str::<Value>(&value).ok())
             .filter(Value::is_object)
+            .map(Self::upgrade_tenant_menu)
             .unwrap_or_else(Self::default_tenant_menu)
     }
 
-    /// Save only supported menu labels/text; callback actions remain server-controlled.
-    pub fn save_tenant_menu(
-        &self,
-        owner_user_id: i64,
-        welcome_text: &str,
-        get_number_label: &str,
-        help_label: &str,
-    ) -> bool {
-        let clean = |value: &str, max: usize, fallback: &str| {
-            let value: String = value
-                .trim()
-                .chars()
-                .filter(|c| !c.is_control())
-                .take(max)
-                .collect();
-            if value.is_empty() {
-                fallback.to_string()
-            } else {
-                value
-            }
+    fn upgrade_tenant_menu(mut menu: Value) -> Value {
+        if menu.get("menus").and_then(Value::as_array).is_some() {
+            return menu;
+        }
+        let get_number = menu.get("get_number_label").and_then(Value::as_str).unwrap_or("📱 Get a number");
+        let help = menu.get("help_label").and_then(Value::as_str).unwrap_or("❓ Help");
+        if let Some(object) = menu.as_object_mut() {
+            object.remove("get_number_label");
+            object.remove("help_label");
+            object.insert("menus".into(), json!([{
+                "id":"main",
+                "title_en":"Main menu",
+                "title_dr":"منوی اصلی",
+                "buttons":[
+                    {"id":"get_number","label_en":get_number,"label_dr":get_number,"action":"get_numbers","value":"","enabled":true},
+                    {"id":"help","label_en":help,"label_dr":help,"action":"help","value":"","enabled":true}
+                ]
+            }]));
+        }
+        menu
+    }
+
+    /// Persist the full customer-owned menu tree. Only safe built-in actions are accepted;
+    /// arbitrary Telegram callback payloads are never stored or executed.
+    pub fn save_tenant_menu(&self, owner_user_id: i64, payload: &Value) -> Result<Value, String> {
+        let clean = |value: &str, max: usize| -> String {
+            value.trim().chars().filter(|c| !c.is_control()).take(max).collect()
         };
-        let menu = json!({
-            "welcome_text": clean(welcome_text, 600, "Welcome! Choose an option below to continue."),
-            "get_number_label": clean(get_number_label, 48, "📱 Get a number"),
-            "help_label": clean(help_label, 48, "❓ Help")
-        });
-        self.exec(
+        let welcome = payload.get("welcome_text").and_then(Value::as_str).unwrap_or("");
+        let welcome = clean(welcome, 600);
+        if welcome.is_empty() {
+            return Err("Welcome message cannot be empty.".into());
+        }
+        let menus = payload.get("menus").and_then(Value::as_array)
+            .ok_or_else(|| "Menu list is required.".to_string())?;
+        if menus.is_empty() || menus.len() > 12 {
+            return Err("Create between 1 and 12 menus.".into());
+        }
+        let mut ids = std::collections::HashSet::new();
+        for menu in menus {
+            let id = menu.get("id").and_then(Value::as_str).unwrap_or("");
+            if id.is_empty() || id.len() > 24 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || !ids.insert(id.to_string()) {
+                return Err("Menu IDs must be unique, 1–24 characters, using letters, numbers, _ or -.".into());
+            }
+        }
+        let mut normalized = Vec::new();
+        for menu in menus {
+            let id = menu["id"].as_str().unwrap_or("");
+            let title_en = clean(menu.get("title_en").and_then(Value::as_str).unwrap_or(""), 48);
+            let title_dr = clean(menu.get("title_dr").and_then(Value::as_str).unwrap_or(""), 48);
+            if title_en.is_empty() && title_dr.is_empty() {
+                return Err(format!("Menu {id} needs an English or Dari title."));
+            }
+            let buttons = menu.get("buttons").and_then(Value::as_array)
+                .ok_or_else(|| format!("Menu {id} has an invalid button list."))?;
+            if buttons.len() > 20 {
+                return Err(format!("Menu {id} can contain at most 20 buttons."));
+            }
+            let mut clean_buttons = Vec::new();
+            for button in buttons {
+                let button_id = button.get("id").and_then(Value::as_str).unwrap_or("");
+                let label_en = clean(button.get("label_en").and_then(Value::as_str).unwrap_or(""), 48);
+                let label_dr = clean(button.get("label_dr").and_then(Value::as_str).unwrap_or(""), 48);
+                let action = button.get("action").and_then(Value::as_str).unwrap_or("");
+                let value = clean(button.get("value").and_then(Value::as_str).unwrap_or(""), 400);
+                let enabled = button.get("enabled").and_then(Value::as_bool).unwrap_or(true);
+                if button_id.is_empty() || button_id.len() > 24 || !button_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+                    return Err("Button IDs must use letters, numbers, _ or - (max 24 characters).".into());
+                }
+                if label_en.is_empty() && label_dr.is_empty() {
+                    return Err(format!("Button {button_id} needs an English or Dari label."));
+                }
+                if !matches!(action, "get_numbers" | "help" | "orders" | "submenu" | "text" | "url") {
+                    return Err(format!("Button {button_id} uses an unsupported action."));
+                }
+                match action {
+                    "submenu" if !ids.contains(&value) => return Err(format!("Button {button_id} points to a menu that does not exist.")),
+                    "text" if value.is_empty() => return Err(format!("Button {button_id} needs reply text.")),
+                    "url" if !(value.starts_with("https://") || value.starts_with("http://")) || value.len() > 400 => return Err(format!("Button {button_id} needs a valid http(s) URL.")),
+                    _ => {}
+                }
+                clean_buttons.push(json!({
+                    "id": button_id, "label_en": label_en, "label_dr": label_dr,
+                    "action": action, "value": value, "enabled": enabled
+                }));
+            }
+            normalized.push(json!({
+                "id": id, "title_en": title_en, "title_dr": title_dr, "buttons": clean_buttons
+            }));
+        }
+        let root_exists = normalized.iter().any(|menu| menu["id"] == "main");
+        if !root_exists {
+            return Err("Keep a menu with ID 'main' as the welcome menu.".into());
+        }
+        let value = json!({"welcome_text": welcome, "menus": normalized});
+        let changed = self.exec(
             "UPDATE tenant_bots SET menu_json=? WHERE id=(SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.status NOT IN ('revoked') LIMIT 1)",
-            params![menu.to_string(), owner_user_id],
-        ) == 1
+            params![value.to_string(), owner_user_id],
+        );
+        if changed == 1 { Ok(value) } else { Err("Connect a customer bot before saving its menu.".into()) }
     }
 
     /// Read the public identity/status of a tenant bot; never returns its token.
