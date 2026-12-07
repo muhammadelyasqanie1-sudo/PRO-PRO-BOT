@@ -366,22 +366,14 @@ async fn save_tenant_menu(
             json!({"ok": false, "error": "Invalid request body."}),
         );
     };
-    let get = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or("");
-    if !app.db.save_tenant_menu(
-        session.row.id,
-        get("welcome_text"),
-        get("get_number_label"),
-        get("help_label"),
-    ) {
-        return json_response(
-            StatusCode::NOT_FOUND,
-            json!({"ok": false, "error": "Connect a customer bot before saving its menu."}),
-        );
+    let menu = payload.get("menu").unwrap_or(&payload);
+    match app.db.save_tenant_menu(session.row.id, menu) {
+        Ok(saved) => json_response(StatusCode::OK, json!({"ok": true, "menu": saved})),
+        Err(error) => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": error}),
+        ),
     }
-    json_response(
-        StatusCode::OK,
-        json!({"ok": true, "menu": app.db.tenant_menu_for_owner(session.row.id)}),
-    )
 }
 
 /// Tenant owners can see order metadata for their own bots, but never OTP contents.
