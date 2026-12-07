@@ -94,12 +94,11 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                             app.db.save_tenant_bot_update_offset(bot_record_id, offset);
                             continue;
                         }
+                    if matches!(
+                        app.db.tenant_bot_status(bot_record_id).as_deref(),
                         Some("disabled" | "revoked")
                     ) {
                         break 'polling;
-                    }
-                    if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
-                        offset = update_id.saturating_add(1);
                     }
 
                     // Only advance the durable offset after the customer update
