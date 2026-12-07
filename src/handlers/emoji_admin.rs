@@ -97,8 +97,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
         return;
     }
     if !ACTIONS.contains(&action) {
-        ctx.answer(Some("This emoji admin action is no longer available."), true)
-            .await;
+        ctx.answer(
+            Some("This emoji admin action is no longer available."),
+            true,
+        )
+        .await;
         return;
     }
     if action != "pe" {
