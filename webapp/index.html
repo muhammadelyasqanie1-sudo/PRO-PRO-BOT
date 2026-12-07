@@ -1139,9 +1139,15 @@ select.input{
         var options = actions.map(function (action) {
           return '<option value="' + action[0] + '"' + (button.action === action[0] ? " selected" : "") + ">" + esc(action[1]) + "</option>";
         }).join("");
-        var valueLabel = button.action === "submenu" ? "Target menu ID" :
+        var valueLabel = button.action === "submenu" ? "Target submenu" :
           button.action === "url" ? "Website URL (https://)" :
           button.action === "text" ? "Reply text" : "Action value (unused)";
+        var valueControl = button.action === "submenu"
+          ? '<select class="input" data-tenant-button-field="value" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">' +
+            menus.filter(function (target) { return target.id !== item.id; }).map(function (target) {
+              return '<option value="' + esc(target.id) + '"' + (button.value === target.id ? " selected" : "") + '>' + esc(target.title_en || target.title_dr || target.id) + ' (' + esc(target.id) + ')</option>';
+            }).join("") + '</select>'
+          : '<input class="input" maxlength="400" data-tenant-button-field="value" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.value || "") + '" placeholder="' + esc(button.action === "url" ? "https://example.com" : button.action === "text" ? "Your reply text" : "") + '">';
         return '<div class="brow" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">' +
           '<div class="row" style="justify-content:space-between;border:0;padding:0 0 8px;background:none">' +
           '<strong>Button ' + (buttonIndex + 1) + '</strong>' +
@@ -1149,7 +1155,7 @@ select.input{
           '<div class="field"><label>English label</label><input class="input" maxlength="48" data-tenant-button-field="label_en" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_en || "") + '"></div>' +
           '<div class="field"><label>Dari label</label><input class="input" maxlength="48" data-tenant-button-field="label_dr" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_dr || "") + '"></div>' +
           '<div class="field"><label>Action</label><select class="input" data-tenant-button-field="action" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">' + options + '</select></div>' +
-          '<div class="field"><label>' + valueLabel + '</label><input class="input" maxlength="400" data-tenant-button-field="value" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.value || "") + '" placeholder="' + esc(button.action === "submenu" ? "main" : button.action === "url" ? "https://example.com" : button.action === "text" ? "Your reply text" : "") + '"></div>' +
+          '<div class="field"><label>' + valueLabel + '</label>' + valueControl + '</div>' +
           '<div class="row" style="gap:6px;border:0;padding:4px 0;background:none">' +
           '<button class="btn ghost" data-tenant-button-move="up" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↑</button>' +
           '<button class="btn ghost" data-tenant-button-move="down" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↓</button>' +
