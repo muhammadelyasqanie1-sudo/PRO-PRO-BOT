@@ -1538,22 +1538,23 @@ async fn ksi_webhook(
     } else {
         raw_id
     };
-    if !app.db.save_otp_once(&dedupe, &number, &message, &received) {
-        return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
-    }
-
-    if app.db.has_tenant_number_assignment(&number)
-        && app.db.tenant_otp_route(&number).is_none()
-    {
+    // Check tenant routing before storing the idempotency marker. A temporary
+    // missing route must not cause the provider retry to be discarded as duplicate.
+    let tenant_route = app.db.tenant_otp_route(&number);
+    if app.db.has_tenant_number_assignment(&number) && tenant_route.is_none() {
         return json_response(
             StatusCode::SERVICE_UNAVAILABLE,
             json!({"ok": false, "error": "The assigned customer bot route is not currently available."}),
         );
     }
 
+    if !app.db.save_otp_once(&dedupe, &number, &message, &received) {
+        return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
+    }
+
     // Resolve tenant-owned reservations first so a customer OTP is delivered
     // through that customer's bot and never crosses into another tenant.
-    if let Some(route) = app.db.tenant_otp_route(&number) {
+    if let Some(route) = tenant_route {
         let token = match crate::secrets::decrypt_bot_token(
             &app.settings.bot_token_encryption_key,
             &route.encrypted_token,
@@ -1561,6 +1562,7 @@ async fn ksi_webhook(
             Ok(token) => token,
             Err(error) => {
                 log::error!("Could not decrypt customer bot token for OTP delivery: {error}");
+                app.db.remove_otp_once(&dedupe);
                 return json_response(
                     StatusCode::SERVICE_UNAVAILABLE,
                     json!({"ok": false, "error": "Customer bot credentials are temporarily unavailable."}),
@@ -1578,6 +1580,7 @@ async fn ksi_webhook(
                 Ok(bot) if bot.id == route.telegram_bot_id => bot,
                 _ => {
                     log::error!("Customer bot identity could not be verified for OTP delivery.");
+                    app.db.remove_otp_once(&dedupe);
                     return json_response(
                         StatusCode::BAD_GATEWAY,
                         json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
@@ -1620,6 +1623,13 @@ async fn ksi_webhook(
                 false
             }
         };
+        if !private_delivered {
+            app.db.remove_otp_once(&dedupe);
+            return json_response(
+                StatusCode::BAD_GATEWAY,
+                json!({"ok": false, "error": "OTP private delivery failed; the provider may retry this event."}),
+            );
+        }
         if let Some(channel_id) = route.channel_id {
             let channel_text = format!(
                 "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\n{}",
