@@ -418,3 +418,24 @@ fn tenant_number_allocation_is_idempotent_per_bot_update() {
         "other|afghanistan"
     ).is_err());
 }
+
+#[test]
+fn concurrent_retries_share_one_number_allocation_result() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("Signal", "Afghanistan", "+93700111555"));
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..12 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || {
+            db.assign_phone_numbers_idempotent(
+                123, "miniapp_number", "Signal", "Afghanistan",
+                "same-concurrent-request", "signal|afghanistan|2", 1
+            ).expect("allocation result")
+        }));
+    }
+    let results: Vec<_> = workers.into_iter().map(|worker| worker.join().expect("worker")).collect();
+    assert!(results.iter().all(|result| result == &results[0]));
+    assert_eq!(results[0].len(), 1);
+    assert_eq!(db.assigned_count(), 1);
+}
