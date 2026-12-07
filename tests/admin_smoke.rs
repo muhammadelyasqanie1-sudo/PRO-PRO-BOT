@@ -100,6 +100,7 @@ fn settings(db_path: PathBuf) -> Settings {
         augestel_messages_path: "/messages".into(),
         otp_channel_id: String::new(),
         ksi_webhook_secret: String::new(),
+        bot_token_encryption_key: String::new(),
     }
 }
 
