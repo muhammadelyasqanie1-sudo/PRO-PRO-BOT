@@ -16,8 +16,8 @@ pub fn encrypt_bot_token(key_hex: &str, token: &str) -> Result<String, String> {
         return Err("Invalid bot token length.".into());
     }
     let key_bytes = key_from_hex(key_hex)?;
-    let unbound =
-        UnboundKey::new(&AES_256_GCM, &key_bytes).map_err(|_| "Invalid encryption key.".to_string())?;
+    let unbound = UnboundKey::new(&AES_256_GCM, &key_bytes)
+        .map_err(|_| "Invalid encryption key.".to_string())?;
     let key = LessSafeKey::new(unbound);
     let rng = SystemRandom::new();
     let mut nonce_bytes = [0u8; 12];
@@ -35,8 +35,8 @@ pub fn encrypt_bot_token(key_hex: &str, token: &str) -> Result<String, String> {
 /// Decrypt only inside backend code; never return plaintext to API responses or logs.
 pub fn decrypt_bot_token(key_hex: &str, envelope_hex: &str) -> Result<String, String> {
     let key_bytes = key_from_hex(key_hex)?;
-    let mut envelope = hex::decode(envelope_hex)
-        .map_err(|_| "Invalid encrypted token envelope.".to_string())?;
+    let mut envelope =
+        hex::decode(envelope_hex).map_err(|_| "Invalid encrypted token envelope.".to_string())?;
     if envelope.len() < 12 + 16 {
         return Err("Invalid encrypted token envelope.".into());
     }
@@ -67,10 +67,7 @@ mod tests {
         let one = encrypt_bot_token(KEY, "123456:secret-token").unwrap();
         let two = encrypt_bot_token(KEY, "123456:secret-token").unwrap();
         assert_ne!(one, two);
-        assert_eq!(
-            decrypt_bot_token(KEY, &one).unwrap(),
-            "123456:secret-token"
-        );
+        assert_eq!(decrypt_bot_token(KEY, &one).unwrap(), "123456:secret-token");
     }
 
     #[test]
