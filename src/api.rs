@@ -73,6 +73,15 @@ impl Tg {
         format!("{}/bot{}/{}", self.base, self.token, method)
     }
 
+    /// Errors from the HTTP client embed the request URL, which carries the bot
+    /// token. Keep it out of logs, admin messages and error reports.
+    fn redact(&self, text: String) -> String {
+        if self.token.is_empty() {
+            return text;
+        }
+        text.replace(&self.token, "<bot-token>")
+    }
+
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, TgError> {
         let response = self
             .http
@@ -82,7 +91,7 @@ impl Tg {
             .await
             .map_err(|e| TgError {
                 status: 0,
-                description: e.to_string(),
+                description: self.redact(e.to_string()),
                 retry_after: None,
             })?;
         let status = response.status().as_u16();
@@ -96,11 +105,13 @@ impl Tg {
                 .and_then(|v| v.as_u64());
             return Err(TgError {
                 status,
-                description: payload
-                    .get("description")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("Telegram API error")
-                    .to_string(),
+                description: self.redact(
+                    payload
+                        .get("description")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Telegram API error")
+                        .to_string(),
+                ),
                 retry_after,
             });
         }
@@ -275,7 +286,12 @@ impl Tg {
 
     pub async fn download_file(&self, file_path: &str) -> Result<Vec<u8>, String> {
         let url = format!("{}/file/bot{}/{}", self.base, self.token, file_path);
-        let response = self.http.get(url).send().await.map_err(|e| e.to_string())?;
+        let response = self
+            .http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| self.redact(e.to_string()))?;
         if !response.status().is_success() {
             return Err(format!("HTTP {}", response.status()));
         }
@@ -283,7 +299,7 @@ impl Tg {
             .bytes()
             .await
             .map(|b| b.to_vec())
-            .map_err(|e| e.to_string())
+            .map_err(|e| self.redact(e.to_string()))
     }
 
     pub async fn get_sticker_set(&self, name: &str) -> Result<Value, TgError> {
@@ -323,5 +339,32 @@ impl Tg {
             )
             .await?;
         Ok(result.as_array().cloned().unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bot(token: &str) -> Tg {
+        Tg {
+            http: reqwest::Client::new(),
+            token: token.into(),
+            base: "https://api.telegram.org".into(),
+            id: 0,
+            username: String::new(),
+        }
+    }
+
+    #[test]
+    fn client_errors_never_carry_the_bot_token() {
+        let tg = bot("123456:SECRET-TOKEN");
+        let raw =
+            "error sending request for url (https://api.telegram.org/bot123456:SECRET-TOKEN/getMe)";
+        let safe = tg.redact(raw.to_string());
+        assert!(!safe.contains("SECRET-TOKEN"), "token leaked: {safe}");
+        assert!(safe.contains("<bot-token>"), "no redaction marker: {safe}");
+        assert_eq!(tg.redact("nothing to hide".into()), "nothing to hide");
+        assert_eq!(bot("").redact("plain".into()), "plain");
     }
 }
