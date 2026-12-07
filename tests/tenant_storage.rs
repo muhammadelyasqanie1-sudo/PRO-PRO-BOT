@@ -19,12 +19,19 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     assert!(db.tenant_bot_secret_for_owner(101, bot_b).is_none());
     assert_eq!(
         db.tenant_bot_secret_for_owner(101, bot_a)
-            .expect("owner can retrieve encrypted credential").0,
+            .expect("owner can retrieve encrypted credential")
+            .0,
         9001
     );
 
     assert!(db
-        .register_tenant_bot(202, "Customer B", 9001, "customer_a_bot", "encrypted-other-owner")
+        .register_tenant_bot(
+            202,
+            "Customer B",
+            9001,
+            "customer_a_bot",
+            "encrypted-other-owner"
+        )
         .is_err());
 
     assert!(db
@@ -74,10 +81,14 @@ fn tenant_schema_migrates_existing_shared_inventory_without_losing_rows() {
                 created_at TEXT NOT NULL
             );
             INSERT INTO phone_numbers(service,country,number,status,created_at)
-            VALUES('Demo','Test','+12025550123','available','2026-01-01T00:00:00+00:00');"
-        ).expect("create legacy table");
+            VALUES('Demo','Test','+12025550123','available','2026-01-01T00:00:00+00:00');",
+        )
+        .expect("create legacy table");
     }
     let db = Db::open(&path).expect("migration must succeed");
-    assert_eq!(db.inventory_counts(), vec![("Demo".to_string(), "Test".to_string(), 1)]);
+    assert_eq!(
+        db.inventory_counts(),
+        vec![("Demo".to_string(), "Test".to_string(), 1)]
+    );
     db.ping().expect("database remains usable after migration");
 }
