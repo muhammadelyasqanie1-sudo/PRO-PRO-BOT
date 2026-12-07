@@ -104,7 +104,7 @@ CREATE INDEX IF NOT EXISTS idx_tenants_status ON tenants(status, id);
 
 CREATE TABLE IF NOT EXISTS tenant_bots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    tenant_id INTEGER NOT NULL UNIQUE REFERENCES tenants(id) ON DELETE CASCADE,
     telegram_bot_id INTEGER NOT NULL UNIQUE,
     username TEXT NOT NULL,
     encrypted_token TEXT NOT NULL,
@@ -123,6 +123,13 @@ CREATE TABLE IF NOT EXISTS tenant_channels (
     status TEXT NOT NULL DEFAULT 'verified',
     verified_at TEXT NOT NULL,
     created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tenant_bot_runtime (
+    tenant_bot_id INTEGER PRIMARY KEY REFERENCES tenant_bots(id) ON DELETE CASCADE,
+    update_offset INTEGER NOT NULL DEFAULT 0,
+    last_seen_at TEXT,
+    last_error TEXT
 );
 
 -- Tenant user and order ownership is explicit even though phone inventory is shared.
@@ -326,6 +333,25 @@ impl BroadcastJob {
     pub fn paused(&self) -> bool {
         self.status == Db::BROADCAST_PAUSED
     }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TenantBotRuntimeRecord {
+    pub bot_record_id: i64,
+    pub tenant_id: i64,
+    pub telegram_bot_id: i64,
+    pub encrypted_token: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TenantOtpRoute {
+    pub telegram_user_id: i64,
+    pub telegram_bot_id: i64,
+    pub encrypted_token: String,
+    pub channel_id: Option<i64>,
+    pub service: String,
+    pub country: String,
+    pub number: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1256,11 +1282,112 @@ impl Db {
                 tx.last_insert_rowid()
             }
         };
+        tx.execute(
+            "INSERT OR IGNORE INTO tenant_bot_runtime(tenant_bot_id,update_offset) VALUES(?,0)",
+            params![bot_id],
+        )
+        .map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
         Ok(bot_id)
     }
 
     /// List only public bot metadata for a tenant; credential material is excluded.
+    /// Credentials required to restore customer bot polling after a process restart.
+    /// This method is backend-only; callers must decrypt tokens in memory and never log them.
+    pub fn tenant_bot_runtime_records(&self) -> Vec<TenantBotRuntimeRecord> {
+        self.all(
+            "SELECT id,tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE status!='disabled' ORDER BY id",
+            [],
+            |r| {
+                Ok(TenantBotRuntimeRecord {
+                    bot_record_id: r.get(0)?,
+                    tenant_id: r.get(1)?,
+                    telegram_bot_id: r.get(2)?,
+                    encrypted_token: r.get(3)?,
+                })
+            },
+        )
+    }
+
+    pub fn tenant_bot_update_offset(&self, bot_record_id: i64) -> i64 {
+        self.one(
+            "SELECT update_offset FROM tenant_bot_runtime WHERE tenant_bot_id=?",
+            params![bot_record_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    pub fn save_tenant_bot_update_offset(&self, bot_record_id: i64, offset: i64) {
+        self.exec(
+            "INSERT INTO tenant_bot_runtime(tenant_bot_id,update_offset,last_seen_at) VALUES(?,?,?) \
+             ON CONFLICT(tenant_bot_id) DO UPDATE SET update_offset=excluded.update_offset,last_seen_at=excluded.last_seen_at,last_error=NULL",
+            params![bot_record_id, offset.max(0), now_iso()],
+        );
+    }
+
+    pub fn touch_tenant_user(
+        &self,
+        tenant_id: i64,
+        user_id: i64,
+        first_name: &str,
+        username: &str,
+    ) -> bool {
+        if tenant_id <= 0 || user_id <= 0 {
+            return false;
+        }
+        let now = now_iso();
+        let first_name: String = first_name.chars().take(128).collect();
+        let username: String = username.trim_start_matches('@').chars().take(64).collect();
+        self.exec(
+            "INSERT INTO tenant_users(tenant_id,telegram_user_id,first_name,username,created_at,last_seen) VALUES(?,?,?,?,?,?) \
+             ON CONFLICT(tenant_id,telegram_user_id) DO UPDATE SET first_name=excluded.first_name,username=excluded.username,last_seen=excluded.last_seen",
+            params![tenant_id, user_id, first_name, username, now, now],
+        ) == 1 || self.one(
+            "SELECT 1 FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
+            params![tenant_id, user_id],
+            |r| r.get::<_, i64>(0),
+        ).is_some()
+    }
+
+    pub fn tenant_active_order_count(&self, tenant_id: i64, user_id: i64) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM tenant_orders WHERE tenant_id=? AND telegram_user_id=? AND status='active'",
+            params![tenant_id, user_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    /// Resolve an active shared-number reservation to its one customer bot and channel.
+    pub fn tenant_otp_route(&self, raw_number: &str) -> Option<TenantOtpRoute> {
+        let number = normalize_phone_number(raw_number);
+        if number.is_empty() {
+            return None;
+        }
+        self.one(
+            "SELECT o.telegram_user_id,b.telegram_bot_id,b.encrypted_token,c.chat_id,p.service,p.country,p.number \
+             FROM phone_numbers p \
+             JOIN tenant_orders o ON o.phone_number_id=p.id AND o.tenant_id=p.assigned_tenant_id \
+             JOIN tenant_bots b ON b.tenant_id=o.tenant_id \
+             LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id AND c.status='verified' \
+             WHERE p.number=? AND p.status='assigned' AND o.status='active' AND b.status!='disabled' \
+             ORDER BY o.id DESC LIMIT 1",
+            params![number],
+            |r| {
+                Ok(TenantOtpRoute {
+                    telegram_user_id: r.get(0)?,
+                    telegram_bot_id: r.get(1)?,
+                    encrypted_token: r.get(2)?,
+                    channel_id: r.get(3)?,
+                    service: r.get(4)?,
+                    country: r.get(5)?,
+                    number: r.get(6)?,
+                })
+            },
+        )
+    }
+
     pub fn tenant_bots_for_owner(&self, owner_user_id: i64) -> Vec<Value> {
         self.all(
             "SELECT b.id,b.telegram_bot_id,b.username,b.status,b.created_at,c.chat_id,c.title,c.status \
