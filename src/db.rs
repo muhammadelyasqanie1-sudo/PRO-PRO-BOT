@@ -1752,39 +1752,118 @@ impl Db {
         drop(conn);
     }
 
+    /// Claim the daily reward exactly once per user/day. The balance update,
+    /// ledger entry and claim marker commit atomically under one DB transaction.
     pub fn claim_daily_points(&self, user_id: i64, amount: i64) -> (bool, i64) {
-        let Some(user) = self.get_user(user_id) else {
-            return (false, 0);
-        };
-        if user.is_banned {
-            return (false, user.points);
+        if amount <= 0 || amount > 1_000_000_000 {
+            return (false, self.get_user(user_id).map(|user| user.points).unwrap_or(0));
         }
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let key = format!("daily_points:{user_id}");
-        if self.get_setting(&key, "") == today {
-            return (false, user.points);
-        }
         let now = now_iso();
-        let conn = self.lock();
-        let _ = conn.execute(
-            "UPDATE users SET points = points + ? WHERE id = ?",
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(error) => {
+                log::error!("Cannot begin daily reward transaction: {error}");
+                return (false, 0);
+            }
+        };
+
+        let user = match tx
+            .query_row(
+                "SELECT points, is_banned FROM users WHERE id=?",
+                params![user_id],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)? != 0)),
+            )
+            .optional()
+        {
+            Ok(Some(user)) => user,
+            Ok(None) => {
+                let _ = tx.rollback();
+                return (false, 0);
+            }
+            Err(error) => {
+                log::error!("Cannot read daily reward user {user_id}: {error}");
+                let _ = tx.rollback();
+                return (false, 0);
+            }
+        };
+        let (balance, banned) = user;
+        if banned {
+            let _ = tx.rollback();
+            return (false, balance);
+        }
+
+        let previous_claim = match tx
+            .query_row(
+                "SELECT value FROM settings WHERE key=?",
+                params![key],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+        {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Cannot read daily reward marker for {user_id}: {error}");
+                let _ = tx.rollback();
+                return (false, balance);
+            }
+        };
+        if previous_claim.as_deref() == Some(today.as_str()) {
+            let _ = tx.rollback();
+            return (false, balance);
+        }
+
+        let changed = match tx.execute(
+            "UPDATE users SET points=points+? WHERE id=? AND is_banned=0",
             params![amount, user_id],
-        );
-        let _ = conn.execute(
+        ) {
+            Ok(changed) => changed,
+            Err(error) => {
+                log::error!("Cannot update daily reward balance for {user_id}: {error}");
+                let _ = tx.rollback();
+                return (false, balance);
+            }
+        };
+        if changed != 1 {
+            let _ = tx.rollback();
+            return (false, balance);
+        }
+
+        if let Err(error) = tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,'daily_bonus',?,?)",
             params![user_id, amount, user_id, now],
-        );
-        let _ = conn.execute(
+        ) {
+            log::error!("Cannot record daily reward for {user_id}: {error}");
+            let _ = tx.rollback();
+            return (false, balance);
+        }
+        if let Err(error) = tx.execute(
             "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             params![key, today],
-        );
-        drop(conn);
-        (
-            true,
-            self.get_user(user_id)
-                .map(|u| u.points)
-                .unwrap_or(user.points + amount),
-        )
+        ) {
+            log::error!("Cannot save daily reward marker for {user_id}: {error}");
+            let _ = tx.rollback();
+            return (false, balance);
+        }
+        let new_balance: i64 = match tx.query_row(
+            "SELECT points FROM users WHERE id=?",
+            params![user_id],
+            |row| row.get(0),
+        ) {
+            Ok(balance) => balance,
+            Err(error) => {
+                log::error!("Cannot verify daily reward balance for {user_id}: {error}");
+                let _ = tx.rollback();
+                return (false, balance);
+            }
+        };
+        if let Err(error) = tx.commit() {
+            log::error!("Cannot commit daily reward for {user_id}: {error}");
+            return (false, balance);
+        }
+        (true, new_balance)
     }
 
     pub fn adjust_points(
