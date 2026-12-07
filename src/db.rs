@@ -1701,16 +1701,23 @@ impl Db {
     /// Re-enable only a previously disabled bot. Revoked bots must be connected again.
     pub fn enable_tenant_bot(&self, bot_record_id: i64) -> Option<(i64, i64, String)> {
         let conn = self.lock();
-        let changed = conn.execute(
-            "UPDATE tenant_bots SET status='connected_pending_runtime' WHERE id=? AND status='disabled'",
-            params![bot_record_id],
-        ).ok()?;
-        if changed != 1 { return None; }
+        let changed = conn
+            .execute(
+                "UPDATE tenant_bots SET status='connected_pending_runtime' WHERE id=? AND status='disabled'",
+                params![bot_record_id],
+            )
+            .ok()?;
+        if changed != 1 {
+            return None;
+        }
         conn.query_row(
             "SELECT tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE id=?",
             params![bot_record_id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        ).optional().ok().flatten()
+        )
+        .optional()
+        .ok()
+        .flatten()
     }
 
     /// Permanently revoke a customer bot connection while preserving an audit row.
@@ -1730,8 +1737,8 @@ impl Db {
         tx.execute(
             "UPDATE tenant_orders SET status='cancelled',completed_at=? WHERE tenant_id=? AND status='active'",
             params![now, tenant_id],
-            )
-            .ok()?;
+        )
+        .ok()?;
         tx.execute(
             "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL WHERE assigned_tenant_id=? AND status='assigned'",
             params![tenant_id],
