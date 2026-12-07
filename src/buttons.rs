@@ -1517,10 +1517,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
     // not be able to remove core navigation by omitting an item.
     for builtin in previous.menus.iter().filter(|menu| menu.builtin) {
         if !layout.menus.iter().any(|menu| menu.id == builtin.id) {
-            return Err(format!(
-                "Built-in menu {} cannot be deleted.",
-                builtin.id
-            ));
+            return Err(format!("Built-in menu {} cannot be deleted.", builtin.id));
         }
     }
 
