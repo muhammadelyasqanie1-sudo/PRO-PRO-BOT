@@ -2093,6 +2093,7 @@ impl Db {
                 | "tenant_channels"
                 | "tenant_users"
                 | "tenant_orders"
+                | "telegram_update_cursors"
         ) {
             return 0;
         }
