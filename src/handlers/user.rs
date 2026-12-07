@@ -122,11 +122,16 @@ pub async fn open_mini_app(ctx: &Ctx) {
             .await;
         return;
     }
-    let markup = json!({"inline_keyboard": [[ib(
-        "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-        Some("success"),
-        &[("web_app", json!({"url": format!("{}/", url.trim_end_matches('/'))}))],
-    )]]});
+    let target = format!("{}/", url.trim_end_matches('/'));
+    let markup =
+        crate::buttons::render_inline("mini_app", None, false, false, &[("url", target.clone())])
+            .unwrap_or_else(|| {
+                json!({"inline_keyboard": [[ib(
+                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    Some("success"),
+                    &[("web_app", json!({"url": target}))],
+                )]]})
+            });
     ctx.reply_markup(
         "Open your premium number workspace / فضای مدیریت شماره‌های خود را باز کنید:",
         Some(&markup),

@@ -1186,6 +1186,66 @@ fn default_layout() -> Layout {
                     ),
                 ],
             ),
+            menu(
+                "url_link",
+                "Open link",
+                "باز کردن لینک",
+                "inline",
+                vec![b(
+                    "open_link",
+                    "🔗 OPEN LINK",
+                    "🔗 باز کردن لینک",
+                    "primary",
+                    "url",
+                    "{url}",
+                )],
+            ),
+            menu(
+                "mini_app",
+                "Mini App",
+                "مینی‌اپ",
+                "inline",
+                vec![b(
+                    "open_mini_app",
+                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "success",
+                    "webapp",
+                    "{url}",
+                )],
+            ),
+            menu(
+                "number_nav",
+                "Number list navigation",
+                "ناوبری فهرست شماره‌ها",
+                "inline",
+                vec![
+                    b(
+                        "num_prev",
+                        "⬅️ PREV",
+                        "⬅️ قبلی",
+                        "primary",
+                        "callback",
+                        "number:{prefix}_page:{prev}",
+                    ),
+                    b(
+                        "num_pages",
+                        "{page}/{pages}",
+                        "{page}/{pages}",
+                        "primary",
+                        "callback",
+                        "number:{prefix}_page:{page}",
+                    ),
+                    b(
+                        "num_next",
+                        "NEXT ➡️",
+                        "بعدی ➡️",
+                        "primary",
+                        "callback",
+                        "number:{prefix}_page:{next}",
+                    ),
+                ],
+            ),
         ],
     };
     layout.menus.extend(sub_menus);
@@ -1311,6 +1371,34 @@ pub fn button_by_key(key: &str) -> Option<Button> {
 pub fn render_button(key: &str, lang: Option<&str>, vars: &[(&str, String)]) -> Option<Value> {
     let button = button_by_key(key)?;
     inline_button(&button, lang, vars)
+}
+
+/// Render one button of a menu by key, honouring its enabled flag.
+/// Data-driven keyboards (pagination, service lists) keep their callbacks in
+/// code but take the label, emoji and style from the layout.
+pub fn button_in(
+    menu_id: &str,
+    key: &str,
+    lang: Option<&str>,
+    vars: &[(&str, String)],
+) -> Option<Value> {
+    let menu = find_menu(menu_id)?;
+    let button = menu.buttons.iter().find(|b| b.key == key)?;
+    if !button.enabled {
+        return None;
+    }
+    inline_button(button, lang, vars)
+}
+
+/// Render the enabled button of a menu whose callback value matches `value`.
+/// Lets an admin style individual entries of a generated list.
+pub fn menu_button_with_value(menu_id: &str, value: &str, lang: Option<&str>) -> Option<Value> {
+    let menu = find_menu(menu_id)?;
+    let button = menu
+        .buttons
+        .iter()
+        .find(|b| b.enabled && b.value == value)?;
+    inline_button(button, lang, &[])
 }
 
 pub fn label(button: &Button, lang: Option<&str>) -> String {

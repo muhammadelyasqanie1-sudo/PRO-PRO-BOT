@@ -104,6 +104,99 @@ fn admin_sub_menus_are_editable_and_keep_callbacks() {
 }
 
 #[test]
+fn end_user_keyboards_read_the_layout_and_keep_callbacks() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("t.db")).expect("open db");
+    buttons::init(&db);
+
+    for id in ["url_link", "mini_app", "number_nav"] {
+        let menu = buttons::find_menu(id).unwrap_or_else(|| panic!("missing menu {id}"));
+        assert!(menu.builtin, "{id} must be a built-in menu");
+        assert!(!menu.buttons.is_empty(), "{id} has no buttons");
+    }
+
+    // The support/about link keyboard takes its label and URL from the layout.
+    let markup = proprob::keyboards::url_keyboard(Some("en"), "https://t.me/support");
+    let text = markup.to_string();
+    assert!(text.contains("https://t.me/support"), "{text}");
+    assert!(text.contains("OPEN LINK"), "{text}");
+
+    // The Mini App button stays a web_app button fed from the layout.
+    let markup = buttons::render_inline(
+        "mini_app",
+        Some("en"),
+        false,
+        false,
+        &[("url", "https://app.example/".to_string())],
+    )
+    .expect("mini app markup");
+    let text = markup.to_string();
+    assert!(text.contains("web_app"), "{text}");
+    assert!(text.contains("https://app.example/"), "{text}");
+
+    // Pagination keeps the same callbacks and receives the page numbers.
+    let items: Vec<String> = (0..25).map(|i| format!("service{i}")).collect();
+    let markup =
+        proprob::keyboards::number_choice_keyboard(&items, "service", 1, 20, Some("en"), None);
+    let text = markup.to_string();
+    assert!(text.contains("number:service_page:0"), "{text}");
+    assert!(text.contains("number:service_page:1"), "{text}");
+    // Page 1 is the last page, so there is no forward button.
+    assert!(!text.contains("number:service_page:2"), "{text}");
+
+    // Disabling a navigation button hides it without breaking the row.
+    buttons::mutate(&db, |layout| {
+        let menu = layout
+            .menus
+            .iter_mut()
+            .find(|m| m.id == "number_nav")
+            .expect("number_nav");
+        for button in &mut menu.buttons {
+            if button.key == "num_prev" {
+                button.enabled = false;
+            }
+        }
+    });
+    let markup =
+        proprob::keyboards::number_choice_keyboard(&items, "service", 1, 20, Some("en"), None);
+    let text = markup.to_string();
+    assert!(!text.contains("number:service_page:0"), "{text}");
+    assert!(text.contains("number:service_page:1"), "{text}");
+
+    // A service list row can be restyled by adding a matching button.
+    buttons::mutate(&db, |layout| {
+        let menu = layout
+            .menus
+            .iter_mut()
+            .find(|m| m.id == "admin_number_add")
+            .expect("admin_number_add");
+        menu.buttons.push(Button {
+            key: "svc_whatsapp".into(),
+            en: "WA CUSTOM".into(),
+            dr: "واتس‌اپ ویژه".into(),
+            emoji: String::new(),
+            emoji_id: String::new(),
+            style: "danger".into(),
+            action: "callback".into(),
+            value: "adm:num_service:WhatsApp".into(),
+            enabled: true,
+            admin_only: false,
+            owner_only: false,
+            full: true,
+            custom: true,
+        });
+    });
+    let services = vec!["WhatsApp".to_string(), "Telegram".to_string()];
+    let markup = proprob::keyboards::number_service_keyboard(&services);
+    let text = markup.to_string();
+    assert!(text.contains("WA CUSTOM"), "{text}");
+    assert!(text.contains("adm:num_service:WhatsApp"), "{text}");
+    assert!(text.contains("adm:num_service:Telegram"), "{text}");
+    assert!(text.contains("adm:service_add"), "{text}");
+}
+
+#[test]
 fn layout_edits_persist_and_custom_menus_render() {
     let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let dir = tempfile::tempdir().expect("tempdir");

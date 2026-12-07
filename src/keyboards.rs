@@ -289,6 +289,11 @@ pub fn join_keyboard(
 }
 
 pub fn url_keyboard(lang: Option<&str>, url: &str) -> Value {
+    if let Some(markup) =
+        crate::buttons::render_inline("url_link", lang, false, false, &[("url", url.to_string())])
+    {
+        return markup;
+    }
     inline(vec![vec![ib(
         &t(lang, "open_link"),
         Some("primary"),
@@ -387,9 +392,18 @@ pub fn confirm_broadcast_keyboard() -> Value {
 }
 
 pub fn number_service_keyboard(services: &[String]) -> Value {
+    // Each service row is generated from the database, but an admin can give it
+    // a custom label, emoji or style by adding a button to the `admin_number_add`
+    // menu whose callback is `adm:num_service:<service>`.
     let mut rows: Vec<Vec<Value>> = services
         .iter()
-        .map(|s| vec![InlineSpec::new(s, "primary", format!("adm:num_service:{s}")).build()])
+        .map(|s| {
+            let data = format!("adm:num_service:{s}");
+            vec![
+                crate::buttons::menu_button_with_value("admin_number_add", &data, None)
+                    .unwrap_or_else(|| InlineSpec::new(s, "primary", data).build()),
+            ]
+        })
         .collect();
     rows.extend(crate::buttons::sub_rows(
         "admin_number_add",
@@ -492,38 +506,76 @@ pub fn number_choice_keyboard(
         rows.push(row);
         index += 2;
     }
-    let pages = ((items.len() + page_size - 1) / page_size).max(1);
+    let pages = (items.len() + page_size - 1) / page_size;
+    let pages = pages.max(1);
     if pages > 1 {
+        let nav_menu = crate::buttons::find_menu("number_nav");
+        let nav =
+            |key: &str, vars: &[(&str, String)], fallback: Value| match crate::buttons::button_in(
+                "number_nav",
+                key,
+                lang,
+                vars,
+            ) {
+                Some(button) => Some(button),
+                // The menu exists but the button is disabled: hide it.
+                None if nav_menu.is_some() => None,
+                None => Some(fallback),
+            };
         let mut navigation = Vec::new();
         if start > 0 {
-            navigation.push(ib(
+            let vars = [
+                ("prefix", prefix.to_string()),
+                ("prev", (page - 1).to_string()),
+            ];
+            let fallback = ib(
                 "⬅️",
                 Some("primary"),
                 &[(
                     "callback_data",
                     json!(format!("number:{prefix}_page:{}", page - 1)),
                 )],
-            ));
+            );
+            if let Some(button) = nav("num_prev", &vars, fallback) {
+                navigation.push(button);
+            }
         }
-        navigation.push(ib(
+        let vars = [
+            ("prefix", prefix.to_string()),
+            ("page", page.to_string()),
+            ("pages", pages.to_string()),
+        ];
+        let fallback = ib(
             &format!("{}/{}", page + 1, pages),
             Some("primary"),
             &[(
                 "callback_data",
                 json!(format!("number:{prefix}_page:{page}")),
             )],
-        ));
+        );
+        if let Some(button) = nav("num_pages", &vars, fallback) {
+            navigation.push(button);
+        }
         if start + page_size < items.len() {
-            navigation.push(ib(
+            let vars = [
+                ("prefix", prefix.to_string()),
+                ("next", (page + 1).to_string()),
+            ];
+            let fallback = ib(
                 "➡️",
                 Some("primary"),
                 &[(
                     "callback_data",
                     json!(format!("number:{prefix}_page:{}", page + 1)),
                 )],
-            ));
+            );
+            if let Some(button) = nav("num_next", &vars, fallback) {
+                navigation.push(button);
+            }
         }
-        rows.push(navigation);
+        if !navigation.is_empty() {
+            rows.push(navigation);
+        }
     }
     rows.push(vec![close_button(lang, None)]);
     inline(rows)
