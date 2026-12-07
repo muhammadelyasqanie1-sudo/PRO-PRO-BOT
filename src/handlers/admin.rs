@@ -1595,8 +1595,6 @@ async fn start_broadcast(ctx: &Ctx) {
     app.save_session(ctx.user_id, session);
     app.clear_broadcast_pause();
     let job = BroadcastJob::new(src_chat, src_msg, ctx.chat_id);
-    app.db.save_broadcast_job(&job);
-
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -1606,11 +1604,7 @@ async fn start_broadcast(ctx: &Ctx) {
         "{{\"src_chat\":{src_chat},\"src_msg\":{src_msg},\"admin_chat\":{}}}",
         ctx.chat_id
     );
-    if let Err(error) = app
-        .db
-        .enqueue_background_job("broadcast", &key, &payload, 5)
-    {
-        app.db.clear_broadcast_job();
+    if let Err(error) = app.db.enqueue_broadcast_job(&job, &key, &payload) {
         log::error!("Could not enqueue broadcast: {error}");
         edit(
             ctx,
