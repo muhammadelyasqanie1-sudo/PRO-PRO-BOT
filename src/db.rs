@@ -54,6 +54,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor_id, id DESC);
+-- The single in-flight broadcast, kept so a paused or interrupted send can be
+-- resumed from the last delivered user id instead of starting over.
+CREATE TABLE IF NOT EXISTS broadcast_job (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    status     TEXT    NOT NULL,
+    src_chat   INTEGER NOT NULL,
+    src_msg    INTEGER NOT NULL,
+    admin_chat INTEGER NOT NULL,
+    cursor     INTEGER NOT NULL DEFAULT 0,
+    sent       INTEGER NOT NULL DEFAULT 0,
+    blocked    INTEGER NOT NULL DEFAULT 0,
+    failed     INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT    NOT NULL
+);
 CREATE TABLE IF NOT EXISTS phone_numbers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service TEXT NOT NULL,
@@ -219,6 +233,39 @@ pub struct AuditEntry {
     pub action: String,
     pub detail: String,
     pub created_at: String,
+}
+
+/// A broadcast that is running or paused. `cursor` is the last user id that was
+/// handled, so resuming continues with the next one.
+#[derive(Clone, Debug)]
+pub struct BroadcastJob {
+    pub status: String,
+    pub src_chat: i64,
+    pub src_msg: i64,
+    pub admin_chat: i64,
+    pub cursor: i64,
+    pub sent: i64,
+    pub blocked: i64,
+    pub failed: i64,
+}
+
+impl BroadcastJob {
+    pub fn new(src_chat: i64, src_msg: i64, admin_chat: i64) -> Self {
+        BroadcastJob {
+            status: Db::BROADCAST_RUNNING.to_string(),
+            src_chat,
+            src_msg,
+            admin_chat,
+            cursor: 0,
+            sent: 0,
+            blocked: 0,
+            failed: 0,
+        }
+    }
+
+    pub fn paused(&self) -> bool {
+        self.status == Db::BROADCAST_PAUSED
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -419,6 +466,66 @@ impl Db {
             [],
             |r| r.get(0),
         )
+    }
+
+    /// Remaining recipients after `cursor`, so a resumed send skips the users
+    /// that already received the message.
+    pub fn broadcast_targets_after(&self, cursor: i64) -> Vec<i64> {
+        self.all(
+            "SELECT id FROM users WHERE is_active = 1 AND is_banned = 0 AND id > ? ORDER BY id",
+            params![cursor],
+            |r| r.get(0),
+        )
+    }
+
+    // ---------- resumable broadcast ----------
+    pub const BROADCAST_RUNNING: &str = "running";
+    pub const BROADCAST_PAUSED: &str = "paused";
+
+    pub fn broadcast_job(&self) -> Option<BroadcastJob> {
+        self.one(
+            "SELECT status, src_chat, src_msg, admin_chat, cursor, sent, blocked, failed \
+             FROM broadcast_job WHERE id = 1",
+            [],
+            |r| {
+                Ok(BroadcastJob {
+                    status: r.get(0)?,
+                    src_chat: r.get(1)?,
+                    src_msg: r.get(2)?,
+                    admin_chat: r.get(3)?,
+                    cursor: r.get(4)?,
+                    sent: r.get(5)?,
+                    blocked: r.get(6)?,
+                    failed: r.get(7)?,
+                })
+            },
+        )
+    }
+
+    pub fn save_broadcast_job(&self, job: &BroadcastJob) {
+        self.exec(
+            "INSERT INTO broadcast_job(id,status,src_chat,src_msg,admin_chat,cursor,sent,blocked,failed,updated_at) \
+             VALUES(1,?,?,?,?,?,?,?,?,?) \
+             ON CONFLICT(id) DO UPDATE SET status=excluded.status, src_chat=excluded.src_chat, \
+             src_msg=excluded.src_msg, admin_chat=excluded.admin_chat, cursor=excluded.cursor, \
+             sent=excluded.sent, blocked=excluded.blocked, failed=excluded.failed, \
+             updated_at=excluded.updated_at",
+            params![
+                job.status,
+                job.src_chat,
+                job.src_msg,
+                job.admin_chat,
+                job.cursor,
+                job.sent,
+                job.blocked,
+                job.failed,
+                now_iso()
+            ],
+        );
+    }
+
+    pub fn clear_broadcast_job(&self) -> usize {
+        self.exec("DELETE FROM broadcast_job WHERE id = 1", [])
     }
 
     pub fn stats(&self) -> Stats {

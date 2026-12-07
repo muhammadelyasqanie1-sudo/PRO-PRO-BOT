@@ -73,6 +73,33 @@ async fn main() {
     let web_settings = settings.clone();
     let app = Arc::new(App::new(settings, db, tg.clone()));
 
+    // A broadcast that was mid-send when the process stopped continues from the
+    // last delivered user id; a paused one waits for the admin to resume it.
+    if let Some(mut job) = app.db.broadcast_job() {
+        if job.paused() {
+            log::info!(
+                "Paused broadcast waiting at user {} ({} sent); resume it from Admin → Broadcast",
+                job.cursor,
+                job.sent
+            );
+        } else if let Some(guard) = app.try_begin_broadcast() {
+            job.status = Db::BROADCAST_RUNNING.to_string();
+            app.db.save_broadcast_job(&job);
+            log::info!(
+                "Resuming interrupted broadcast after user {} ({} sent, {} blocked, {} failed)",
+                job.cursor,
+                job.sent,
+                job.blocked,
+                job.failed
+            );
+            let resume_app = app.clone();
+            tokio::spawn(async move {
+                let _guard = guard;
+                proprob::handlers::admin::run_broadcast(resume_app, job).await;
+            });
+        }
+    }
+
     let web_app = app.clone();
     tokio::spawn(async move {
         if let Err(message) = miniapp::run(web_app).await {

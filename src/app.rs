@@ -104,6 +104,8 @@ pub struct App {
     pub sessions: Mutex<HashMap<i64, Session>>,
     pub join_cache: Mutex<HashMap<i64, Instant>>,
     pub broadcasting: Arc<AtomicBool>,
+    /// Set by the admin to stop the running broadcast after the current user.
+    pub broadcast_pause: Arc<AtomicBool>,
     pub request_times: Mutex<HashMap<i64, Instant>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
@@ -120,6 +122,7 @@ impl App {
             sessions: Mutex::new(HashMap::new()),
             join_cache: Mutex::new(HashMap::new()),
             broadcasting: Arc::new(AtomicBool::new(false)),
+            broadcast_pause: Arc::new(AtomicBool::new(false)),
             request_times: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
@@ -129,6 +132,20 @@ impl App {
     /// Take the broadcast slot for the returned guard's lifetime.
     pub fn try_begin_broadcast(&self) -> Option<BroadcastGuard> {
         BroadcastGuard::acquire(self.broadcasting.clone())
+    }
+
+    /// Ask the running broadcast to stop after the current message; it keeps
+    /// its progress in the database so it can be resumed later.
+    pub fn request_broadcast_pause(&self) {
+        self.broadcast_pause.store(true, Ordering::SeqCst);
+    }
+
+    pub fn broadcast_pause_requested(&self) -> bool {
+        self.broadcast_pause.load(Ordering::SeqCst)
+    }
+
+    pub fn clear_broadcast_pause(&self) {
+        self.broadcast_pause.store(false, Ordering::SeqCst);
     }
 
     pub fn session(&self, user_id: i64) -> Session {

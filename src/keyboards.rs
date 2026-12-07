@@ -382,6 +382,27 @@ pub fn back_keyboard() -> Value {
     inline(vec![vec![btn("⬅️ Admin panel / پنل مدیریت", "adm:home")]])
 }
 
+/// Put pause (running) or resume/discard (paused) in front of an existing
+/// broadcast screen keyboard.
+pub fn with_broadcast_controls(mut markup: Value, status: &str) -> Value {
+    let Some(rows) = markup
+        .get_mut("inline_keyboard")
+        .and_then(|value| value.as_array_mut())
+    else {
+        return markup;
+    };
+    let controls = if status == "paused" {
+        vec![
+            btn("▶️ Resume / ادامه", "adm:bc_resume"),
+            btn("🗑 Discard / حذف", "adm:bc_discard"),
+        ]
+    } else {
+        vec![btn("⏸ Pause / توقف", "adm:bc_pause")]
+    };
+    rows.insert(0, Value::Array(controls));
+    markup
+}
+
 pub fn confirm_broadcast_keyboard() -> Value {
     if let Some(markup) = crate::buttons::render_inline("confirm", None, true, true, &[]) {
         return markup;

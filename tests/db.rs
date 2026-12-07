@@ -242,3 +242,41 @@ fn points_api_keys_and_otp_dedup() {
         "2026-10-19T12:00:00Z"
     ));
 }
+
+#[test]
+fn broadcast_job_resumes_where_it_stopped() {
+    let (_dir, db) = temp_db();
+    for id in 1..=4 {
+        db.touch_user(id, &format!("U{id}"), "", None);
+    }
+    db.set_active(3, false);
+
+    assert!(db.broadcast_job().is_none());
+    assert_eq!(db.broadcast_targets_after(0), vec![1, 2, 4]);
+
+    let mut job = proprob::db::BroadcastJob::new(10, 20, 30);
+    job.sent = 1;
+    job.cursor = 2;
+    db.save_broadcast_job(&job);
+
+    let stored = db.broadcast_job().expect("job saved");
+    assert!(!stored.paused());
+    assert_eq!(
+        (stored.src_chat, stored.src_msg, stored.admin_chat),
+        (10, 20, 30)
+    );
+    assert_eq!(stored.cursor, 2);
+    assert_eq!(db.broadcast_targets_after(stored.cursor), vec![4]);
+
+    let mut paused = stored.clone();
+    paused.status = Db::BROADCAST_PAUSED.to_string();
+    paused.sent = 3;
+    db.save_broadcast_job(&paused);
+    let stored = db.broadcast_job().expect("job still saved");
+    assert!(stored.paused());
+    assert_eq!(stored.sent, 3);
+
+    assert_eq!(db.clear_broadcast_job(), 1);
+    assert!(db.broadcast_job().is_none());
+    assert!(db.clear_broadcast_job() == 0);
+}

@@ -4,9 +4,11 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use crate::app::SharedApp;
+use crate::db::{BroadcastJob, Db};
 use crate::i18n::{fill, DEFAULT_OTP_TEMPLATE};
 use crate::keyboards::{
     admin_panel_keyboard, back_keyboard, confirm_broadcast_keyboard, number_service_keyboard,
+    with_broadcast_controls,
 };
 use crate::telegram::Ctx;
 use crate::ui::html_escape as esc;
@@ -238,9 +240,20 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                     .await;
                 }
                 _ => {
-                    let text = format!("{}{}", prompt(action).unwrap_or_default(), CANCEL_HINT);
+                    let mut text = format!("{}{}", prompt(action).unwrap_or_default(), CANCEL_HINT);
                     let markup = if action == "broadcast" {
-                        sub("admin_broadcast", owner, &[], back_keyboard())
+                        let base = sub("admin_broadcast", owner, &[], back_keyboard());
+                        match db.broadcast_job() {
+                            Some(job) => {
+                                text.push_str(&format!(
+                                    "\n\n📣 <b>Current broadcast: {}</b>\n✅ Delivered: <b>{}</b> · 🚫 Blocked: <b>{}</b> · ⚠️ Failed: <b>{}</b>",
+                                    if job.paused() { "paused" } else { "running" },
+                                    job.sent, job.blocked, job.failed
+                                ));
+                                with_broadcast_controls(base, &job.status)
+                            }
+                            None => base,
+                        }
                     } else {
                         back_keyboard()
                     };
@@ -795,6 +808,30 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(ctx, "Broadcast cancelled.", Some(&back_keyboard())).await;
         }
         "bc_yes" => start_broadcast(ctx).await,
+        "bc_pause" => {
+            if db.broadcast_job().is_none() {
+                edit(
+                    ctx,
+                    "There is no broadcast to pause.",
+                    Some(&back_keyboard()),
+                )
+                .await;
+                return;
+            }
+            app.request_broadcast_pause();
+            edit(
+                ctx,
+                "⏸ Pausing the broadcast after the current message. Its progress is saved, so you can resume it here or after a restart.",
+                Some(&back_keyboard()),
+            )
+            .await;
+        }
+        "bc_resume" => resume_broadcast(ctx).await,
+        "bc_discard" => {
+            db.clear_broadcast_job();
+            app.clear_broadcast_pause();
+            edit(ctx, "🗑 Broadcast job discarded.", Some(&back_keyboard())).await;
+        }
         _ => {}
     }
 }
@@ -1535,76 +1572,129 @@ async fn start_broadcast(ctx: &Ctx) {
     let mut session = app.session(ctx.user_id);
     session.bc_source = None;
     app.save_session(ctx.user_id, session);
+    app.clear_broadcast_pause();
+    let job = BroadcastJob::new(src_chat, src_msg, ctx.chat_id);
+    app.db.save_broadcast_job(&job);
     edit(
         ctx,
-        "📣 Broadcast started… you will get a report when it finishes.",
+        "📣 Broadcast started… you will get a report when it finishes.\n\nYou can pause it from Admin → Broadcast; its progress is saved and can be resumed after a restart.",
         None,
     )
     .await;
-    let admin_chat = ctx.chat_id;
     tokio::spawn(async move {
         // Dropping the guard on any exit path frees the broadcast slot.
         let _guard = broadcast_guard;
-        run_broadcast(app, admin_chat, src_chat, src_msg).await;
+        run_broadcast(app, job).await;
     });
 }
 
-async fn run_broadcast(app: SharedApp, admin_chat: i64, src_chat: i64, src_msg: i64) {
-    let delay = Duration::from_secs_f64(1.0 / app.settings.broadcast_rate.max(1.0));
-    let mut sent = 0;
-    let mut blocked = 0;
-    let mut failed = 0;
-    let report;
-    let targets = app.db.broadcast_targets();
-    let result = async {
-        for uid in targets {
-            let mut outcome = "failed";
-            for _ in 0..3 {
-                match app
-                    .tg
-                    .copy_message(&json!(uid), &json!(src_chat), src_msg)
-                    .await
-                {
-                    Ok(_) => {
-                        outcome = "sent";
-                        break;
-                    }
-                    Err(err) if err.retry_after.is_some() => {
-                        tokio::time::sleep(Duration::from_secs(
-                            err.retry_after.unwrap_or(1) + 1,
-                        ))
-                        .await;
-                    }
-                    Err(err) if err.status == 403 => {
-                        outcome = "blocked";
-                        break;
-                    }
-                    Err(err) => {
-                        log::warn!("Broadcast to {uid} failed: {err}");
-                        outcome = "failed";
-                        break;
-                    }
-                }
-            }
-            match outcome {
-                "sent" => sent += 1,
-                "blocked" => {
-                    blocked += 1;
-                    app.db.set_active(uid, false);
-                }
-                _ => failed += 1,
-            }
-            tokio::time::sleep(delay).await;
-        }
-        format!(
-            "📣 <b>Broadcast finished</b>\n\n✅ Delivered: <b>{sent}</b>\n🚫 Blocked the bot: <b>{blocked}</b>\n⚠️ Failed: <b>{failed}</b>"
+/// Continue a paused job from the last delivered user id.
+async fn resume_broadcast(ctx: &Ctx) {
+    let app = ctx.app.clone();
+    let Some(mut job) = app.db.broadcast_job() else {
+        edit(ctx, "Nothing to resume.", Some(&back_keyboard())).await;
+        return;
+    };
+    let Some(broadcast_guard) = app.try_begin_broadcast() else {
+        edit(
+            ctx,
+            "⏳ Another broadcast is still running.",
+            Some(&back_keyboard()),
         )
-    }
+        .await;
+        return;
+    };
+    app.clear_broadcast_pause();
+    job.status = Db::BROADCAST_RUNNING.to_string();
+    app.db.save_broadcast_job(&job);
+    edit(
+        ctx,
+        "▶️ Broadcast resumed… you will get a report when it finishes.",
+        None,
+    )
     .await;
-    report = result;
+    tokio::spawn(async move {
+        let _guard = broadcast_guard;
+        run_broadcast(app, job).await;
+    });
+}
+
+/// Send the job's message to every remaining target, saving progress after each
+/// one so a pause, crash or restart continues instead of restarting the send.
+pub async fn run_broadcast(app: SharedApp, mut job: BroadcastJob) {
+    let delay = Duration::from_secs_f64(1.0 / app.settings.broadcast_rate.max(1.0));
+    let targets = app.db.broadcast_targets_after(job.cursor);
+    let mut paused = false;
+    for uid in targets {
+        if app.broadcast_pause_requested() {
+            paused = true;
+            break;
+        }
+        let mut outcome = "failed";
+        for _ in 0..3 {
+            match app
+                .tg
+                .copy_message(&json!(uid), &json!(job.src_chat), job.src_msg)
+                .await
+            {
+                Ok(_) => {
+                    outcome = "sent";
+                    break;
+                }
+                Err(err) if err.retry_after.is_some() => {
+                    tokio::time::sleep(Duration::from_secs(err.retry_after.unwrap_or(1) + 1)).await;
+                }
+                Err(err) if err.status == 403 => {
+                    outcome = "blocked";
+                    break;
+                }
+                Err(err) => {
+                    log::warn!("Broadcast to {uid} failed: {err}");
+                    outcome = "failed";
+                    break;
+                }
+            }
+        }
+        match outcome {
+            "sent" => job.sent += 1,
+            "blocked" => {
+                job.blocked += 1;
+                app.db.set_active(uid, false);
+            }
+            _ => job.failed += 1,
+        }
+        job.cursor = uid;
+        app.db.save_broadcast_job(&job);
+        tokio::time::sleep(delay).await;
+    }
+    let markup = if paused {
+        job.status = Db::BROADCAST_PAUSED.to_string();
+        app.db.save_broadcast_job(&job);
+        app.clear_broadcast_pause();
+        log::info!(
+            "Broadcast paused at user {} ({} sent, {} blocked, {} failed)",
+            job.cursor,
+            job.sent,
+            job.blocked,
+            job.failed
+        );
+        with_broadcast_controls(back_keyboard(), Db::BROADCAST_PAUSED)
+    } else {
+        app.db.clear_broadcast_job();
+        back_keyboard()
+    };
+    let title = if paused {
+        "⏸ <b>Broadcast paused</b>"
+    } else {
+        "📣 <b>Broadcast finished</b>"
+    };
+    let report = format!(
+        "{title}\n\n✅ Delivered: <b>{}</b>\n🚫 Blocked the bot: <b>{}</b>\n⚠️ Failed: <b>{}</b>",
+        job.sent, job.blocked, job.failed
+    );
     let _ = app
         .tg
-        .send_message(&json!(admin_chat), &report, Some(&back_keyboard()))
+        .send_message(&json!(job.admin_chat), &report, Some(&markup))
         .await;
 }
 
