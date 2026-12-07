@@ -113,6 +113,17 @@ fn get_i64(value: &Value, key: &str) -> i64 {
 }
 
 pub async fn handle_update(app: SharedApp, update: Value) {
+    // Lightweight structured trace so a single user's update can be followed
+    // through the logs without dumping the whole payload.
+    let update_id = update.get("update_id").and_then(|v| v.as_i64());
+    let kind = if update.get("callback_query").is_some() {
+        "callback"
+    } else if update.get("message").is_some() {
+        "message"
+    } else {
+        "other"
+    };
+    log::info!("update_id={:?} kind={}", update_id, kind);
     if let Some(query) = update.get("callback_query") {
         let Some(from) = query.get("from") else {
             return;
