@@ -171,10 +171,12 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
+        .route("/api/bots/menu", get(tenant_menu).post(save_tenant_menu))
         .route("/api/bots/orders", get(tenant_orders))
         .route("/api/bots/connect", post(connect_tenant_bot))
         .route("/api/bots/channel", post(connect_tenant_channel))
         .route("/api/admin/tenants", get(admin_tenant_bots))
+        .route("/api/admin/tenants/action", post(admin_tenant_bot_action))
         .route("/api/number", post(request_number))
         .route("/api/number/release", post(release_number))
         .route(
@@ -331,6 +333,50 @@ async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl I
         StatusCode::OK,
         json!({"ok": true, "bots": app.db.tenant_bots_for_owner(session.row.id)}),
     )
+}
+
+/// Read the caller's own customer-bot menu configuration.
+async fn tenant_menu(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if app.db.tenant_bots_for_owner(session.row.id).is_empty() {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "Connect a customer bot before editing its menu."}),
+        );
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "menu": app.db.tenant_menu_for_owner(session.row.id)}),
+    )
+}
+
+/// Update safe display labels only; action callback identifiers are never user supplied.
+async fn save_tenant_menu(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let menu = payload.get("menu").unwrap_or(&payload);
+    match app.db.save_tenant_menu(session.row.id, menu) {
+        Ok(saved) => json_response(StatusCode::OK, json!({"ok": true, "menu": saved})),
+        Err(error) => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": error}),
+        ),
+    }
 }
 
 /// Tenant owners can see order metadata for their own bots, but never OTP contents.
@@ -648,6 +694,159 @@ async fn admin_tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> 
         StatusCode::OK,
         json!({"ok": true, "bots": app.db.all_tenant_bots()}),
     )
+}
+
+/// Platform-owner lifecycle controls for customer bot connections.
+async fn admin_tenant_bot_action(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Platform owner access required."}),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let bot_id = payload.get("bot_id").and_then(Value::as_i64).unwrap_or(0);
+    let action = payload.get("action").and_then(Value::as_str).unwrap_or("");
+    if bot_id <= 0 || !matches!(action, "enable" | "disable" | "revoke") {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid bot action."}),
+        );
+    }
+    let Some((_tenant_id, telegram_bot_id, current_status)) = app.db.tenant_bot_identity(bot_id)
+    else {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "Customer bot not found."}),
+        );
+    };
+
+    match action {
+        "disable" => {
+            if current_status == "revoked" {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "This connection has already been revoked."}),
+                );
+            }
+            if let Err(error) = app.db.set_tenant_bot_status_checked(bot_id, "disabled") {
+                log::error!("Could not disable customer bot {bot_id}: {error}");
+                return json_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    json!({"ok": false, "error": "Customer bot status could not be saved."}),
+                );
+            }
+            app.tenant_bot_clients
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&telegram_bot_id);
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "bot_id": bot_id, "status": "disabled"}),
+            )
+        }
+        "enable" => {
+            if current_status == "revoked" {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "Revoked connections cannot be re-enabled. The customer must connect the bot again."}),
+                );
+            }
+            if current_status != "disabled" {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "Only a disabled bot can be re-enabled."}),
+                );
+            }
+            if app
+                .tenant_bots_running
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains(&bot_id)
+            {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "The bot runtime is still stopping. Wait a few seconds, refresh, and enable it again."}),
+                );
+            }
+            let Some((saved_tenant_id, saved_bot_id, encrypted_token)) =
+                app.db.enable_tenant_bot(bot_id)
+            else {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "The bot state changed. Refresh and try again."}),
+                );
+            };
+            let token = match crate::secrets::decrypt_bot_token(
+                &app.settings.bot_token_encryption_key,
+                &encrypted_token,
+            ) {
+                Ok(value) => value,
+                Err(_) => {
+                    if let Err(status_error) = app.db.set_tenant_bot_status_checked(bot_id, "error") {
+                        log::error!("Could not mark customer bot {bot_id} as error: {status_error}");
+                    }
+                    return json_response(
+                        StatusCode::SERVICE_UNAVAILABLE,
+                        json!({"ok": false, "error": "Saved bot credentials could not be decrypted. Reconnect the bot."}),
+                    );
+                }
+            };
+            let bot = match crate::api::Tg::new_with_base(
+                token,
+                app.settings.telegram_api_base.clone(),
+            )
+            .await
+            {
+                Ok(bot) if bot.id == saved_bot_id => bot,
+                _ => {
+                    app.db.set_tenant_bot_status(bot_id, "error");
+                    return json_response(
+                        StatusCode::BAD_GATEWAY,
+                        json!({"ok": false, "error": "Telegram could not verify the saved bot. Reconnect it in My bots."}),
+                    );
+                }
+            };
+            crate::tenant_runtime::start(app.clone(), bot_id, saved_tenant_id, bot);
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "bot_id": bot_id, "status": "runtime_starting"}),
+            )
+        }
+        "revoke" => {
+            let Some(revoked_bot_id) = app.db.revoke_tenant_bot(bot_id) else {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "This connection has already been revoked."}),
+                );
+            };
+            app.tenant_bot_clients
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(&revoked_bot_id);
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "bot_id": bot_id, "status": "revoked", "cancelled_orders": true}),
+            )
+        }
+        _ => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Unsupported action."}),
+        ),
+    }
 }
 
 async fn request_number(
