@@ -101,3 +101,11 @@ scripts/e2e.sh    # بیلد release + smoke پنل ادمین + بررسی /hea
 ## نکتهٔ امنیتی
 
 توکن ربات، کلید API و `KSI_WEBHOOK_SECRET` را هرگز در کد یا GitHub ننویسید. اگر توکن فاش شد، در BotFather با `/revoke` توکن جدید بگیرید.
+
+## Customer-owned bot onboarding (feature branch)
+
+The multi-tenant onboarding foundation is being developed on `feature/multitenant-bot-platform` and reviewed in [PR #23](https://github.com/muhammadelyasqanie1-sudo/PRO-PRO-BOT/pull/23).
+
+Before accepting customer BotFather tokens, configure `BOT_TOKEN_ENCRYPTION_KEY` as 64 hexadecimal characters (32 random bytes). Generate it in a trusted terminal with `openssl rand -hex 32`, store it only in Railway Variables, and keep it stable. Changing or losing this key prevents decryption of saved customer bot tokens.
+
+The current branch validates and stores customer bot tokens, and verifies that each customer's bot can post in its own OTP channel. These registrations are explicitly marked `connected_pending_runtime`: multi-bot update processing, tenant-aware user/order handling, and tenant-specific OTP routing are not yet complete. Do not advertise the customer bots as online until those components and their tests pass. See [docs/multi-tenant-platform.md](docs/multi-tenant-platform.md) for implementation status.
