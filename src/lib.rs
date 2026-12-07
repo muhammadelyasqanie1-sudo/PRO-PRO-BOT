@@ -14,4 +14,5 @@ pub mod otp_api;
 pub mod premium;
 pub mod secrets;
 pub mod telegram;
+pub mod tenant_runtime;
 pub mod ui;
