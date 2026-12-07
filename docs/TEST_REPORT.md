@@ -7,8 +7,8 @@ PR: [#29](https://github.com/muhammadelyasqanie1-sudo/PRO-PRO-BOT/pull/29)
 
 ## GitHub Actions — نتیجهٔ واقعی
 
-<badge>CI run: 47860764858</badge>
-<badge>Security run: 47860764845</badge>
+CI run: `47860764858`  
+Security run: `47860764845`
 
 | بررسی | نتیجه | شاهد |
 |---|---|---|
