@@ -359,6 +359,14 @@ fn default_layout() -> Layout {
         "callback",
         "adm:buttons",
     ));
+    admin_rows.push(b(
+        "adm_audit",
+        "📜 Audit log",
+        "📜 لاگ مدیریت",
+        "primary",
+        "callback",
+        "adm:audit",
+    ));
     let mut owner_rows: Vec<Button> = Vec::new();
     owner_rows.extend(pair(
         b(
@@ -1310,6 +1318,20 @@ pub fn init(db: &Db) {
     for menu in layout.menus.iter_mut() {
         if menu.builtin && matches!(menu.id.as_str(), "main" | "wallet") {
             menu.kind = "inline".into();
+        }
+        // Added after the audit log shipped, so upgraded layouts get it too.
+        if menu.builtin
+            && menu.id == "admin_home"
+            && !menu.buttons.iter().any(|button| button.key == "adm_audit")
+        {
+            menu.buttons.push(b(
+                "adm_audit",
+                "📜 Audit log",
+                "📜 لاگ مدیریت",
+                "primary",
+                "callback",
+                "adm:audit",
+            ));
         }
         if menu.builtin && menu.id == "refer" {
             if let Some(back) = menu

@@ -46,6 +46,14 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     data       TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS audit_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id   INTEGER NOT NULL,
+    action     TEXT NOT NULL,
+    detail     TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_actor ON audit_log(actor_id, id DESC);
 CREATE TABLE IF NOT EXISTS phone_numbers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service TEXT NOT NULL,
@@ -202,6 +210,14 @@ pub struct LedgerEntry {
     pub delta: i64,
     pub reason: String,
     pub actor_id: Option<i64>,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct AuditEntry {
+    pub actor_id: i64,
+    pub action: String,
+    pub detail: String,
     pub created_at: String,
 }
 
@@ -1217,6 +1233,44 @@ impl Db {
              ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
             params![user_id, data, now_iso()],
         );
+    }
+
+    // ---------- admin audit log ----------
+    pub const AUDIT_KEEP: i64 = 2000;
+
+    /// Record an admin action, keeping only the newest `AUDIT_KEEP` rows.
+    pub fn log_action(&self, actor_id: i64, action: &str, detail: &str) {
+        let action: String = action.trim().chars().take(80).collect();
+        let detail: String = detail.trim().chars().take(200).collect();
+        self.exec(
+            "INSERT INTO audit_log(actor_id,action,detail,created_at) VALUES(?,?,?,?)",
+            params![actor_id, action, detail, now_iso()],
+        );
+        self.prune_audit(Db::AUDIT_KEEP);
+    }
+
+    /// Drop everything but the newest `keep` entries and report how many went.
+    pub fn prune_audit(&self, keep: i64) -> usize {
+        let keep = keep.max(1);
+        self.exec(
+            "DELETE FROM audit_log WHERE id <= (SELECT MAX(id) FROM audit_log) - ?",
+            params![keep],
+        )
+    }
+
+    pub fn recent_audit(&self, limit: i64) -> Vec<AuditEntry> {
+        self.all(
+            "SELECT actor_id, action, detail, created_at FROM audit_log ORDER BY id DESC LIMIT ?",
+            params![limit.clamp(1, 100)],
+            |r| {
+                Ok(AuditEntry {
+                    actor_id: r.get(0)?,
+                    action: r.get(1)?,
+                    detail: r.get(2)?,
+                    created_at: r.get(3)?,
+                })
+            },
+        )
     }
 
     pub fn delete_user_session(&self, user_id: i64) {

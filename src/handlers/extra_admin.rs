@@ -96,6 +96,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         .await;
         return;
     }
+    if action != "api_keys" {
+        ctx.app
+            .db
+            .log_action(ctx.user_id, &format!("adm:{action}"), arg);
+    }
     let app = &ctx.app;
 
     match action {

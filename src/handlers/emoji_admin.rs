@@ -100,6 +100,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
         ctx.answer(None, false).await;
         return;
     }
+    if action != "pe" {
+        ctx.app
+            .db
+            .log_action(ctx.user_id, &format!("adm:{action}"), "");
+    }
     // pe_auto answers with an alert once the auto-fill has finished.
     if action != "pe_auto" {
         ctx.answer(None, false).await;

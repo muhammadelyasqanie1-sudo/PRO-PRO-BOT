@@ -74,6 +74,27 @@ async fn render_panel(ctx: &Ctx) -> (String, Value) {
     (text, admin_panel_keyboard(maintenance, ctx.is_owner()))
 }
 
+/// Screens that only read state; logging them would drown the audit trail.
+const AUDIT_READ_ONLY: &[&str] = &[
+    "home",
+    "stats",
+    "num_stock",
+    "channels",
+    "admins",
+    "services",
+    "countries",
+    "provider_pending",
+    "provider_review",
+    "api_keys",
+    "audit",
+    "buttons",
+    "user_info",
+];
+
+fn audit_action(action: &str) -> bool {
+    !AUDIT_READ_ONLY.contains(&action)
+}
+
 async fn edit(ctx: &Ctx, text: &str, markup: Option<&Value>) {
     if let Err(err) = ctx
         .app
@@ -116,6 +137,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         return;
     }
     ctx.answer(None, false).await;
+    if audit_action(action) {
+        ctx.app
+            .db
+            .log_action(ctx.user_id, &format!("adm:{action}"), arg);
+    }
     let app = &ctx.app;
     let db = &app.db;
     let owner = ctx.is_owner();
@@ -689,6 +715,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "num_stock" => show_number_stock(ctx, owner).await,
+        "audit" => show_audit_log(ctx).await,
         "num_ttl" => {
             let current = db.number_ttl_minutes();
             db.set_number_ttl_minutes(ttl_next(current));
@@ -789,6 +816,40 @@ fn ttl_next(minutes: i64) -> i64 {
         .position(|step| *step == minutes)
         .map(|index| TTL_STEPS[(index + 1) % TTL_STEPS.len()])
         .unwrap_or(crate::db::Db::DEFAULT_TTL_MINUTES)
+}
+
+async fn show_audit_log(ctx: &Ctx) {
+    let entries = ctx.app.db.recent_audit(20);
+    let mut lines = vec!["📜 <b>Audit log / لاگ مدیریت</b>".to_string()];
+    if entries.is_empty() {
+        lines.push("<i>No admin actions recorded yet. / هنوز اقدامی ثبت نشده است.</i>".into());
+    }
+    for entry in &entries {
+        let when = entry
+            .created_at
+            .get(..16)
+            .unwrap_or(&entry.created_at)
+            .replace('T', " ");
+        let detail = if entry.detail.is_empty() {
+            String::new()
+        } else {
+            format!(" · <code>{}</code>", esc(&entry.detail))
+        };
+        lines.push(format!(
+            "<code>{when}</code> · <code>{}</code> · {}{detail}",
+            entry.actor_id,
+            esc(&entry.action)
+        ));
+    }
+    edit(
+        ctx,
+        &lines.join("\n"),
+        Some(&json!({"inline_keyboard": [
+            [crate::keyboards::btn("📊 Stats", "adm:stats")],
+            [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]
+        ]})),
+    )
+    .await;
 }
 
 async fn show_number_stock(ctx: &Ctx, owner: bool) {
@@ -927,6 +988,11 @@ async fn show_admins(ctx: &Ctx) {
 }
 
 pub async fn handle_state(ctx: &Ctx, state: &str) {
+    // Record the flow without its content: these states carry pasted numbers,
+    // API keys and broadcast text.
+    ctx.app
+        .db
+        .log_action(ctx.user_id, &format!("state:{state}"), "");
     if state.starts_with("pe") {
         crate::handlers::emoji_admin::handle_state(ctx, state).await;
         return;

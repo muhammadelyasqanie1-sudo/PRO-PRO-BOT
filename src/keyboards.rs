@@ -342,6 +342,7 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
             btn("🌍 Countries", "adm:countries"),
             btn("📥 Provider review", "adm:provider_pending"),
         ],
+        vec![btn("📜 Audit log", "adm:audit")],
     ];
     if owner {
         rows.push(vec![

@@ -632,6 +632,19 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
     );
     db.set_number_ttl_minutes(20);
 
+    // Mutating admin actions are recorded and the audit screen shows them.
+    let before = fake.len();
+    telegram::handle_update(app.clone(), callback_update(OWNER, "adm:audit")).await;
+    let text = last_edit_text(&fake.since(before));
+    assert!(
+        text.contains("Audit log"),
+        "the audit screen has no title: {text}"
+    );
+    assert!(
+        text.contains("adm:num_ttl"),
+        "the audit screen lost an earlier admin action: {text}"
+    );
+
     // Wizard state must survive losing the in-memory session cache, otherwise
     // a restart drops an admin halfway through adding numbers.
     let mut session = app.session(user);

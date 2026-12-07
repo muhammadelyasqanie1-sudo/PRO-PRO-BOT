@@ -472,6 +472,9 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
         return;
     }
     ctx.answer(None, false).await;
+    ctx.app
+        .db
+        .log_action(ctx.user_id, &format!("bm:{action}"), arg);
     // Any editor action cancels a pending text prompt.
     clear_state(ctx);
     let db = &ctx.app.db;

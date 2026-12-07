@@ -152,6 +152,33 @@ fn assigned_numbers_return_to_stock() {
 }
 
 #[test]
+fn admin_actions_land_in_the_audit_log() {
+    let (_dir, db) = temp_db();
+    assert!(db.recent_audit(10).is_empty());
+
+    db.log_action(1, "adm:num_del", "5");
+    db.log_action(2, "state:num_add_number", "");
+    let entries = db.recent_audit(10);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].action, "state:num_add_number", "newest first");
+    assert_eq!(entries[0].actor_id, 2);
+    assert_eq!(entries[1].detail, "5");
+
+    for n in 0..5 {
+        db.log_action(1, "adm:maint", &n.to_string());
+    }
+    assert_eq!(db.prune_audit(2), 5);
+    let kept = db.recent_audit(10);
+    assert_eq!(kept.len(), 2);
+    assert_eq!(kept[0].detail, "4", "pruning kept the wrong rows");
+
+    db.log_action(1, &"x".repeat(500), &"y".repeat(500));
+    let long = db.recent_audit(1).remove(0);
+    assert_eq!(long.action.chars().count(), 80);
+    assert_eq!(long.detail.chars().count(), 200);
+}
+
+#[test]
 fn chat_sessions_round_trip() {
     let (_dir, db) = temp_db();
 
