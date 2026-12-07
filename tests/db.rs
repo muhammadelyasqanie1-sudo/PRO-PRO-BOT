@@ -514,3 +514,30 @@ fn concurrent_retries_share_one_number_allocation_result() {
     assert_eq!(results[0].len(), 1);
     assert_eq!(db.assigned_count(), 1);
 }
+
+#[test]
+fn points_transfer_replay_never_moves_balance_twice() {
+    let (_dir, db) = temp_db();
+    db.touch_user(501, "Sender", "sender", None);
+    db.touch_user(502, "Recipient", "recipient", None);
+    assert!(db.adjust_points(501, 50, "test_funding", Some(501)));
+
+    assert!(db
+        .transfer_points_idempotent(501, 502, 30, "bot:1:update:900", "502:30")
+        .expect("first transfer"));
+    assert!(db
+        .transfer_points_idempotent(501, 502, 30, "bot:1:update:900", "502:30")
+        .expect("transfer replay"));
+    assert_eq!(db.get_user(501).unwrap().points, 20);
+    assert_eq!(db.get_user(502).unwrap().points, 30);
+    assert_eq!(
+        db.points_history(501, 20)
+            .iter()
+            .filter(|entry| entry.reason == "transfer_to:502")
+            .count(),
+        1
+    );
+    assert!(db
+        .transfer_points_idempotent(501, 502, 25, "bot:1:update:900", "502:25")
+        .is_err());
+}
