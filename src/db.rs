@@ -142,11 +142,12 @@ CREATE TABLE IF NOT EXISTS tenant_orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
     telegram_user_id INTEGER NOT NULL,
-    phone_number_id INTEGER NOT NULL UNIQUE REFERENCES phone_numbers(id),
+    phone_number_id INTEGER NOT NULL REFERENCES phone_numbers(id),
     status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT NOT NULL,
     completed_at TEXT
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tenant_orders_active_number ON tenant_orders(phone_number_id) WHERE status='active';
 CREATE INDEX IF NOT EXISTS idx_tenant_orders_tenant ON tenant_orders(tenant_id, status, id DESC);
 
 CREATE TABLE IF NOT EXISTS otp_messages (
@@ -861,22 +862,47 @@ impl Db {
     /// Give one of a user's numbers back to stock. Numbers owned by somebody
     /// else (or already released) are left alone.
     pub fn release_number(&self, number_id: i64, user_id: i64) -> bool {
-        self.exec(
-            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return false,
+        };
+        let changed = tx.execute(
+            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
              WHERE id=? AND status='assigned' AND assigned_user_id=?",
             params![number_id, user_id],
-        ) == 1
+        ).unwrap_or(0);
+        if changed != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+        let _ = tx.execute(
+            "UPDATE tenant_orders SET status='released',completed_at=? WHERE phone_number_id=? AND telegram_user_id=? AND status='active'",
+            params![now_iso(), number_id, user_id],
+        );
+        tx.commit().is_ok()
     }
 
-    /// Release every number assigned before `cutoff` (RFC 3339).
+    /// Release every number assigned before the supplied RFC 3339 cutoff.
     pub fn release_assigned_before(&self, cutoff: &str) -> usize {
-        self.exec(
-            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
-             WHERE status='assigned' AND COALESCE(assigned_at, created_at) < ?",
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return 0,
+        };
+        let now = now_iso();
+        let _ = tx.execute(
+            "UPDATE tenant_orders SET status='expired',completed_at=? WHERE status='active' AND phone_number_id IN \
+             (SELECT id FROM phone_numbers WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?)",
+            params![now, cutoff],
+        );
+        let changed = tx.execute(
+            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
+             WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?",
             params![cutoff],
-        )
+        ).unwrap_or(0);
+        if tx.commit().is_ok() { changed } else { 0 }
     }
-
     /// Release assignments older than `ttl_minutes`. `0` disables expiry.
     pub fn release_expired_numbers(&self, ttl_minutes: i64) -> usize {
         if ttl_minutes <= 0 {
