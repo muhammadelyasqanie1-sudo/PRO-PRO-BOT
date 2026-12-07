@@ -47,6 +47,15 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version    INTEGER PRIMARY KEY,
     applied_at TEXT    NOT NULL
 );
+CREATE TABLE IF NOT EXISTS operation_idempotency (
+    user_id INTEGER NOT NULL,
+    operation TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(user_id, operation, idempotency_key)
+);
 CREATE TABLE IF NOT EXISTS telegram_update_cursors (
     bot_id         INTEGER PRIMARY KEY,
     last_update_id INTEGER NOT NULL,
@@ -912,6 +921,79 @@ impl Db {
              WHERE id=? AND status='available'",
             params![user_id, now_iso(), number_id],
         ) == 1
+    }
+
+    pub fn idempotent_number_result(&self, user_id: i64, operation: &str, key: &str, request_hash: &str) -> Result<Option<Vec<Value>>, String> {
+        let conn = self.lock();
+        let existing: Option<(String, String)> = conn.query_row(
+            "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation=? AND idempotency_key=?",
+            params![user_id, operation, key],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional().map_err(|e| e.to_string())?;
+        match existing {
+            Some((stored_hash, response)) if stored_hash == request_hash => serde_json::from_str(&response).map(Some).map_err(|e| e.to_string()),
+            Some(_) => Err("This idempotency key was already used for a different request.".into()),
+            None => Ok(None),
+        }
+    }
+
+    pub fn assign_phone_numbers_idempotent(&self, user_id: i64, service: &str, country: &str, key: &str, request_hash: &str, limit: usize) -> Result<Vec<Value>, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx.query_row(
+            "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='miniapp_number' AND idempotency_key=?",
+            params![user_id, key], |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional().map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash { return Err("This idempotency key was already used for a different request.".into()); }
+            return serde_json::from_str(&response).map_err(|e| e.to_string());
+        }
+        let ids: Vec<i64> = {
+            let mut st = tx.prepare("SELECT id FROM phone_numbers WHERE status='available' AND service=? AND country=? ORDER BY id DESC LIMIT ?").map_err(|e| e.to_string())?;
+            let rows = st.query_map(params![service, country, limit as i64], |r| r.get(0)).map_err(|e| e.to_string())?;
+            rows.collect::<rusqlite::Result<Vec<i64>>>().map_err(|e| e.to_string())?
+        };
+        let mut assigned = Vec::new();
+        for id in ids {
+            if tx.execute("UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=NULL,assigned_at=? WHERE id=? AND status='available'", params![user_id, now_iso(), id]).map_err(|e| e.to_string())? != 1 { continue; }
+            let raw: String = tx.query_row("SELECT json_object('id',id,'service',service,'country',country,'number',number,'created_at',created_at) FROM phone_numbers WHERE id=?", params![id], |r| r.get(0)).map_err(|e| e.to_string())?;
+            assigned.push(serde_json::from_str::<Value>(&raw).map_err(|e| e.to_string())?);
+        }
+        if assigned.is_empty() { return Ok(assigned); }
+        let response = serde_json::to_string(&assigned).map_err(|e| e.to_string())?;
+        tx.execute("INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'miniapp_number',?,?,?,?)", params![user_id,key,request_hash,response,now_iso()]).map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(assigned)
+    }
+
+    pub fn assign_tenant_number_idempotent(&self, user_id: i64, tenant_id: i64, service: &str, country: &str, key: &str, request_hash: &str) -> Result<Option<Value>, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx.query_row(
+            "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='tenant_number' AND idempotency_key=?",
+            params![user_id,key], |r| Ok((r.get(0)?,r.get(1)?)),
+        ).optional().map_err(|e| e.to_string())?;
+        if let Some((stored_hash,response)) = existing {
+            if stored_hash != request_hash { return Err("This Telegram update key was already used for a different request.".into()); }
+            return serde_json::from_str(&response).map(Some).map_err(|e| e.to_string());
+        }
+        let active: i64 = tx.query_row("SELECT COUNT(*) FROM tenant_orders WHERE tenant_id=? AND telegram_user_id=? AND status='active'", params![tenant_id,user_id], |r| r.get(0)).map_err(|e| e.to_string())?;
+        if active >= 2 { return Ok(None); }
+        let ids: Vec<i64> = {
+            let mut st = tx.prepare("SELECT id FROM phone_numbers WHERE status='available' AND service=? AND country=? ORDER BY id DESC").map_err(|e| e.to_string())?;
+            let rows = st.query_map(params![service,country], |r| r.get(0)).map_err(|e| e.to_string())?;
+            rows.collect::<rusqlite::Result<Vec<i64>>>().map_err(|e| e.to_string())?
+        };
+        let Some(id) = ids.first().copied() else { return Ok(None); };
+        let now = now_iso();
+        if tx.execute("UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? WHERE id=? AND status='available'", params![user_id,tenant_id,now,id]).map_err(|e| e.to_string())? != 1 { return Ok(None); }
+        tx.execute("INSERT INTO tenant_orders(tenant_id,telegram_user_id,phone_number_id,status,created_at) VALUES(?,?,?,'active',?)", params![tenant_id,user_id,id,now]).map_err(|e| e.to_string())?;
+        let raw: String = tx.query_row("SELECT json_object('id',id,'service',service,'country',country,'number',number,'created_at',created_at) FROM phone_numbers WHERE id=?", params![id], |r| r.get(0)).map_err(|e| e.to_string())?;
+        let result: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        let response = serde_json::to_string(&result).map_err(|e| e.to_string())?;
+        tx.execute("INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'tenant_number',?,?,?,?)", params![user_id,key,request_hash,response,now]).map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Some(result))
     }
 
     pub fn delete_phone_number(&self, number_id: i64) -> usize {
@@ -2059,7 +2141,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 4;
+    pub const SCHEMA_VERSION: i64 = 5;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -2106,6 +2188,7 @@ impl Db {
                 | "tenant_users"
                 | "tenant_orders"
                 | "telegram_update_cursors"
+                | "operation_idempotency"
         ) {
             return 0;
         }
