@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -109,6 +109,8 @@ pub struct App {
     pub request_times: Mutex<HashMap<i64, Instant>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
+    /// Bot IDs whose tenant polling tasks are already running in this process.
+    pub tenant_bots_running: Mutex<HashSet<i64>>,
 }
 
 pub type SharedApp = Arc<App>;
@@ -126,6 +128,7 @@ impl App {
             request_times: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
+            tenant_bots_running: Mutex::new(HashSet::new()),
         }
     }
 
