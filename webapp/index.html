@@ -397,6 +397,14 @@ select.input{
       <div class="section-head"><h2 id="hStock">Stock by service</h2></div>
       <div class="card" id="stockList"><div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></div>
     </div>
+
+    <div class="section" data-owner-only hidden>
+      <div class="section-head">
+        <h2>Customer bots</h2>
+        <button class="link-btn" id="tenantAdminRefresh" type="button">Refresh</button>
+      </div>
+      <div class="card" id="tenantAdminBots"><div class="empty">Loading customer bots…</div></div>
+    </div>
   </section>
 
   <!-- ============ INVENTORY ============ -->
@@ -616,7 +624,7 @@ select.input{
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, isAdmin: false, isOwner: false, adminTenantBots: [] };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -886,6 +894,7 @@ select.input{
     return api("/api/me").then(function (res) {
       state.me = res.user;
       state.isAdmin = !!res.user.is_admin;
+      state.isOwner = !!res.user.is_owner;
       renderMe();
       return res.user;
     });
@@ -897,6 +906,29 @@ select.input{
       state.overview = res;
       renderMetrics();
       renderOverview();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function renderAdminTenantBots() {
+    var box = document.getElementById("tenantAdminBots");
+    if (!box) { return; }
+    var bots = state.adminTenantBots || [];
+    if (!bots.length) {
+      box.innerHTML = '<div class="empty">No customer bots have been registered yet.</div>';
+      return;
+    }
+    box.innerHTML = bots.map(function (bot) {
+      var channel = bot.channel_title ? esc(bot.channel_title) : "No channel connected";
+      var status = bot.status === "connected_pending_runtime" ? "Pending runtime" : esc(bot.status);
+      return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">Owner ' + num(bot.owner_user_id) + ' · Channel: ' + channel + '</div></div><span class="chip gold">' + status + '</span></div>';
+    }).join("");
+  }
+
+  function loadAdminTenantBots() {
+    if (!state.isOwner) { return Promise.resolve(); }
+    return api("/api/admin/tenants").then(function (res) {
+      state.adminTenantBots = res.bots || [];
+      renderAdminTenantBots();
     }).catch(function (err) { toast(err.message, "err"); });
   }
 
@@ -927,6 +959,10 @@ select.input{
     return loadMe().then(function () {
       var jobs = [loadCatalog(), loadSessions()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
+      if (state.isOwner) {
+        document.querySelectorAll("[data-owner-only]").forEach(function (el) { el.hidden = false; });
+        jobs.push(loadAdminTenantBots());
+      }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
   }
