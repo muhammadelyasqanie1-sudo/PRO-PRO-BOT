@@ -337,7 +337,7 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
             WHEN lower(OLD.service) = 'any service'
             BEGIN
                 SELECT RAISE(ABORT, 'forced migration failure');
-            END;"
+            END;",
         )
         .expect("create legacy schema and deliberate migration failure");
     }
@@ -353,21 +353,22 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
         let mut statement = conn
             .prepare(&format!("PRAGMA table_info({table})"))
             .expect("table info");
-        statement
+        let columns = statement
             .query_map([], |row| row.get::<_, String>(1))
-            .expect("columns")
-            .filter_map(Result::ok)
-            .any(|name| name == column)
+            .expect("columns");
+        columns.filter_map(Result::ok).any(|name| name == column)
     }
     assert!(!has_column(&conn, "users", "points"));
     assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
     let version_rows: i64 = conn
         .query_row("SELECT COUNT(*) FROM schema_version", [], |row| row.get(0))
         .expect("schema version table exists");
-    assert_eq!(version_rows, 0, "failed migration must not stamp the schema");
+    assert_eq!(
+        version_rows, 0,
+        "failed migration must not stamp the schema"
+    );
     let number: String = conn
         .query_row("SELECT number FROM phone_numbers", [], |row| row.get(0))
         .expect("legacy number must remain");
     assert_eq!(number, "+12025550123");
 }
-
