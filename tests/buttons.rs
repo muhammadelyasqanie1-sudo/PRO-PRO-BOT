@@ -649,3 +649,41 @@ fn reply_text_resolution_respects_admin_and_owner_roles() {
     );
 }
 
+#[test]
+fn failed_layout_database_write_does_not_update_memory() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("layout-write-failure.db")).expect("open db");
+    buttons::init(&db);
+
+    let before_db = db.get_setting(buttons::SETTING_KEY, "");
+    let before_layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    db.raw_exec(
+        "CREATE TRIGGER reject_button_layout_update
+         BEFORE UPDATE ON settings
+         WHEN OLD.key='button_layout_v1'
+         BEGIN
+             SELECT RAISE(ABORT, 'forced layout persistence failure');
+         END;",
+    );
+
+    let mut candidate = buttons::snapshot();
+    let main = candidate
+        .menus
+        .iter_mut()
+        .find(|menu| menu.id == "main")
+        .expect("main menu");
+    main.en = "A new title that must not become visible".into();
+    let value = serde_json::to_value(candidate).expect("candidate json");
+
+    let error = buttons::replace_layout(&db, &value)
+        .expect_err("failed durable write must reject layout replacement");
+    assert!(error.contains("Cannot persist setting button_layout_v1"), "{error}");
+    assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
+    assert_eq!(
+        serde_json::to_value(buttons::snapshot()).expect("layout json after failure"),
+        before_layout,
+        "memory must not change when persistent storage rejects the write"
+    );
+}
+
