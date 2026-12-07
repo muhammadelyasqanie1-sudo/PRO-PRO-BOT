@@ -43,15 +43,20 @@ fn parse_index(value: &str) -> Option<usize> {
 
 fn update_button(db: &Db, menu_id: &str, index: usize, edit: impl FnOnce(&mut Button)) -> bool {
     let mut found = false;
-    buttons::mutate(db, |layout| {
+    match buttons::try_mutate(db, |layout| {
         if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
             if let Some(button) = menu.buttons.get_mut(index) {
                 edit(button);
                 found = true;
             }
         }
-    });
-    found
+    }) {
+        Ok(_) => found,
+        Err(error) => {
+            log::warn!("Rejected button edit in menu {menu_id}: {error}");
+            false
+        }
+    }
 }
 
 pub async fn open_root(ctx: &Ctx) {
@@ -694,7 +699,7 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             }
         }
         "kind" => {
-            buttons::mutate(db, |layout| {
+            if let Err(error) = buttons::try_mutate(db, |layout| {
                 if let Some(menu) = buttons::find_menu_mut(layout, arg) {
                     menu.kind = if menu.kind == "reply" {
                         "inline".into()
@@ -702,14 +707,20 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                         "reply".into()
                     };
                 }
-            });
+            }) {
+                ctx.reply(&format!(
+                    "Cannot change this keyboard type: {}. Convert its buttons to text/menu actions first.",
+                    crate::ui::html_escape(&error)
+                ))
+                .await;
+            }
             show_menu(ctx, arg).await;
         }
         "parent" => parent_picker(ctx, arg).await,
         "setparent" => {
             let values = parts(arg);
             if values.len() == 2 {
-                buttons::mutate(db, |layout| {
+                if let Err(error) = buttons::try_mutate(db, |layout| {
                     if let Some(menu) = buttons::find_menu_mut(layout, values[0]) {
                         menu.parent = if values[1] == "none" {
                             String::new()
@@ -717,7 +728,13 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             values[1].to_string()
                         };
                     }
-                });
+                }) {
+                    ctx.reply(&format!(
+                        "Parent was not changed: {}",
+                        crate::ui::html_escape(&error)
+                    ))
+                    .await;
+                }
                 show_menu(ctx, values[0]).await;
             }
         }
@@ -899,7 +916,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         let value: String = text.chars().take(60).collect();
         let mut done = false;
-        buttons::mutate(db, |layout| {
+        let result = buttons::try_mutate(db, |layout| {
             if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
                 if field == "dr" {
                     menu.dr = value;
@@ -909,6 +926,11 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                 done = true;
             }
         });
+        if let Err(error) = result {
+            ctx.reply(&format!("Menu title was not saved: {}", crate::ui::html_escape(&error)))
+                .await;
+            return;
+        }
         clear_state(ctx);
         if done {
             show_menu(ctx, menu_id).await;
