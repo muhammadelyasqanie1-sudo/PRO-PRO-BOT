@@ -1633,7 +1633,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
     }
     let count: usize = layout.menus.iter().map(|m| m.buttons.len()).sum();
     let text = serde_json::to_string(&layout).map_err(|e| e.to_string())?;
-    db.set_setting(SETTING_KEY, &text);
+    db.set_setting_checked(SETTING_KEY, &text)?;
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
     Ok(count)
 }
