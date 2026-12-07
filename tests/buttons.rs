@@ -507,3 +507,61 @@ fn mini_app_editor_cannot_remove_a_builtin_menu() {
         "rejected layout must not change the in-memory layout"
     );
 }
+
+#[test]
+fn reply_menus_reject_non_text_actions_without_changing_the_layout() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("reply-actions.db")).expect("open db");
+    buttons::init(&db);
+
+    let before_db = db.get_setting(buttons::SETTING_KEY, "");
+    let before_layout = buttons::snapshot();
+
+    let error = buttons::try_mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        main.kind = "reply".into();
+        main.buttons[0].action = "callback".into();
+        main.buttons[0].value = "adm:home".into();
+    })
+    .expect_err("reply keyboard cannot execute callback actions");
+
+    assert!(error.contains("Reply menu main can only contain text/menu actions"), "{error}");
+    assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
+    let after_layout = buttons::snapshot();
+    let main = after_layout
+        .menus
+        .iter()
+        .find(|menu| menu.id == "main")
+        .expect("main menu remains");
+    assert_eq!(main.kind, "inline");
+    assert_eq!(
+        serde_json::to_value(after_layout).unwrap(),
+        serde_json::to_value(before_layout).unwrap()
+    );
+}
+
+#[test]
+fn text_actions_must_resolve_to_a_real_handler_or_menu() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("text-actions.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    let main = layout["menus"]
+        .as_array_mut()
+        .expect("menus")
+        .iter_mut()
+        .find(|menu| menu["id"] == "main")
+        .expect("main menu");
+    main["buttons"][0]["value"] = serde_json::json!("not_a_registered_action");
+
+    let error = buttons::replace_layout(&db, &layout).expect_err("unknown action must be rejected");
+    assert!(error.contains("has no registered text action"), "{error}");
+}
+
