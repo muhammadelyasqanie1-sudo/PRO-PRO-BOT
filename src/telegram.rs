@@ -14,6 +14,7 @@ use crate::ui::html_escape;
 pub struct Ctx {
     pub app: SharedApp,
     pub user_id: i64,
+    pub update_id: i64,
     pub chat_id: i64,
     pub first_name: String,
     pub username: String,
@@ -143,6 +144,7 @@ pub async fn handle_update(app: SharedApp, update: Value) {
         let ctx = Ctx {
             app: app.clone(),
             user_id: get_i64(from, "id"),
+            update_id: update_id.unwrap_or(0),
             chat_id: get_i64(&chat, "id"),
             first_name: from
                 .get("first_name")
@@ -213,6 +215,7 @@ pub async fn handle_update(app: SharedApp, update: Value) {
     let ctx = Ctx {
         app: app.clone(),
         user_id: get_i64(from, "id"),
+        update_id: update_id.unwrap_or(0),
         chat_id: get_i64(chat, "id"),
         first_name: from
             .get("first_name")

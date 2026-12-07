@@ -47,6 +47,20 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version    INTEGER PRIMARY KEY,
     applied_at TEXT    NOT NULL
 );
+CREATE TABLE IF NOT EXISTS operation_idempotency (
+    user_id INTEGER NOT NULL,
+    operation TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(user_id, operation, idempotency_key)
+);
+CREATE TABLE IF NOT EXISTS telegram_update_cursors (
+    bot_id         INTEGER PRIMARY KEY,
+    last_update_id INTEGER NOT NULL,
+    updated_at     TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS user_sessions (
     user_id    INTEGER PRIMARY KEY,
     data       TEXT NOT NULL,
@@ -536,37 +550,69 @@ impl Db {
     ) -> (Option<User>, bool, bool) {
         let now = now_iso();
         let name: String = first_name.chars().take(128).collect();
-        if self.get_user(id).is_some() {
-            self.exec(
-                "UPDATE users SET first_name = ?, username = ?, last_seen = ?, is_active = 1 WHERE id = ?",
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return (None, false, false),
+        };
+        let existing = tx
+            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |r| {
+                r.get::<_, i64>(0)
+            })
+            .optional()
+            .ok()
+            .flatten()
+            .is_some();
+        if existing {
+            let _ = tx.execute(
+                "UPDATE users SET first_name=?, username=?, last_seen=?, is_active=1 WHERE id=?",
                 params![name, username, now, id],
             );
+            if tx.commit().is_err() {
+                return (None, false, false);
+            }
+            drop(conn);
             return (self.get_user(id), false, false);
         }
-        let mut ref_id: Option<i64> = None;
-        if let Some(r) = referrer_id {
-            if r != id && self.get_user(r).is_some() {
-                ref_id = Some(r);
+
+        let ref_id = referrer_id.filter(|r| *r != id).filter(|r| {
+            tx.query_row("SELECT 1 FROM users WHERE id=?", params![r], |row| {
+                row.get::<_, i64>(0)
+            })
+            .optional()
+            .ok()
+            .flatten()
+            .is_some()
+        });
+        let inserted = tx.execute(
+            "INSERT OR IGNORE INTO users(id,first_name,username,referrer_id,joined_at,last_seen) VALUES(?,?,?,?,?,?)",
+            params![id, name, username, ref_id, now, now],
+        ).unwrap_or(0);
+        if inserted == 1 {
+            if let Some(referrer) = ref_id {
+                let rewarded = tx
+                    .execute(
+                        "UPDATE users SET referrals=referrals+1, points=points+10 WHERE id=?",
+                        params![referrer],
+                    )
+                    .unwrap_or(0);
+                if rewarded == 1 {
+                    let _ = tx.execute(
+                        "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
+                        params![referrer, id, now],
+                    );
+                }
             }
         }
-        let conn = self.lock();
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO users (id, first_name, username, referrer_id, joined_at, last_seen) \
-             VALUES (?, ?, ?, ?, ?, ?)",
-            params![id, name, username, ref_id, now, now],
-        );
-        if let Some(r) = ref_id {
-            let _ = conn.execute(
-                "UPDATE users SET referrals = referrals + 1, points = points + 10 WHERE id = ?",
-                params![r],
-            );
-            let _ = conn.execute(
-                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
-                params![r, id, now],
-            );
+        if tx.commit().is_err() {
+            return (None, false, false);
         }
         drop(conn);
-        (self.get_user(id), true, ref_id.is_some())
+        (
+            self.get_user(id),
+            inserted == 1,
+            inserted == 1 && ref_id.is_some(),
+        )
     }
 
     pub fn set_lang(&self, user_id: i64, lang: &str) {
@@ -883,6 +929,201 @@ impl Db {
              WHERE id=? AND status='available'",
             params![user_id, now_iso(), number_id],
         ) == 1
+    }
+
+    pub fn idempotent_number_result(
+        &self,
+        user_id: i64,
+        operation: &str,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<Option<Vec<Value>>, String> {
+        let conn = self.lock();
+        let existing: Option<(String, String)> = conn
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation=? AND idempotency_key=?",
+                params![user_id, operation, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        match existing {
+            Some((stored_hash, response)) if stored_hash == request_hash => {
+                serde_json::from_str(&response)
+                    .map(Some)
+                    .map_err(|e| e.to_string())
+            }
+            Some(_) => Err("This idempotency key was already used for a different request.".into()),
+            None => Ok(None),
+        }
+    }
+
+    pub fn assign_phone_numbers_idempotent(
+        &self,
+        user_id: i64,
+        operation: &str,
+        service: &str,
+        country: &str,
+        key: &str,
+        request_hash: &str,
+        limit: usize,
+    ) -> Result<Vec<Value>, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation=? AND idempotency_key=?",
+                params![user_id, operation, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash {
+                return Err(
+                    "This idempotency key was already used for a different request.".into(),
+                );
+            }
+            return serde_json::from_str(&response).map_err(|e| e.to_string());
+        }
+
+        let ids: Vec<i64> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT id FROM phone_numbers WHERE status='available' AND service=? AND country=? ORDER BY id DESC LIMIT ?",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = statement
+                .query_map(params![service, country, limit as i64], |r| r.get(0))
+                .map_err(|e| e.to_string())?;
+            rows.collect::<rusqlite::Result<Vec<i64>>>()
+                .map_err(|e| e.to_string())?
+        };
+
+        let mut assigned = Vec::new();
+        for id in ids {
+            let changed = tx
+                .execute(
+                    "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=NULL,assigned_at=? WHERE id=? AND status='available'",
+                    params![user_id, now_iso(), id],
+                )
+                .map_err(|e| e.to_string())?;
+            if changed != 1 {
+                continue;
+            }
+            let raw: String = tx
+                .query_row(
+                    "SELECT json_object('id',id,'service',service,'country',country,'number',number,'created_at',created_at) FROM phone_numbers WHERE id=?",
+                    params![id],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            assigned.push(serde_json::from_str::<Value>(&raw).map_err(|e| e.to_string())?);
+        }
+        if assigned.is_empty() {
+            return Ok(assigned);
+        }
+
+        let response = serde_json::to_string(&assigned).map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,?,?,?,?,?)",
+            params![user_id, operation, key, request_hash, response, now_iso()],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(assigned)
+    }
+
+    pub fn assign_tenant_number_idempotent(
+        &self,
+        user_id: i64,
+        tenant_id: i64,
+        service: &str,
+        country: &str,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<Option<Value>, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='tenant_number' AND idempotency_key=?",
+                params![user_id, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash {
+                return Err(
+                    "This Telegram update key was already used for a different number request."
+                        .into(),
+                );
+            }
+            return serde_json::from_str(&response)
+                .map(Some)
+                .map_err(|e| e.to_string());
+        }
+
+        let active: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM tenant_orders WHERE tenant_id=? AND telegram_user_id=? AND status='active'",
+                params![tenant_id, user_id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if active >= 2 {
+            return Ok(None);
+        }
+
+        let ids: Vec<i64> = {
+            let mut statement = tx
+                .prepare(
+                    "SELECT id FROM phone_numbers WHERE status='available' AND service=? AND country=? ORDER BY id DESC",
+                )
+                .map_err(|e| e.to_string())?;
+            let rows = statement
+                .query_map(params![service, country], |r| r.get(0))
+                .map_err(|e| e.to_string())?;
+            rows.collect::<rusqlite::Result<Vec<i64>>>()
+                .map_err(|e| e.to_string())?
+        };
+        let Some(id) = ids.first().copied() else {
+            return Ok(None);
+        };
+
+        let now = now_iso();
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? WHERE id=? AND status='available'",
+                params![user_id, tenant_id, now, id],
+            )
+            .map_err(|e| e.to_string())?;
+        if changed != 1 {
+            return Ok(None);
+        }
+        tx.execute(
+            "INSERT INTO tenant_orders(tenant_id,telegram_user_id,phone_number_id,status,created_at) VALUES(?,?,?,'active',?)",
+            params![tenant_id, user_id, id, now],
+        )
+        .map_err(|e| e.to_string())?;
+
+        let raw: String = tx
+            .query_row(
+                "SELECT json_object('id',id,'service',service,'country',country,'number',number,'created_at',created_at) FROM phone_numbers WHERE id=?",
+                params![id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        let result: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        let response = serde_json::to_string(&result).map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'tenant_number',?,?,?,?)",
+            params![user_id, key, request_hash, response, now],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Some(result))
     }
 
     pub fn delete_phone_number(&self, number_id: i64) -> usize {
@@ -1415,7 +1656,8 @@ impl Db {
             "SELECT 1 FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
             params![tenant_id, user_id],
             |r| r.get::<_, i64>(0),
-        ).is_some()
+        )
+        .is_some()
     }
 
     pub fn tenant_user_info(&self, tenant_id: i64, user_id: i64) -> Option<Value> {
@@ -2032,38 +2274,82 @@ impl Db {
     }
 
     pub fn claim_daily_points(&self, user_id: i64, amount: i64) -> (bool, i64) {
-        let Some(user) = self.get_user(user_id) else {
-            return (false, 0);
-        };
-        if user.is_banned {
-            return (false, user.points);
+        if amount <= 0 || amount > 1_000_000_000 {
+            return (false, self.get_user(user_id).map(|u| u.points).unwrap_or(0));
         }
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let key = format!("daily_points:{user_id}");
-        if self.get_setting(&key, "") == today {
-            return (false, user.points);
-        }
         let now = now_iso();
-        let conn = self.lock();
-        let _ = conn.execute(
-            "UPDATE users SET points = points + ? WHERE id = ?",
-            params![amount, user_id],
-        );
-        let _ = conn.execute(
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return (false, 0),
+        };
+        let user: Option<(i64, i64)> = match tx
+            .query_row(
+                "SELECT points,is_banned FROM users WHERE id=?",
+                params![user_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+        {
+            Ok(user) => user,
+            Err(_) => return (false, 0),
+        };
+        let Some((balance, is_banned)) = user else {
+            return (false, 0);
+        };
+        if is_banned != 0 {
+            return (false, balance);
+        }
+        let claimed: Option<String> = match tx
+            .query_row(
+                "SELECT value FROM settings WHERE key=?",
+                params![key],
+                |r| r.get(0),
+            )
+            .optional()
+        {
+            Ok(value) => value,
+            Err(_) => return (false, balance),
+        };
+        if claimed.as_deref() == Some(today.as_str()) {
+            return (false, balance);
+        }
+        if tx
+            .execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![amount, user_id],
+            )
+            .unwrap_or(0)
+            != 1
+        {
+            return (false, balance);
+        }
+        let new_balance: i64 = match tx.query_row(
+            "SELECT points FROM users WHERE id=?",
+            params![user_id],
+            |r| r.get(0),
+        ) {
+            Ok(value) => value,
+            Err(_) => return (false, balance),
+        };
+        if tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,'daily_bonus',?,?)",
             params![user_id, amount, user_id, now],
-        );
-        let _ = conn.execute(
+        ).is_err() {
+            return (false, balance);
+        }
+        if tx.execute(
             "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             params![key, today],
-        );
-        drop(conn);
-        (
-            true,
-            self.get_user(user_id)
-                .map(|u| u.points)
-                .unwrap_or(user.points + amount),
-        )
+        ).is_err() {
+            return (false, balance);
+        }
+        if tx.commit().is_err() {
+            return (false, balance);
+        }
+        (true, new_balance)
     }
 
     pub fn adjust_points(
@@ -2106,6 +2392,73 @@ impl Db {
             );
         }
         changed
+    }
+
+    pub fn adjust_points_idempotent(
+        &self,
+        actor_id: i64,
+        user_id: i64,
+        delta: i64,
+        reason: &str,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<bool, String> {
+        if delta == 0 || delta.abs() > 1_000_000_000 {
+            return Ok(false);
+        }
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='admin_points_adjustment' AND idempotency_key=?",
+                params![actor_id, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash {
+                return Err(
+                    "This admin adjustment key was already used for a different change.".into(),
+                );
+            }
+            return serde_json::from_str(&response).map_err(|e| e.to_string());
+        }
+
+        let changed = if delta < 0 {
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points>=?",
+                params![delta, user_id, -delta],
+            )
+        } else {
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![delta, user_id],
+            )
+        }
+        .map_err(|e| e.to_string())?;
+        if changed != 1 {
+            return Ok(false);
+        }
+        let now = now_iso();
+        tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
+            params![
+                user_id,
+                delta,
+                reason.chars().take(100).collect::<String>(),
+                actor_id,
+                now
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'admin_points_adjustment',?,?,'true',?)",
+            params![actor_id, key, request_hash, now],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(true)
     }
 
     pub fn transfer_points(&self, sender_id: i64, recipient_id: i64, amount: i64) -> bool {
@@ -2161,6 +2514,104 @@ impl Db {
             ],
         );
         tx.commit().is_ok()
+    }
+
+    pub fn transfer_points_idempotent(
+        &self,
+        sender_id: i64,
+        recipient_id: i64,
+        amount: i64,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<bool, String> {
+        if sender_id == recipient_id || amount <= 0 || amount > 1_000_000_000 {
+            return Ok(false);
+        }
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='points_transfer' AND idempotency_key=?",
+                params![sender_id, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash {
+                return Err("This transfer key was already used for a different transfer.".into());
+            }
+            return serde_json::from_str(&response).map_err(|e| e.to_string());
+        }
+
+        let sender_banned: Option<i64> = tx
+            .query_row(
+                "SELECT is_banned FROM users WHERE id=?",
+                params![sender_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let recipient_banned: Option<i64> = tx
+            .query_row(
+                "SELECT is_banned FROM users WHERE id=?",
+                params![recipient_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if sender_banned.unwrap_or(1) != 0 || recipient_banned.unwrap_or(1) != 0 {
+            return Ok(false);
+        }
+
+        let taken = tx
+            .execute(
+                "UPDATE users SET points=points-? WHERE id=? AND points>=?",
+                params![amount, sender_id, amount],
+            )
+            .map_err(|e| e.to_string())?;
+        if taken != 1 {
+            return Ok(false);
+        }
+        let credited = tx
+            .execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![amount, recipient_id],
+            )
+            .map_err(|e| e.to_string())?;
+        if credited != 1 {
+            return Ok(false);
+        }
+        let now = now_iso();
+        tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
+            params![
+                sender_id,
+                -amount,
+                format!("transfer_to:{recipient_id}"),
+                recipient_id,
+                now
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
+            params![
+                recipient_id,
+                amount,
+                format!("transfer_from:{sender_id}"),
+                sender_id,
+                now
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'points_transfer',?,?,'true',?)",
+            params![sender_id, key, request_hash, now],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(true)
     }
 
     pub fn points_history(&self, user_id: i64, limit: i64) -> Vec<LedgerEntry> {
@@ -2316,6 +2767,26 @@ impl Db {
         );
     }
 
+    /// Whether this bot has already completed the supplied Telegram update.
+    /// Telegram update IDs are ordered per bot, so one monotonic cursor is enough.
+    pub fn telegram_update_processed(&self, bot_id: i64, update_id: i64) -> bool {
+        self.one(
+            "SELECT 1 FROM telegram_update_cursors WHERE bot_id=? AND last_update_id>=?",
+            params![bot_id, update_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .is_some()
+    }
+
+    /// Persist a completed update. The bot ID keeps customer bots isolated.
+    pub fn mark_telegram_update_processed(&self, bot_id: i64, update_id: i64) -> bool {
+        self.exec(
+            "INSERT INTO telegram_update_cursors(bot_id,last_update_id,updated_at) VALUES(?,?,?) \
+             ON CONFLICT(bot_id) DO UPDATE SET last_update_id=MAX(last_update_id,excluded.last_update_id),updated_at=excluded.updated_at",
+            params![bot_id, update_id, now_iso()],
+        ) == 1
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) {
         self.exec(
             "INSERT INTO settings (key, value) VALUES (?, ?) \
@@ -2333,7 +2804,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 3;
+    pub const SCHEMA_VERSION: i64 = 5;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -2379,6 +2850,8 @@ impl Db {
                 | "tenant_channels"
                 | "tenant_users"
                 | "tenant_orders"
+                | "telegram_update_cursors"
+                | "operation_idempotency"
         ) {
             return 0;
         }

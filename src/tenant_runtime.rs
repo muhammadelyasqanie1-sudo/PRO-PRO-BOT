@@ -2,13 +2,12 @@
 //! Full legacy feature parity is intentionally not claimed by this first runtime stage.
 use std::time::Duration;
 
+use futures::FutureExt;
 use serde_json::{json, Value};
 
 use crate::api::Tg;
 use crate::app::SharedApp;
 use crate::ui::html_escape;
-
-const MAX_ACTIVE_ORDERS_PER_USER: i64 = 2;
 
 pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     if matches!(
@@ -88,17 +87,46 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                     runtime_confirmed = true;
                 }
                 for update in updates {
+                    let update_id = update.get("update_id").and_then(Value::as_i64);
+                    if let Some(id) = update_id {
+                        if app.db.telegram_update_processed(bot.id, id) {
+                            offset = offset.max(id.saturating_add(1));
+                            app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+                            continue;
+                        }
+                    }
                     if matches!(
                         app.db.tenant_bot_status(bot_record_id).as_deref(),
                         Some("disabled" | "revoked")
                     ) {
                         break 'polling;
                     }
-                    if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
-                        offset = update_id.saturating_add(1);
+
+                    // Only advance the durable offset after the customer update
+                    // handler completes. A panic leaves it available for retry.
+                    let handled = std::panic::AssertUnwindSafe(handle_update(
+                        &app,
+                        &bot,
+                        bot_record_id,
+                        tenant_id,
+                        update_id.unwrap_or(0),
+                        update,
+                    ))
+                    .catch_unwind()
+                    .await;
+                    if handled.is_err() {
+                        log::error!(
+                            "Customer bot update handler panicked for bot record {}; leaving offset unchanged",
+                            bot_record_id
+                        );
+                        break;
                     }
-                    handle_update(&app, &bot, bot_record_id, tenant_id, update).await;
-                    app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+
+                    if let Some(id) = update_id {
+                        app.db.mark_telegram_update_processed(bot.id, id);
+                        offset = offset.max(id.saturating_add(1));
+                        app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+                    }
                 }
             }
             Err(error) => {
@@ -118,6 +146,7 @@ async fn handle_update(
     bot: &Tg,
     bot_record_id: i64,
     tenant_id: i64,
+    update_id: i64,
     update: Value,
 ) {
     if matches!(
@@ -154,7 +183,17 @@ async fn handle_update(
         app.db
             .touch_tenant_user(tenant_id, user_id, first_name, username);
         let _ = bot.answer_callback(callback_id, None, false).await;
-        handle_callback(app, bot, bot_record_id, tenant_id, user_id, chat_id, data).await;
+        handle_callback(
+            app,
+            bot,
+            bot_record_id,
+            tenant_id,
+            user_id,
+            chat_id,
+            update_id,
+            data,
+        )
+        .await;
         return;
     }
 
@@ -354,6 +393,7 @@ async fn handle_callback(
     tenant_id: i64,
     user_id: i64,
     chat_id: i64,
+    update_id: i64,
     data: &str,
 ) {
     if data == "tn:get" {
@@ -499,49 +539,61 @@ async fn handle_callback(
             return;
         };
 
-        if app.db.tenant_active_order_count(tenant_id, user_id) >= MAX_ACTIVE_ORDERS_PER_USER {
-            let _ = bot
-                .send_message(
+        let request_key = format!("bot:{}:update:{}", bot.id, update_id);
+        let request_hash = format!("{}|{}", service.to_lowercase(), country.to_lowercase());
+        let assigned = match app.db.assign_tenant_number_idempotent(
+            user_id,
+            tenant_id,
+            service,
+            country,
+            &request_key,
+            &request_hash,
+        ) {
+            Ok(Some(number)) => number,
+            Ok(None) => {
+                let _ = bot.send_message(
                     &json!(chat_id),
-                    "You already have the maximum number of active requests. Complete or release one before requesting another.",
+                    "No number is available, or you already have the maximum number of active requests.",
                     None,
-                )
-                .await;
-            return;
-        }
-
-        let candidates = app
-            .db
-            .list_available_numbers(Some(service), Some(country), None);
-        for candidate in candidates {
-            if !app
-                .db
-                .assign_phone_number_for_tenant(candidate.id, user_id, tenant_id)
-            {
-                continue;
+                ).await;
+                return;
             }
-            let number = html_escape(&candidate.number);
-            let service = html_escape(&candidate.service);
-            let country = html_escape(&candidate.country);
-            let text = format!(
-                "✅ <b>Number assigned</b>\n\nService: <b>{service}</b>\nCountry: <b>{country}</b>\nNumber: <code>{number}</code>\n\nOTP messages for this order will be sent privately by this bot. Its linked channel receives only a masked-number notification."
-            );
-            let markup = json!({
-                "inline_keyboard": [[
-                    {"text": "↩️ Release number", "callback_data": format!("tn:r:{}", candidate.id)}
-                ]]
-            });
-            let _ = bot
-                .send_message(&json!(chat_id), &text, Some(&markup))
-                .await;
-            return;
-        }
+            Err(error) => {
+                log::error!("Tenant number idempotency failed: {}", error);
+                let _ = bot
+                    .send_message(
+                        &json!(chat_id),
+                        "The request could not be safely completed. Please try again.",
+                        None,
+                    )
+                    .await;
+                return;
+            }
+        };
+        let number_id = assigned.get("id").and_then(Value::as_i64).unwrap_or(0);
+        let number = html_escape(assigned.get("number").and_then(Value::as_str).unwrap_or(""));
+        let assigned_service = html_escape(
+            assigned
+                .get("service")
+                .and_then(Value::as_str)
+                .unwrap_or(service),
+        );
+        let assigned_country = html_escape(
+            assigned
+                .get("country")
+                .and_then(Value::as_str)
+                .unwrap_or(country),
+        );
+        let text = format!(
+            "✅ <b>Number assigned</b>\n\nService: <b>{assigned_service}</b>\nCountry: <b>{assigned_country}</b>\nNumber: <code>{number}</code>\n\nOTP messages for this order will be sent privately by this bot. Its linked channel receives only a masked-number notification."
+        );
+        let markup = json!({
+            "inline_keyboard": [[
+                {"text": "↩️ Release number", "callback_data": format!("tn:r:{number_id}")}
+            ]]
+        });
         let _ = bot
-            .send_message(
-                &json!(chat_id),
-                "That number was just taken or stock is empty. Please choose again.",
-                None,
-            )
+            .send_message(&json!(chat_id), &text, Some(&markup))
             .await;
     }
 }

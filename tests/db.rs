@@ -300,3 +300,320 @@ fn schema_version_is_recorded_and_survives_reopens() {
     let db = Db::open(&path).expect("reopen legacy db");
     assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
 }
+
+#[test]
+fn telegram_update_cursor_deduplicates_per_bot_and_never_moves_backwards() {
+    let (_dir, db) = temp_db();
+
+    assert!(!db.telegram_update_processed(1001, 10));
+    assert!(db.mark_telegram_update_processed(1001, 10));
+    assert!(db.telegram_update_processed(1001, 10));
+    assert!(db.telegram_update_processed(1001, 9));
+    assert!(!db.telegram_update_processed(1001, 11));
+
+    // Customer bot cursors are independent from the platform bot.
+    assert!(!db.telegram_update_processed(2002, 10));
+    assert!(db.mark_telegram_update_processed(2002, 4));
+    assert!(db.mark_telegram_update_processed(1001, 12));
+    assert!(db.telegram_update_processed(1001, 12));
+    assert!(db.telegram_update_processed(1001, 10));
+    assert!(!db.telegram_update_processed(2002, 5));
+}
+
+#[test]
+fn concurrent_duplicate_user_creation_rewards_referral_only_once() {
+    use std::sync::{Arc, Barrier};
+
+    let (_dir, db) = temp_db();
+    db.touch_user(1, "Referrer", "referrer", None);
+    let db = Arc::new(db);
+    let barrier = Arc::new(Barrier::new(12));
+    let mut workers = Vec::new();
+
+    for _ in 0..12 {
+        let db = db.clone();
+        let barrier = barrier.clone();
+        workers.push(std::thread::spawn(move || {
+            barrier.wait();
+            db.touch_user(2, "Invited", "invited", Some(1));
+        }));
+    }
+    for worker in workers {
+        worker.join().expect("worker");
+    }
+
+    let referrer = db.get_user(1).expect("referrer");
+    assert_eq!(referrer.referrals, 1);
+    assert_eq!(referrer.points, 10);
+    assert_eq!(
+        db.points_history(1, 20)
+            .iter()
+            .filter(|entry| entry.reason == "referral")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn miniapp_number_allocation_replays_the_original_result() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111222"));
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111333"));
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111444"));
+
+    let first = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "whatsapp|afghanistan|2",
+            2,
+        )
+        .expect("first allocation");
+    assert_eq!(first.len(), 2);
+    assert_eq!(db.assigned_count(), 2);
+
+    let replay = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "whatsapp|afghanistan|2",
+            2,
+        )
+        .expect("idempotent replay");
+    assert_eq!(
+        replay, first,
+        "retry must return the exact original assignment"
+    );
+    assert_eq!(
+        db.assigned_count(),
+        2,
+        "retry must not allocate additional numbers"
+    );
+
+    assert!(
+        db.assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "telegram|afghanistan|2",
+            2,
+        )
+        .is_err(),
+        "reusing a key for a different payload must be rejected"
+    );
+
+    let telegram = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "telegram_number",
+            "WhatsApp",
+            "Afghanistan",
+            "bot:1:update:55",
+            "whatsapp|afghanistan|3",
+            1,
+        )
+        .expect("main bot allocation");
+    assert_eq!(telegram.len(), 1);
+    let telegram_replay = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "telegram_number",
+            "WhatsApp",
+            "Afghanistan",
+            "bot:1:update:55",
+            "whatsapp|afghanistan|3",
+            1,
+        )
+        .expect("main bot replay");
+    assert_eq!(telegram_replay, telegram);
+    assert_eq!(db.assigned_count(), 3);
+}
+
+#[test]
+fn tenant_number_allocation_is_idempotent_per_bot_update() {
+    let (_dir, db) = temp_db();
+    db.touch_user(88, "Tenant owner", "owner", None);
+    let _bot = db
+        .register_tenant_bot(
+            88,
+            "Tenant owner",
+            90001,
+            "tenant_test_bot",
+            "encrypted-token",
+        )
+        .expect("register tenant bot");
+    let tenant_id = db.tenant_id_for_owner(88).expect("tenant");
+
+    assert!(db.add_phone_number("Telegram", "Afghanistan", "+93700111444"));
+    let first = db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Telegram",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "telegram|afghanistan",
+        )
+        .expect("first tenant allocation")
+        .expect("number assigned");
+    let replay = db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Telegram",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "telegram|afghanistan",
+        )
+        .expect("tenant replay")
+        .expect("cached number");
+    assert_eq!(replay, first);
+    assert_eq!(db.assigned_count(), 1);
+    assert_eq!(db.tenant_active_order_count(tenant_id, 99), 1);
+    assert!(db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Other",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "other|afghanistan",
+        )
+        .is_err());
+}
+
+#[test]
+fn concurrent_retries_share_one_number_allocation_result() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("Signal", "Afghanistan", "+93700111555"));
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..12 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || {
+            db.assign_phone_numbers_idempotent(
+                123,
+                "miniapp_number",
+                "Signal",
+                "Afghanistan",
+                "same-concurrent-request",
+                "signal|afghanistan|2",
+                1,
+            )
+            .expect("allocation result")
+        }));
+    }
+    let results: Vec<_> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("worker"))
+        .collect();
+    assert!(results.iter().all(|result| result == &results[0]));
+    assert_eq!(results[0].len(), 1);
+    assert_eq!(db.assigned_count(), 1);
+}
+
+#[test]
+fn points_transfer_replay_never_moves_balance_twice() {
+    let (_dir, db) = temp_db();
+    db.touch_user(501, "Sender", "sender", None);
+    db.touch_user(502, "Recipient", "recipient", None);
+    assert!(db.adjust_points(501, 50, "test_funding", Some(501)));
+
+    assert!(db
+        .transfer_points_idempotent(501, 502, 30, "bot:1:update:900", "502:30")
+        .expect("first transfer"));
+    assert!(db
+        .transfer_points_idempotent(501, 502, 30, "bot:1:update:900", "502:30")
+        .expect("transfer replay"));
+    assert_eq!(db.get_user(501).unwrap().points, 20);
+    assert_eq!(db.get_user(502).unwrap().points, 30);
+    assert_eq!(
+        db.points_history(501, 20)
+            .iter()
+            .filter(|entry| entry.reason == "transfer_to:502")
+            .count(),
+        1
+    );
+    assert!(db
+        .transfer_points_idempotent(501, 502, 25, "bot:1:update:900", "502:25")
+        .is_err());
+}
+
+#[test]
+fn concurrent_daily_claims_award_points_only_once() {
+    let (_dir, db) = temp_db();
+    db.touch_user(700, "Daily user", "daily_user", None);
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..16 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || db.claim_daily_points(700, 15)));
+    }
+    let results: Vec<_> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("daily claim worker"))
+        .collect();
+    assert_eq!(results.iter().filter(|(claimed, _)| *claimed).count(), 1);
+    assert_eq!(db.get_user(700).unwrap().points, 15);
+    assert_eq!(
+        db.points_history(700, 30)
+            .iter()
+            .filter(|entry| entry.reason == "daily_bonus")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn admin_balance_adjustment_replay_is_idempotent() {
+    let (_dir, db) = temp_db();
+    db.touch_user(801, "Admin", "admin", None);
+    db.touch_user(802, "Customer", "customer", None);
+
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            40,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:40",
+        )
+        .expect("first admin adjustment"));
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            40,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:40",
+        )
+        .expect("admin adjustment replay"));
+    assert_eq!(db.get_user(802).unwrap().points, 40);
+    assert_eq!(
+        db.points_history(802, 20)
+            .iter()
+            .filter(|entry| entry.reason == "admin_adjustment")
+            .count(),
+        1
+    );
+    assert!(db
+        .adjust_points_idempotent(
+            801,
+            802,
+            45,
+            "admin_adjustment",
+            "bot:1:update:7001",
+            "802:45",
+        )
+        .is_err());
+}
