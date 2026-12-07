@@ -146,9 +146,20 @@ fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
     assert_eq!(route.telegram_bot_id, 73002);
     assert_eq!(route.channel_id, Some(-10073003));
 
+    db.add_phone_numbers_bulk("WhatsApp", "Testland", &["+15550003333".to_string()]);
+    let second_number_id = db
+        .list_available_numbers(Some("WhatsApp"), Some("Testland"), None)
+        .first()
+        .expect("second stock number")
+        .id;
     db.set_tenant_bot_status(bot_record_id, "disabled");
     assert!(db.tenant_otp_route("+15550002222").is_none());
     assert!(db.has_tenant_number_assignment("+15550002222"));
+    assert!(!db.assign_phone_number_for_tenant(
+        second_number_id,
+        73005,
+        tenant_id
+    ));
     assert!(db.tenant_bot_secret_for_owner(73001, bot_record_id).is_none());
 
     let (restored_tenant, restored_bot, encrypted) = db
