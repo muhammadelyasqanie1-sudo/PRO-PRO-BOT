@@ -468,6 +468,12 @@ select.input{
     </div>
   </section>
 
+  <section id="platformTenantControls" class="section" hidden>
+    <div class="section-head"><h2>Platform owner · Customer bot controls</h2><button class="link-btn" id="adminTenantBotsRefresh">Refresh</button></div>
+    <div class="card" id="adminTenantBots"><div class="empty">Loading customer bots…</div></div>
+    <div class="hint" style="margin-top:8px">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock. Revoked bots must be connected again by their owner.</div>
+  </section>
+
   <!-- ============ SESSIONS ============ -->
   <section data-view="sessions" hidden>
     <div class="section" style="margin-top:6px">
@@ -724,7 +730,7 @@ select.input{
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -1034,6 +1040,53 @@ select.input{
       state.bots = res.bots || [];
       renderBots();
     }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function loadAdminTenantBots() {
+    var panel = document.getElementById("platformTenantControls");
+    if (!panel) { return Promise.resolve(); }
+    return api("/api/admin/tenants").then(function (res) {
+      panel.hidden = false;
+      state.platformTenantBots = res.bots || [];
+      renderAdminTenantBots();
+    }).catch(function (err) {
+      panel.hidden = true;
+      if (err.status !== 401 && err.status !== 403) { toast(err.message || t("failed"), "err"); }
+    });
+  }
+
+  function renderAdminTenantBots() {
+    var box = document.getElementById("adminTenantBots");
+    var bots = state.platformTenantBots || [];
+    if (!bots.length) {
+      box.innerHTML = '<div class="empty">No customer bots connected.</div>';
+      return;
+    }
+    box.innerHTML = bots.map(function (bot) {
+      var status = String(bot.status || "unknown");
+      var actions = "";
+      if (status === "disabled") {
+        actions += '<button class="chip pick mint" data-tenant-action="enable" data-bot-id="' + num(bot.id) + '">Enable</button>';
+      } else if (status !== "revoked") {
+        actions += '<button class="chip pick" data-tenant-action="disable" data-bot-id="' + num(bot.id) + '">Disable</button>';
+      }
+      if (status !== "revoked") {
+        actions += '<button class="chip pick danger" data-tenant-action="revoke" data-bot-id="' + num(bot.id) + '">Revoke</button>';
+      }
+      return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">Owner ' +
+        num(bot.owner_user_id) + ' · ' + esc(bot.channel_title || "No OTP channel") + '</div><div class="meta">Status: ' +
+        esc(status) + '</div></div><div class="btn-row" style="flex-wrap:wrap;max-width:150px">' + actions + '</div></div>';
+    }).join("");
+  }
+
+  function adminTenantBotAction(botId, action) {
+    if (action === "revoke" && !window.confirm("Permanently revoke this customer bot? Active orders will be cancelled and their numbers returned to shared stock.")) { return; }
+    api("/api/admin/tenants/action", { method: "POST", body: { bot_id: Number(botId), action: action } })
+      .then(function () {
+        toast("Customer bot " + action + " completed.", "ok");
+        return loadAdminTenantBots();
+      })
+      .catch(function (err) { toast(err.message || t("failed"), "err"); });
   }
 
   function loadTenantOrders() {
@@ -1438,7 +1491,7 @@ select.input{
     });
     haptic("light");
     if (name === "sessions") { loadSessions(); }
-    if (name === "bots") { loadBots(); loadTenantOrders(); }
+    if (name === "bots") { loadBots(); loadTenantOrders(); if (state.isAdmin) { loadAdminTenantBots(); } }
     if (name === "inventory") { loadCatalog(); }
     if (name === "overview") { loadOverview(); loadCatalog(); }
     if (name === "settings") { loadSettings(); }
@@ -1462,7 +1515,12 @@ select.input{
 
     document.getElementById("search").addEventListener("input", renderCatalog);
     document.getElementById("sessionsRefresh").onclick = function () { haptic("light"); loadSessions(); };
-    document.getElementById("botsRefresh").onclick = function () { haptic("light"); loadBots(); loadTenantOrders(); };
+    document.getElementById("botsRefresh").onclick = function () { haptic("light"); loadBots(); loadTenantOrders(); if (state.isAdmin) { loadAdminTenantBots(); } };
+    document.getElementById("adminTenantBotsRefresh").onclick = loadAdminTenantBots;
+    document.getElementById("adminTenantBots").addEventListener("click", function (event) {
+      var button = event.target.closest("[data-tenant-action]");
+      if (button) { adminTenantBotAction(button.getAttribute("data-bot-id"), button.getAttribute("data-tenant-action")); }
+    });
     document.getElementById("connectTenantBot").onclick = connectTenantBot;
     document.getElementById("connectTenantChannel").onclick = connectTenantChannel;
     document.getElementById("syncProvider").onclick = syncProvider;
@@ -1621,7 +1679,7 @@ select.input{
       if (overviewTab) { overviewTab.hidden = !state.isAdmin; }
 
       var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders()];
-      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast(), loadButtons()); }
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast(), loadButtons(), loadAdminTenantBots()); }
       return Promise.all(jobs);
     }).then(function () {
       if (!state.isAdmin) { switchTab("inventory"); }
