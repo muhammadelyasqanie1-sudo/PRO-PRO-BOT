@@ -937,12 +937,12 @@ impl Db {
         }
     }
 
-    pub fn assign_phone_numbers_idempotent(&self, user_id: i64, service: &str, country: &str, key: &str, request_hash: &str, limit: usize) -> Result<Vec<Value>, String> {
+    pub fn assign_phone_numbers_idempotent(&self, user_id: i64, operation: &str, service: &str, country: &str, key: &str, request_hash: &str, limit: usize) -> Result<Vec<Value>, String> {
         let mut conn = self.lock();
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         let existing: Option<(String, String)> = tx.query_row(
-            "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='miniapp_number' AND idempotency_key=?",
-            params![user_id, key], |r| Ok((r.get(0)?, r.get(1)?)),
+            "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation=? AND idempotency_key=?",
+            params![user_id, operation, key], |r| Ok((r.get(0)?, r.get(1)?)),
         ).optional().map_err(|e| e.to_string())?;
         if let Some((stored_hash, response)) = existing {
             if stored_hash != request_hash { return Err("This idempotency key was already used for a different request.".into()); }
@@ -961,7 +961,7 @@ impl Db {
         }
         if assigned.is_empty() { return Ok(assigned); }
         let response = serde_json::to_string(&assigned).map_err(|e| e.to_string())?;
-        tx.execute("INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'miniapp_number',?,?,?,?)", params![user_id,key,request_hash,response,now_iso()]).map_err(|e| e.to_string())?;
+        tx.execute("INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,?,?,?,?,?)", params![user_id,operation,key,request_hash,response,now_iso()]).map_err(|e| e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
         Ok(assigned)
     }
