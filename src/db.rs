@@ -1891,7 +1891,10 @@ impl Db {
     /// ledger entry and claim marker commit atomically under one DB transaction.
     pub fn claim_daily_points(&self, user_id: i64, amount: i64) -> (bool, i64) {
         if amount <= 0 || amount > 1_000_000_000 {
-            return (false, self.get_user(user_id).map(|user| user.points).unwrap_or(0));
+            return (
+                false,
+                self.get_user(user_id).map(|user| user.points).unwrap_or(0),
+            );
         }
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let key = format!("daily_points:{user_id}");
