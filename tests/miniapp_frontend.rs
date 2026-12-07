@@ -18,3 +18,21 @@ fn mini_app_bundle_has_script_and_api_routes() {
         assert!(HTML.contains(route), "Mini App must call {route}");
     }
 }
+
+#[test]
+fn mini_app_ships_the_user_flows_and_admin_broadcast_controls() {
+    for route in ["/api/number", "/api/number/release", "/api/admin/broadcast"] {
+        assert!(HTML.contains(route), "Mini App must call {route}");
+    }
+    for hook in [
+        "data-request-service",
+        "data-release",
+        "broadcastStatus",
+        "bcPause",
+        "bcResume",
+    ] {
+        assert!(HTML.contains(hook), "Mini App is missing {hook}");
+    }
+    // A user without the admin role lands on the catalog, not the dashboard.
+    assert!(HTML.contains("switchTab(\"inventory\")"));
+}

@@ -129,6 +129,14 @@ fn default_layout() -> Layout {
         "text",
         "menu_numbers",
     ));
+    main_buttons.push(b(
+        "menu_app",
+        "📱 MINI APP",
+        "📱 مینی‌اپ",
+        "success",
+        "text",
+        "menu_app",
+    ));
     main_buttons.extend(pair(
         b(
             "menu_traffic",
@@ -201,23 +209,13 @@ fn default_layout() -> Layout {
             "menu_about",
         ),
     ));
-    main_buttons.extend(pair(
-        b(
-            "menu_language",
-            "🌐 LANGUAGE",
-            "🌐 زبان",
-            "primary",
-            "text",
-            "menu_language",
-        ),
-        b(
-            "menu_2fa",
-            "🧪 CHECKER",
-            "🧪 بررسی‌کننده",
-            "primary",
-            "text",
-            "menu_2fa",
-        ),
+    main_buttons.push(b(
+        "menu_language",
+        "🌐 LANGUAGE",
+        "🌐 زبان",
+        "primary",
+        "text",
+        "menu_language",
     ));
     let mut admin_btn = b(
         "menu_admin",
@@ -1319,6 +1317,31 @@ pub fn init(db: &Db) {
         if menu.builtin && matches!(menu.id.as_str(), "main" | "wallet") {
             menu.kind = "inline".into();
         }
+        // Persisted layouts may still hold buttons for features that were
+        // never built; keep the entry, but stop advertising it as available.
+        for button in menu.buttons.iter_mut() {
+            if placeholder(button) {
+                button.enabled = false;
+            }
+        }
+        // The user-facing Mini App button arrived later than the layout, so
+        // upgraded installations get it as well.
+        if menu.builtin
+            && menu.id == "main"
+            && !menu.buttons.iter().any(|button| button.key == "menu_app")
+        {
+            menu.buttons.insert(
+                1,
+                b(
+                    "menu_app",
+                    "📱 MINI APP",
+                    "📱 مینی‌اپ",
+                    "success",
+                    "text",
+                    "menu_app",
+                ),
+            );
+        }
         // Added after the audit log shipped, so upgraded layouts get it too.
         if menu.builtin
             && menu.id == "admin_home"
@@ -1447,8 +1470,19 @@ pub fn menu_title(menu: &Menu, lang: Option<&str>) -> String {
     }
 }
 
+/// Features that are advertised but not built yet (the 2FA checker and the
+/// withdrawal screen) must not appear as working buttons. They stay in old
+/// layouts so an admin keeps control of them, but never render until the
+/// feature behind `menu_2fa` or `menu_withdraw` actually ships.
+pub fn placeholder(button: &Button) -> bool {
+    button.action == "text" && matches!(button.value.as_str(), "menu_2fa" | "menu_withdraw")
+}
+
 fn visible(button: &Button, admin: bool, owner: bool) -> bool {
-    button.enabled && (!button.admin_only || admin) && (!button.owner_only || owner)
+    button.enabled
+        && !placeholder(button)
+        && (!button.admin_only || admin)
+        && (!button.owner_only || owner)
 }
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
@@ -1736,7 +1770,7 @@ pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
             ));
         }
         for button in &menu.buttons {
-            if !button.enabled {
+            if !button.enabled || placeholder(button) {
                 continue;
             }
             let candidates = [

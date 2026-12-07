@@ -35,6 +35,7 @@ const STRINGS: &[Entry] = &[
     ("menu_about", "📢 CHANNEL", "📢 کانال"),
     ("menu_language", "🌐 LANGUAGE", "🌐 زبان"),
     ("menu_numbers", "📲 GET NUMBER", "📲 دریافت شماره"),
+    ("menu_app", "📱 MINI APP", "📱 مینی‌اپ"),
     ("menu_sessions", "📋 MY NUMBERS", "📋 شماره‌های من"),
     ("menu_points", "🪙 BUY COIN", "🪙 بای‌کوین"),
     ("menu_wallet_back", "🏠 MAIN MENU", "🏠 منوی اصلی"),

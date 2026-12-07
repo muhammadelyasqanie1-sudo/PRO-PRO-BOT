@@ -107,6 +107,8 @@ pub struct App {
     /// Set by the admin to stop the running broadcast after the current user.
     pub broadcast_pause: Arc<AtomicBool>,
     pub request_times: Mutex<HashMap<i64, Instant>>,
+    /// Sliding-window counter for Mini App API calls per Telegram user.
+    pub api_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
 }
@@ -124,6 +126,7 @@ impl App {
             broadcasting: Arc::new(AtomicBool::new(false)),
             broadcast_pause: Arc::new(AtomicBool::new(false)),
             request_times: Mutex::new(HashMap::new()),
+            api_hits: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
         }
@@ -210,6 +213,21 @@ impl App {
         } else {
             format!("https://t.me/{}", self.tg.username)
         }
+    }
+
+    /// Coarse per-user limit for the Mini App API. Returns false when the user
+    /// already spent `limit` requests inside `window`.
+    pub fn api_rate_ok(&self, user_id: i64, window: std::time::Duration, limit: u32) -> bool {
+        let mut hits = self.api_hits.lock().unwrap_or_else(|e| e.into_inner());
+        if hits.len() > 10_000 {
+            hits.clear();
+        }
+        let entry = hits.entry(user_id).or_insert_with(|| (Instant::now(), 0));
+        if entry.0.elapsed() >= window {
+            *entry = (Instant::now(), 0);
+        }
+        entry.1 += 1;
+        entry.1 <= limit
     }
 
     pub fn clear_join_cache(&self) {

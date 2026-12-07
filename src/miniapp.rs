@@ -121,12 +121,6 @@ async fn telegram_user(
             json!({"ok": false, "error": "This account is restricted."}),
         ));
     }
-    if !app.is_admin(user_id) {
-        return Err(json_response(
-            StatusCode::FORBIDDEN,
-            json!({"ok": false, "error": "This Mini App is restricted to the bot owner and administrators."}),
-        ));
-    }
     // Administrators keep the console during maintenance, matching the bot guard.
     if app.db.get_setting("maintenance", "") == "1" && !app.is_admin(user_id) {
         return Err(json_response(
@@ -134,7 +128,30 @@ async fn telegram_user(
             json!({"ok": false, "error": "The service is temporarily under maintenance."}),
         ));
     }
+    if !app.api_rate_ok(user_id, Duration::from_secs(60), 120) {
+        return Err(json_response(
+            StatusCode::TOO_MANY_REQUESTS,
+            json!({"ok": false, "error": "Too many requests. Wait a moment and try again."}),
+        ));
+    }
     Ok(MiniSession { auth, row })
+}
+
+/// Same identity check, then require the administrator role. Every
+/// `/api/admin/*` route goes through this, so hiding a control in the UI is
+/// never what protects it.
+async fn require_admin(
+    app: &SharedApp,
+    headers: &HeaderMap,
+) -> Result<MiniSession, (StatusCode, Json<Value>)> {
+    let session = telegram_user(app, headers).await?;
+    if !app.is_admin(session.row.id) {
+        return Err(json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Administrator access required."}),
+        ));
+    }
+    Ok(session)
 }
 
 fn session_json(row: &User) -> Value {
@@ -151,6 +168,11 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/number", post(request_number))
+        .route("/api/number/release", post(release_number))
+        .route(
+            "/api/admin/broadcast",
+            get(admin_broadcast).post(admin_broadcast_action),
+        )
         .route("/api/admin/overview", get(admin_overview))
         .route("/api/admin/user", get(admin_user).post(admin_update_user))
         .route(
@@ -161,6 +183,8 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/admin/number", post(admin_add_number))
         .route("/api/admin/service", post(admin_toggle_service))
         .route("/api/admin/services", post(admin_create_service))
+        // Bound request bodies so a huge payload cannot exhaust memory.
+        .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
         .with_state(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
@@ -394,11 +418,145 @@ async fn request_number(
     )
 }
 
+/// Give one of the caller's own assigned numbers back to the pool.
+async fn release_number(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let Some(id) = payload.get("id").and_then(|v| v.as_i64()) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Missing number id."}),
+        );
+    };
+    if !app.db.release_number(id, session.row.id) {
+        return json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "error": "That number is no longer assigned to you."}),
+        );
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "message": "Number released."}),
+    )
+}
+
+async fn admin_broadcast(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = require_admin(&app, &headers).await {
+        return error;
+    }
+    match app.db.broadcast_job() {
+        Some(job) => json_response(
+            StatusCode::OK,
+            json!({
+                "ok": true,
+                "job": {
+                    "status": job.status,
+                    "sent": job.sent,
+                    "blocked": job.blocked,
+                    "failed": job.failed,
+                    "remaining": app.db.broadcast_targets_after(job.cursor).len(),
+                }
+            }),
+        ),
+        None => json_response(StatusCode::OK, json!({"ok": true, "job": Value::Null})),
+    }
+}
+
+/// Pause, resume or discard the running broadcast from the Mini App.
+async fn admin_broadcast_action(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match require_admin(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let action = payload.get("action").and_then(|v| v.as_str()).unwrap_or("");
+    match action {
+        "pause" => {
+            if app.db.broadcast_job().is_none() {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "There is no broadcast to pause."}),
+                );
+            }
+            app.request_broadcast_pause();
+            app.db
+                .log_action(session.row.id, "api:broadcast_pause", "mini app");
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "message": "Pausing after the current message."}),
+            )
+        }
+        "resume" => {
+            let Some(mut job) = app.db.broadcast_job() else {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "Nothing to resume."}),
+                );
+            };
+            let Some(guard) = app.try_begin_broadcast() else {
+                return json_response(
+                    StatusCode::CONFLICT,
+                    json!({"ok": false, "error": "Another broadcast is still running."}),
+                );
+            };
+            app.clear_broadcast_pause();
+            job.status = crate::db::Db::BROADCAST_RUNNING.to_string();
+            app.db.save_broadcast_job(&job);
+            app.db
+                .log_action(session.row.id, "api:broadcast_resume", "mini app");
+            let resume_app = app.clone();
+            tokio::spawn(async move {
+                let _guard = guard;
+                crate::handlers::admin::run_broadcast(resume_app, job).await;
+            });
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "message": "Broadcast resumed."}),
+            )
+        }
+        "discard" => {
+            app.db.clear_broadcast_job();
+            app.clear_broadcast_pause();
+            app.db
+                .log_action(session.row.id, "api:broadcast_discard", "mini app");
+            json_response(
+                StatusCode::OK,
+                json!({"ok": true, "message": "Broadcast job discarded."}),
+            )
+        }
+        _ => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Unknown broadcast action."}),
+        ),
+    }
+}
+
 async fn admin_provider_sync(
     State(app): State<SharedApp>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
-    if let Err(error) = telegram_user(&app, &headers).await {
+    if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }
     match crate::otp_api::sync_augestel_numbers(&app).await {
@@ -421,7 +579,7 @@ async fn admin_provider_sync(
 }
 
 async fn admin_overview(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
+    let session = match require_admin(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
     };
@@ -475,7 +633,7 @@ async fn admin_user(
     headers: HeaderMap,
     Query(query): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
-    if let Err(error) = telegram_user(&app, &headers).await {
+    if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }
     let q = query
@@ -507,7 +665,7 @@ async fn admin_update_user(
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
+    let session = match require_admin(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
     };
@@ -585,7 +743,7 @@ const SETTING_KEYS: &[&str] = &[
 ];
 
 async fn admin_settings(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
-    if let Err(error) = telegram_user(&app, &headers).await {
+    if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }
     let mut values = serde_json::Map::new();
@@ -600,7 +758,7 @@ async fn admin_save_settings(
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    if let Err(error) = telegram_user(&app, &headers).await {
+    if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }
     let Some(payload) = body_json(&body) else {
@@ -675,7 +833,7 @@ async fn admin_add_number(
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
+    let session = match require_admin(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
     };
@@ -773,7 +931,7 @@ async fn admin_create_service(
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
+    let session = match require_admin(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
     };
@@ -838,7 +996,7 @@ async fn admin_toggle_service(
     headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
+    let session = match require_admin(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
     };

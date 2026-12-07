@@ -100,11 +100,6 @@ pub async fn on_set_language(ctx: &Ctx, code: &str) {
 }
 
 pub async fn open_mini_app(ctx: &Ctx) {
-    if !ctx.is_admin() {
-        ctx.reply("This Mini App is available only to the bot owner and administrators.")
-            .await;
-        return;
-    }
     let mut url = ctx.app.settings.mini_app_url.trim().to_string();
     if url.is_empty() {
         let domain = std::env::var("RAILWAY_PUBLIC_DOMAIN").unwrap_or_default();
@@ -280,6 +275,9 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             );
             ctx.reply(&text).await;
         }
+        "menu_app" => open_mini_app(ctx).await,
+        // Kept for buttons saved in older layouts; both features are still
+        // unbuilt, so the buttons no longer render and nobody is misled.
         "menu_2fa" => ctx.reply(&t(Some(&lang), "twofa_soon")).await,
         "menu_withdraw" => {
             let text = format!(

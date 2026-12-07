@@ -331,3 +331,54 @@ fn editor_preview_uses_the_real_keyboard_layout() {
     assert!(rows[1][1]["text"].as_str().unwrap().contains('⚪'));
     assert_eq!(rows[2][0]["callback_data"], "bm:btn:preview:3");
 }
+
+#[test]
+fn unfinished_features_are_never_rendered_as_buttons() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("t.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut placeholder = Button {
+        key: "menu_2fa".into(),
+        en: "CHECKER".into(),
+        dr: "بررسی‌کننده".into(),
+        action: "text".into(),
+        value: "menu_2fa".into(),
+        enabled: true,
+        full: true,
+        ..Button {
+            key: String::new(),
+            en: String::new(),
+            dr: String::new(),
+            emoji: String::new(),
+            emoji_id: String::new(),
+            style: String::new(),
+            action: String::new(),
+            value: String::new(),
+            enabled: true,
+            admin_only: false,
+            owner_only: false,
+            full: true,
+            custom: false,
+        }
+    };
+    assert!(buttons::placeholder(&placeholder));
+    placeholder.value = "menu_numbers".into();
+    assert!(!buttons::placeholder(&placeholder));
+
+    let main = buttons::render_inline("main", None, false, false, &[]).expect("main menu");
+    let rendered = main.to_string();
+    assert!(
+        !rendered.contains("bm:text:menu_2fa"),
+        "mock button rendered: {rendered}"
+    );
+    assert!(
+        !rendered.contains("CHECKER"),
+        "mock label rendered: {rendered}"
+    );
+    assert!(
+        rendered.contains("menu_app"),
+        "mini app button missing: {rendered}"
+    );
+}

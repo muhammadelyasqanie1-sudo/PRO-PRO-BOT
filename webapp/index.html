@@ -200,6 +200,9 @@ section[hidden],.tab[hidden],[hidden]{display:none!important}
 .chip.gold{background:var(--gold-soft);color:var(--gold);border-color:rgba(244,199,106,.22)}
 .chip.danger{background:var(--rose-soft);color:var(--rose);border-color:rgba(255,123,144,.22)}
 .chip.off{background:rgba(255,255,255,.05);color:var(--dim)}
+button.chip.pick{cursor:pointer;font:inherit;transition:transform .15s var(--ease),border-color .15s var(--ease)}
+button.chip.pick:active{transform:scale(.96)}
+button.chip.pick:hover{border-color:rgba(62,224,180,.5)}
 .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
 
 /* ---------- switch ---------- */
@@ -469,6 +472,19 @@ select.input{
     </div>
 
     <div class="section">
+      <div class="section-head"><h2 id="hBroadcast">Broadcast</h2></div>
+      <div class="card" style="padding:15px">
+        <div id="broadcastStatus" class="meta">—</div>
+        <div class="row" style="gap:8px;margin-top:12px;border:0;padding:0;background:none">
+          <button class="btn ghost" id="bcPause" style="padding:11px 14px">Pause</button>
+          <button class="btn mint" id="bcResume" style="padding:11px 14px">Resume</button>
+          <button class="btn ghost" id="bcDiscard" style="padding:11px 14px">Discard</button>
+        </div>
+        <div class="hint" style="margin-top:10px">Pausing stops after the current message and keeps the progress.</div>
+      </div>
+    </div>
+
+    <div class="section">
       <div class="section-head"><h2 id="hLinks">Links</h2></div>
       <div class="card" style="padding:15px">
         <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" placeholder="https://t.me/…"></div>
@@ -575,7 +591,15 @@ select.input{
       service_created: "Service created", number_added: "Number added",
       sync_done: "Provider sync finished", delta_applied: "Buy Coin updated",
       balance: "Buy Coin", invites: "Invites", joined: "Joined",
-      stock_count: "{n} numbers", countries: "{n} countries"
+      stock_count: "{n} numbers", countries: "{n} countries",
+      get_number: "Get number", releasing: "Release number", released: "Number released",
+      confirm_get: "Assign a number for {service} · {country}?",
+      no_numbers_now: "No numbers are available for this selection right now.",
+      h_broadcast: "Broadcast", bc_none: "No broadcast is running.",
+      bc_running: "Running", bc_paused: "Paused", bc_remaining: "{n} left",
+      bc_pause: "Pause", bc_resume: "Resume", bc_discard: "Discard",
+      bc_paused_note: "Pausing stops after the current message and keeps the progress.",
+      pick_country: "Tap a country to get a number"
     },
     dr: {
       tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها",
@@ -611,12 +635,20 @@ select.input{
       service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
       sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین بروزرسانی شد",
       balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
-      stock_count: "{n} شماره", countries: "{n} کشور"
+      stock_count: "{n} شماره", countries: "{n} کشور",
+      get_number: "دریافت شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
+      confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
+      no_numbers_now: "برای این انتخاب در حال حاضر شماره‌ای موجود نیست.",
+      h_broadcast: "ارسال همگانی", bc_none: "هیچ ارسال همگانی در حال اجرا نیست.",
+      bc_running: "در حال اجرا", bc_paused: "متوقف", bc_remaining: "{n} باقی‌مانده",
+      bc_pause: "توقف", bc_resume: "ادامه", bc_discard: "حذف",
+      bc_paused_note: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
+      pick_country: "برای دریافت شماره روی یک کشور بزنید"
     }
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, broadcast: null, isAdmin: false };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -803,11 +835,16 @@ select.input{
       return;
     }
     box.innerHTML = services.map(function (service) {
-      var countries = (service.countries || []).slice(0, 6).map(function (c) {
-        return '<span class="chip">' + esc(c.country) + " · " + num(c.count) + "</span>";
+      var picks = (service.countries || []).slice(0, 6).map(function (c) {
+        return '<button class="chip mint pick" data-request-service="' + esc(service.name) +
+          '" data-request-country="' + esc(c.country) + '" title="' + esc(t("get_number")) + '">' +
+          esc(c.country) + " · " + num(c.count) + " ＋</button>";
       }).join(" ");
-      return cardRow(esc(service.name), countries || esc(t("no_stock")),
-        '<span class="chip mint">' + num(service.count) + "</span>");
+      return '<div class="row" style="align-items:flex-start"><div class="grow"><div class="title">' +
+        esc(service.name) + '</div><div class="meta">' + esc(t("pick_country")) + "</div>" +
+        '<div class="row" style="flex-wrap:wrap;gap:6px;border:0;padding:8px 0 0;background:none">' +
+        (picks || esc(t("no_stock"))) + "</div></div>" +
+        '<span class="chip">' + num(service.count) + "</span></div>";
     }).join("");
   }
 
@@ -829,7 +866,9 @@ select.input{
         '<div class="meta mono">' + esc(item.number) + "</div>" + otp +
         '<div class="meta">' + esc(item.created_at || "") + "</div></div>" +
         '<button class="icon-btn" data-copy="' + esc(item.number) + '" aria-label="' + esc(t("copy")) + '">' +
-        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>';
+        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>' +
+        '<button class="icon-btn" data-release="' + esc(item.id) + '" title="' + esc(t("release")) +
+        '" aria-label="' + esc(t("release")) + '">✕</button></div>';
     }).join("");
   }
 
@@ -922,11 +961,69 @@ select.input{
     }).catch(function (err) { toast(err.message, "err"); });
   }
 
+  function renderBroadcast() {
+    var job = state.broadcast;
+    var box = document.getElementById("broadcastStatus");
+    if (!job) { box.textContent = t("bc_none"); return; }
+    box.textContent = (job.status === "paused" ? t("bc_paused") : t("bc_running")) +
+      " · " + t("bc_remaining", { n: num(job.remaining) }) +
+      " · " + num(job.sent) + " ✓ · " + num(job.blocked) + " 🚫 · " + num(job.failed) + " ⚠";
+  }
+
+  function loadBroadcast() {
+    if (!state.isAdmin) { return Promise.resolve(); }
+    return api("/api/admin/broadcast").then(function (res) {
+      state.broadcast = res.job || null;
+      renderBroadcast();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function broadcastAction(action) {
+    api("/api/admin/broadcast", { method: "POST", body: { action: action } })
+      .then(function (res) { haptic("medium"); toast(res.message, "ok"); return loadBroadcast(); })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function confirmDialog(message, done) {
+    if (tg && tg.showConfirm) {
+      try { tg.showConfirm(message, function (ok) { done(!!ok); }); return; } catch (e) { /* fall through */ }
+    }
+    done(window.confirm(message));
+  }
+
+  function requestNumber(service, country) {
+    confirmDialog(t("confirm_get", { service: service, country: country }), function (ok) {
+      if (!ok) { return; }
+      toast(t("loading"), "");
+      api("/api/number", { method: "POST", body: { service: service, country: country } })
+        .then(function (res) {
+          haptic("medium");
+          toast(res.message || t("saved"), "ok");
+          switchTab("sessions");
+          return Promise.all([loadSessions(), loadCatalog()]);
+        })
+        .catch(function (err) { toast(err.message || t("no_numbers_now"), "err"); });
+    });
+  }
+
+  function releaseNumber(id) {
+    confirmDialog(t("releasing"), function (ok) {
+      if (!ok) { return; }
+      api("/api/number/release", { method: "POST", body: { id: Number(id) } })
+        .then(function () {
+          haptic("medium");
+          toast(t("released"), "ok");
+          return Promise.all([loadSessions(), loadCatalog()]);
+        })
+        .catch(function (err) { toast(err.message, "err"); });
+    });
+  }
+
   function refreshAll() {
     haptic("light");
     return loadMe().then(function () {
       var jobs = [loadCatalog(), loadSessions()];
-      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
   }
@@ -1020,6 +1117,7 @@ select.input{
       hServices: "h_services", hStock: "h_stock", hCatalog: "h_catalog", hAddNumber: "h_add",
       hNewService: "h_new_service", hSessions: "h_sessions", hPeople: "h_people",
       hRuntime: "h_runtime", hLinks: "h_links", hMessages: "h_messages", hButtons: "h_buttons",
+      hBroadcast: "h_broadcast", bcPause: "bc_pause", bcResume: "bc_resume", bcDiscard: "bc_discard",
       heroLabel: "available", maintenanceTitle: "maintenance", maintenanceMeta: "maintenance_meta",
       syncProvider: "provider", saveSettings: "save", findUser: "find", search: "search",
       userQuery: "search_user", adminAddNumberBtn: "add", adminCreateService: "create",
@@ -1046,6 +1144,7 @@ select.input{
     if (state.overview) { renderMetrics(); renderOverview(); }
     if (state.catalog) { renderCatalog(); }
     if (state.sessions) { renderSessions(); }
+    renderBroadcast();
   }
 
   function switchTab(name) {
@@ -1084,6 +1183,9 @@ select.input{
     document.getElementById("adminCreateService").onclick = createService;
     document.getElementById("findUser").onclick = findUser;
     document.getElementById("saveSettings").onclick = saveSettings;
+    document.getElementById("bcPause").onclick = function () { broadcastAction("pause"); };
+    document.getElementById("bcResume").onclick = function () { broadcastAction("resume"); };
+    document.getElementById("bcDiscard").onclick = function () { broadcastAction("discard"); };
 
     document.getElementById("adminActivate").onclick = function () {
       this.classList.toggle("on");
@@ -1102,6 +1204,13 @@ select.input{
     document.body.addEventListener("click", function (event) {
       var toggle = event.target.closest("[data-toggle-service]");
       if (toggle) { toggleService(toggle.getAttribute("data-toggle-service")); return; }
+      var pick = event.target.closest("[data-request-service]");
+      if (pick) {
+        requestNumber(pick.getAttribute("data-request-service"), pick.getAttribute("data-request-country"));
+        return;
+      }
+      var release = event.target.closest("[data-release]");
+      if (release) { releaseNumber(release.getAttribute("data-release")); return; }
       var copy = event.target.closest("[data-copy]");
       if (copy) {
         var value = copy.getAttribute("data-copy");
@@ -1151,9 +1260,16 @@ select.input{
       adminTabs.forEach(function (tab) { tab.hidden = !state.isAdmin; });
       document.querySelectorAll("[data-admin-only]").forEach(function (el) { el.hidden = !state.isAdmin; });
 
+      // The overview is an administrator dashboard; users land on the catalog
+      // where they can actually get a number.
+      var overviewTab = document.querySelector('[data-tab="overview"]');
+      if (overviewTab) { overviewTab.hidden = !state.isAdmin; }
+
       var jobs = [loadCatalog(), loadSessions()];
-      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
       return Promise.all(jobs);
+    }).then(function () {
+      if (!state.isAdmin) { switchTab("inventory"); }
     }).catch(function (err) {
       if (err.payload && err.payload.join_required) {
         showGate(t("restricted"), err.message, err.payload.channels || []);

@@ -121,6 +121,12 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             &t(lang, "menu_numbers"),
             Some("success"),
         )],
+        vec![custom_button(
+            "menu_app",
+            lang,
+            &t(lang, "menu_app"),
+            Some("success"),
+        )],
         vec![
             custom_button(
                 "menu_traffic",
@@ -172,15 +178,12 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             ),
             custom_button("menu_about", lang, &t(lang, "menu_about"), Some("primary")),
         ],
-        vec![
-            custom_button(
-                "menu_language",
-                lang,
-                &t(lang, "menu_language"),
-                Some("primary"),
-            ),
-            custom_button("menu_2fa", lang, &t(lang, "menu_2fa"), Some("primary")),
-        ],
+        vec![custom_button(
+            "menu_language",
+            lang,
+            &t(lang, "menu_language"),
+            Some("primary"),
+        )],
     ];
     if admin {
         rows.push(vec![custom_button(

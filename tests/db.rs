@@ -280,3 +280,23 @@ fn broadcast_job_resumes_where_it_stopped() {
     assert!(db.broadcast_job().is_none());
     assert!(db.clear_broadcast_job() == 0);
 }
+
+#[test]
+fn schema_version_is_recorded_and_survives_reopens() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("t.db");
+    let db = Db::open(&path).expect("open db");
+    assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
+
+    // Reopening an up-to-date database keeps exactly one version row.
+    drop(db);
+    let db = Db::open(&path).expect("reopen db");
+    assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
+
+    // A database that predates the version table is stamped on open.
+    db.raw_exec("DELETE FROM schema_version");
+    assert_eq!(db.schema_version(), 0);
+    drop(db);
+    let db = Db::open(&path).expect("reopen legacy db");
+    assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
+}

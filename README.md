@@ -25,8 +25,10 @@
 
 **Mini App**
 - رابط وب دوزبانه (English / دری) با احراز هویت `Telegram.WebApp.initData` (HMAC-SHA256، انقضای ۲۴ ساعت، رد فیلدهای تکراری).
-- فقط مالک و ادمین‌ها دسترسی دارند؛ مسدودی و حالت تعمیر در API نیز بررسی می‌شود.
-- آمار، موجودی، صف ارائه‌دهنده، افزودن شماره، ساخت/فعال‌سازی سرویس، مدیریت کاربران و تنظیمات.
+- همهٔ کاربرانِ ثبت‌شده در ربات: فهرست موجودی، دریافت شماره با انتخاب کشور، شماره‌ها و OTP، آزادسازی شماره و موجودی بای‌کوین. مسدودی و حالت تعمیر در API نیز بررسی می‌شود.
+- ادمین‌ها علاوه بر آن: آمار، موجودی، صف ارائه‌دهنده، افزودن شماره، ساخت/فعال‌سازی سرویس، مدیریت کاربران، تنظیمات و کنترل ارسال همگانی (توقف/ادامه/حذف).
+- کنترل دسترسی همیشه سمت سرور است (`require_admin`)؛ پنهان کردن دکمه در رابط، لایهٔ امنیتی محسوب نمی‌شود.
+- سقف نرخ ۱۲۰ درخواست در دقیقه برای هر کاربر و محدودیت ۶۴KB برای بدنهٔ درخواست.
 
 ## ساختار کد
 
@@ -65,7 +67,8 @@ cargo run --release
 - `GET /` رابط مینی‌اپ، `GET /health` بررسی سلامت
 - `GET /ready` بررسی آماده‌بودن سرویس؛ با اجرای `SELECT 1` اتصال پایگاه‌داده را تأیید می‌کند
 - `POST /webhooks/ksiiprn` وبهوک امضاشده (`X-KSIIPRNTECHNOLOGY-Signature`)
-- `GET /api/me`، `GET /api/catalog`، `GET /api/sessions`، `POST /api/number`
+- `GET /api/me`، `GET /api/catalog`، `GET /api/sessions`، `POST /api/number`، `POST /api/number/release`
+- `GET|POST /api/admin/broadcast` (وضعیت و pause/resume/discard ارسال همگانی)
 - `GET /api/admin/overview`، `GET|POST /api/admin/user`، `GET|POST /api/admin/settings`
 - `POST /api/admin/provider-sync`، `POST /api/admin/number`، `POST /api/admin/service`، `POST /api/admin/services`
 
@@ -77,7 +80,14 @@ cargo run --release
 cargo test
 ```
 
-آزمون‌ها پایگاه‌داده (کاربران، دعوت، امتیاز، موجودی، API Key، OTP تکراری)، اعتبارسنجی امنیتی `initData` و تبدیل ایموجی پرمیوم را پوشش می‌دهند. CI در `.github/workflows/tests.yml` همین دستور را اجرا می‌کند.
+آزمون‌ها پایگاه‌داده (کاربران، دعوت، امتیاز، موجودی، API Key، OTP تکراری، نسخهٔ اسکیما)، بکاپ و بازیابی، ارسال همگانی قابل ادامه، اعتبارسنجی امنیتی `initData`، رندر دکمه‌ها و رابط Mini App را پوشش می‌دهند. CI در `.github/workflows/ci.yml` همین دستور را اجرا می‌کند.
+
+## مستندات وضعیت
+- `docs/PROJECT_STATE.md` — وضعیت محصول، نقش‌ها و کارهای باقی‌مانده
+- `docs/TECHNICAL_MAP.md` — نقشهٔ فنی، مدل داده و مسیرهای HTTP
+- `docs/CHANGELOG.md` — تغییرات
+- `docs/TEST_REPORT.md` — نتایج واقعی تست‌ها و موارد BLOCKED
+- `docs/DEPLOY_STATE.md` — استقرار، متغیرها و رویهٔ بازیابی
 
 **آزمون smoke پنل ادمین (بدون توکن)**
 

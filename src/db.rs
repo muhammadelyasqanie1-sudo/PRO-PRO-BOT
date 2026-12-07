@@ -41,6 +41,12 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+-- Tracks which schema migrations already ran, so future upgrades can be
+-- applied in order instead of guessing from column existence alone.
+CREATE TABLE IF NOT EXISTS schema_version (
+    version    INTEGER PRIMARY KEY,
+    applied_at TEXT    NOT NULL
+);
 CREATE TABLE IF NOT EXISTS user_sessions (
     user_id    INTEGER PRIMARY KEY,
     data       TEXT NOT NULL,
@@ -332,6 +338,25 @@ impl Db {
             "UPDATE phone_numbers SET service='Other Services' WHERE lower(service)='any service'",
             [],
         );
+        // Record the schema level this build expects. Older databases are
+        // upgraded in place above and then stamped with the current version.
+        let version = conn
+            .query_row(
+                "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .unwrap_or(0);
+        if version < Db::SCHEMA_VERSION {
+            let _ = conn.execute(
+                "INSERT OR REPLACE INTO schema_version(version, applied_at) VALUES(?, ?)",
+                params![Db::SCHEMA_VERSION, now_iso()],
+            );
+            log::info!(
+                "Database schema upgraded {version} -> {}",
+                Db::SCHEMA_VERSION
+            );
+        }
         Ok(Db {
             conn: Mutex::new(conn),
         })
@@ -1397,6 +1422,24 @@ impl Db {
 
     /// Lightweight readiness probe: runs a trivial query to confirm the
     /// connection is still usable.
+    /// Test/support hook for statements that are not part of the public API.
+    pub fn raw_exec(&self, sql: &str) -> usize {
+        self.exec(sql, [])
+    }
+
+    /// Schema level this build writes; bumped whenever `open` gains a
+    /// migration that changes stored data.
+    pub const SCHEMA_VERSION: i64 = 3;
+
+    pub fn schema_version(&self) -> i64 {
+        self.one(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
     pub fn ping(&self) -> Result<(), String> {
         self.lock()
             .query_row("SELECT 1", [], |r| r.get::<_, i64>(0))
