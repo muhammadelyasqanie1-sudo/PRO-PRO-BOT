@@ -444,3 +444,39 @@ fn available_prefix_counts_are_grouped_and_never_return_phone_numbers() {
     );
 }
 
+#[test]
+fn concurrent_daily_reward_claims_grant_exactly_one_reward() {
+    let (_dir, db) = temp_db();
+    db.touch_user(700, "Daily", "", None);
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..16 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || db.claim_daily_points(700, 15)));
+    }
+    let results: Vec<(bool, i64)> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("daily claim worker"))
+        .collect();
+
+    assert_eq!(
+        results.iter().filter(|(claimed, _)| *claimed).count(),
+        1,
+        "only one concurrent claim may win"
+    );
+    assert_eq!(db.get_user(700).expect("user").points, 15);
+    assert_eq!(
+        db.points_history(700, 20)
+            .iter()
+            .filter(|entry| entry.reason == "daily_bonus")
+            .count(),
+        1,
+        "the ledger must contain one daily reward"
+    );
+
+    db.set_banned(700, true);
+    let (claimed, balance) = db.claim_daily_points(700, 15);
+    assert!(!claimed);
+    assert_eq!(balance, 15);
+}
+
