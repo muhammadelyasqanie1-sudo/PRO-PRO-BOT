@@ -122,7 +122,7 @@ pub async fn open_mini_app(ctx: &Ctx) {
         crate::buttons::render_inline("mini_app", None, false, false, &[("url", target.clone())])
             .unwrap_or_else(|| {
                 json!({"inline_keyboard": [[ib(
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "🚀 Open PRO PRO BOT Mini App / باز کردن مینی‌اپ",
                     Some("success"),
                     &[("web_app", json!({"url": target}))],
                 )]]})
