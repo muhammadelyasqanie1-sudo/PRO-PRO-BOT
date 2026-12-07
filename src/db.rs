@@ -883,6 +883,37 @@ impl Db {
         self.all(&sql, params_from_iter(args.iter()), phone_from_row)
     }
 
+    /// Return available stock counts grouped by service and country for a
+    /// numeric international prefix. Full phone numbers are never returned.
+    pub fn available_prefix_counts(
+        &self,
+        prefix: &str,
+        services: &[String],
+    ) -> Vec<(String, String, i64)> {
+        let prefix: String = prefix.chars().filter(|c| c.is_ascii_digit()).collect();
+        if !(3..=8).contains(&prefix.len()) || services.is_empty() {
+            return Vec::new();
+        }
+        if services.iter().any(|service| service.trim().is_empty()) {
+            return Vec::new();
+        }
+        let placeholders = vec!["?"; services.len()].join(",");
+        let sql = format!(
+            "SELECT service, country, COUNT(*) \
+             FROM phone_numbers \
+             WHERE status='available' AND number LIKE ? AND service IN ({placeholders}) \
+             GROUP BY service, country \
+             ORDER BY service COLLATE NOCASE, country COLLATE NOCASE \
+             LIMIT 100"
+        );
+        let mut args = Vec::with_capacity(services.len() + 1);
+        args.push(format!("+{prefix}%"));
+        args.extend(services.iter().cloned());
+        self.all(&sql, params_from_iter(args.iter()), |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })
+    }
+
     pub fn get_phone_number(&self, number_id: i64) -> Option<PhoneNumber> {
         self.one(
             "SELECT * FROM phone_numbers WHERE id=?",
