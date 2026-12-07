@@ -786,7 +786,10 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                 }
             }
         }
-        _ => {}
+        _ => {
+            ctx.reply("This editor action is no longer available. Reopen the button editor and try again.")
+                .await;
+        }
     }
 }
 
