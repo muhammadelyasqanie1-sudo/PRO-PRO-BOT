@@ -1239,9 +1239,19 @@ select.input{
   function requestNumber(service, country) {
     confirmDialog(t("confirm_get", { service: service, country: country }), function (ok) {
       if (!ok) { return; }
+      var storageKey = "afg-number-request:" + service.toLowerCase() + ":" + country.toLowerCase();
+      var requestKey = "";
+      try { requestKey = sessionStorage.getItem(storageKey) || ""; } catch (_) {}
+      if (!requestKey) {
+        requestKey = (window.crypto && window.crypto.randomUUID)
+          ? window.crypto.randomUUID()
+          : ("req-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+        try { sessionStorage.setItem(storageKey, requestKey); } catch (_) {}
+      }
       toast(t("loading"), "");
-      api("/api/number", { method: "POST", body: { service: service, country: country } })
+      api("/api/number", { method: "POST", body: { service: service, country: country, idempotency_key: requestKey } })
         .then(function (res) {
+          try { sessionStorage.removeItem(storageKey); } catch (_) {}
           haptic("medium");
           toast(res.message || t("saved"), "ok");
           switchTab("sessions");
