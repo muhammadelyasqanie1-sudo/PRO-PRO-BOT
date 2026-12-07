@@ -45,7 +45,8 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
                     "commands": [
                         {"command": "start", "description": "Start / شروع"},
                         {"command": "number", "description": "Get a number / دریافت شماره"},
-                        {"command": "help", "description": "Help / راهنما"}
+                        {"command": "help", "description": "Help / راهنما"},
+                        {"command": "orders", "description": "My orders / سفارش‌های من"}
                     ]
                 }),
             )
@@ -192,6 +193,7 @@ async fn handle_update(
     match command.split('@').next().unwrap_or(command) {
         "/start" | "/help" => send_welcome(app, bot, bot_record_id, chat_id).await,
         "/number" => send_services(app, bot, chat_id).await,
+        "/orders" => send_tenant_orders(app, bot, tenant_id, user_id, chat_id).await,
         _ => {
             let _ = bot
                 .send_message(
@@ -282,6 +284,38 @@ async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i6
     send_tenant_menu(app, bot, bot_record_id, chat_id, "main", true).await;
 }
 
+async fn send_tenant_orders(
+    app: &SharedApp,
+    bot: &Tg,
+    tenant_id: i64,
+    user_id: i64,
+    chat_id: i64,
+) {
+    let orders = app.db.tenant_orders_for_user(tenant_id, user_id, 10);
+    let reply = if orders.is_empty() {
+        "You have no recent number requests.".to_string()
+    } else {
+        orders
+            .iter()
+            .map(|order| {
+                let service = order.get("service").and_then(Value::as_str).unwrap_or("Service");
+                let country = order.get("country").and_then(Value::as_str).unwrap_or("");
+                let number = order.get("number").and_then(Value::as_str).unwrap_or("");
+                let status = order.get("status").and_then(Value::as_str).unwrap_or("");
+                format!(
+                    "• {} · {} · {} · {}",
+                    html_escape(service),
+                    html_escape(country),
+                    html_escape(number),
+                    html_escape(status)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let _ = bot.send_message(&json!(chat_id), &reply, None).await;
+}
+
 async fn send_services(app: &SharedApp, bot: &Tg, chat_id: i64) {
     let active = app.db.list_active_services();
     let inventory = app.db.inventory_counts();
@@ -337,34 +371,7 @@ async fn handle_callback(
     }
 
     if data == "tn:orders" {
-        let orders = app.db.tenant_orders_for_user(tenant_id, user_id, 10);
-        if orders.is_empty() {
-            let _ = bot
-                .send_message(&json!(chat_id), "You have no recent number requests.", None)
-                .await;
-        } else {
-            let lines = orders
-                .iter()
-                .map(|order| {
-                    let service = order
-                        .get("service")
-                        .and_then(Value::as_str)
-                        .unwrap_or("Service");
-                    let country = order.get("country").and_then(Value::as_str).unwrap_or("");
-                    let number = order.get("number").and_then(Value::as_str).unwrap_or("");
-                    let status = order.get("status").and_then(Value::as_str).unwrap_or("");
-                    format!(
-                        "• {} · {} · {} · {}",
-                        html_escape(service),
-                        html_escape(country),
-                        html_escape(number),
-                        html_escape(status)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
-            let _ = bot.send_message(&json!(chat_id), &lines, None).await;
-        }
+        send_tenant_orders(app, bot, tenant_id, user_id, chat_id).await;
         return;
     }
 
