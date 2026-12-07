@@ -135,18 +135,19 @@ fn restore_drill_recovers_snapshot_into_an_isolated_staging_database() {
     // Prove the staging copy is independent: mutate staging and ensure the
     // source remains unchanged.
     assert!(restored.add_phone_number("Telegram", "United Kingdom", "+447700900125"));
-    assert_eq!(
-        restored.list_available_numbers(None, None, None).len(),
-        2
-    );
+    assert_eq!(restored.list_available_numbers(None, None, None).len(), 2);
 
     let source_after_drill = Db::open(&live_path).expect("reopen source database");
     assert_eq!(
-        source_after_drill.integrity_check().expect("source integrity"),
+        source_after_drill
+            .integrity_check()
+            .expect("source integrity"),
         "ok"
     );
     assert_eq!(
-        source_after_drill.list_available_numbers(None, None, None).len(),
+        source_after_drill
+            .list_available_numbers(None, None, None)
+            .len(),
         1,
         "staging restore/mutations must not change the source database"
     );
