@@ -247,19 +247,27 @@ async fn send_tenant_menu(
     let Some(menu) = menus.and_then(|items| items.iter().find(|item| {
         item.get("id").and_then(Value::as_str) == Some(menu_id)
     })) else {
-        let _ = bot.send_message(&json!(chat_id), "This menu is no longer available.", None).await;
+        let _ = bot
+            .send_message(&json!(chat_id), "This menu is no longer available.", None)
+            .await;
         return;
     };
     let text = if welcome {
-        config.get("welcome_text").and_then(Value::as_str).unwrap_or("Welcome!")
+        config
+            .get("welcome_text")
+            .and_then(Value::as_str)
+            .unwrap_or("Welcome!")
     } else {
-        menu.get("title_en").and_then(Value::as_str)
+        menu.get("title_en")
+            .and_then(Value::as_str)
             .filter(|value| !value.is_empty())
             .or_else(|| menu.get("title_dr").and_then(Value::as_str))
             .unwrap_or("Choose an option:")
     };
     let markup = tenant_menu_markup(menu, menu_id);
-    let _ = bot.send_message(&json!(chat_id), &html_escape(text), Some(&markup)).await;
+    let _ = bot
+        .send_message(&json!(chat_id), &html_escape(text), Some(&markup))
+        .await;
 }
 
 async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i64) {
@@ -323,22 +331,41 @@ async fn handle_callback(
     if data == "tn:orders" {
         let orders = app.db.tenant_orders_for_user(tenant_id, user_id, 10);
         if orders.is_empty() {
-            let _ = bot.send_message(&json!(chat_id), "You have no recent number requests.", None).await;
+            let _ = bot
+                .send_message(&json!(chat_id), "You have no recent number requests.", None)
+                .await;
         } else {
-            let lines = orders.iter().map(|order| {
-                let service = order.get("service").and_then(Value::as_str).unwrap_or("Service");
-                let country = order.get("country").and_then(Value::as_str).unwrap_or("");
-                let number = order.get("number").and_then(Value::as_str).unwrap_or("");
-                let status = order.get("status").and_then(Value::as_str).unwrap_or("");
-                format!("• {} · {} · {} · {}", html_escape(service), html_escape(country), html_escape(number), html_escape(status))
-            }).collect::<Vec<_>>().join("\n");
+            let lines = orders
+                .iter()
+                .map(|order| {
+                    let service = order
+                        .get("service")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Service");
+                    let country = order.get("country").and_then(Value::as_str).unwrap_or("");
+                    let number = order.get("number").and_then(Value::as_str).unwrap_or("");
+                    let status = order.get("status").and_then(Value::as_str).unwrap_or("");
+                    format!(
+                        "• {} · {} · {} · {}",
+                        html_escape(service),
+                        html_escape(country),
+                        html_escape(number),
+                        html_escape(status)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
             let _ = bot.send_message(&json!(chat_id), &lines, None).await;
         }
         return;
     }
 
     if let Some(menu_id) = data.strip_prefix("tn:m:") {
-        if menu_id.len() <= 24 && menu_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        if menu_id.len() <= 24
+            && menu_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        {
             send_tenant_menu(app, bot, _bot_record_id, chat_id, menu_id, false).await;
         }
         return;
@@ -350,17 +377,24 @@ async fn handle_callback(
         let index = parts.next().and_then(|value| value.parse::<usize>().ok());
         if let Some(index) = index {
             let config = app.db.tenant_menu_for_bot(_bot_record_id);
-            if let Some(button) = config.get("menus").and_then(Value::as_array)
+            if let Some(button) = config
+                .get("menus")
+                .and_then(Value::as_array)
                 .and_then(|menus| menus.iter().find(|menu| menu["id"] == menu_id))
                 .and_then(|menu| menu.get("buttons").and_then(Value::as_array))
                 .and_then(|buttons| buttons.get(index))
             {
-                if button.get("enabled").and_then(Value::as_bool).unwrap_or(true)
+                if button
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true)
                     && button.get("action").and_then(Value::as_str) == Some("text")
                 {
                     let reply = button.get("value").and_then(Value::as_str).unwrap_or("");
                     if !reply.is_empty() {
-                        let _ = bot.send_message(&json!(chat_id), &html_escape(reply), None).await;
+                        let _ = bot
+                            .send_message(&json!(chat_id), &html_escape(reply), None)
+                            .await;
                     }
                 }
             }
