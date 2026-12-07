@@ -1115,6 +1115,70 @@ select.input{
     });
   }
 
+  /* ---------------- customer multi-bot workspace ---------------- */
+  function tenantBotStatus(bot) {
+    return bot.channel_id ? '<span class="chip mint">Channel verified</span>' : '<span class="chip gold">Channel setup needed</span>';
+  }
+  function renderTenantBotCards() {
+    var host = document.getElementById("tenantBotList");
+    if (!host) { return; }
+    var bots = state.tenantBots || [];
+    if (!bots.length) {
+      host.innerHTML = '<div class="empty"><div class="big">🤖</div>No connected bots yet. Add your BotFather token above to begin.</div>';
+      return;
+    }
+    host.innerHTML = bots.map(function (bot) {
+      var channel = bot.channel_title ? '<div class="meta">OTP channel: ' + esc(bot.channel_title) + '</div>' : '<div class="meta">No OTP channel connected yet</div>';
+      var form = bot.channel_id ? '' : '<form class="tenant-channel-form" data-bot-id="' + Number(bot.id) + '" style="padding:0 15px 15px"><div class="field"><label>Channel @username or numeric ID</label><input class="input" name="channel" maxlength="200" required placeholder="@your_otp_channel or -100…"></div><button class="btn mint" type="submit">Verify and connect channel</button></form>';
+      return '<article class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">Bot ID ' + num(bot.telegram_bot_id) + ' · Added ' + esc(String(bot.created_at || "").slice(0,10)) + '</div>' + channel + '</div>' + tenantBotStatus(bot) + '</div><div style="padding:0 15px 12px;font-size:12px;color:var(--dim)">Registration is saved securely. Runtime activation is a separate deployment step.</div>' + form + '</article>';
+    }).join("");
+  }
+  function loadTenantBots() {
+    return api("/api/bots").then(function (res) {
+      state.tenantBots = res.bots || [];
+      renderTenantBotCards();
+    });
+  }
+  function renderTenantBotConsole() {
+    document.getElementById("tabbar").hidden = true;
+    var app = document.getElementById("app");
+    app.innerHTML = '<div class="topbar"><div class="avatar">PB</div><div class="who"><div class="name">My Telegram Bots</div><div class="sub">PRO PRO BOT · Customer workspace</div></div></div>' +
+      '<section class="hero"><div class="label">YOUR BOT NETWORK</div><div style="font-size:25px;font-weight:800;color:white;margin-top:10px">Create your own bot</div><p style="color:rgba(255,255,255,.88);font-size:13px;margin-top:9px">Connect a bot created with BotFather. Your customer account and channel settings are managed separately.</p><div class="foot"><span>Shared number inventory</span><span>Separate bot account</span></div></section>' +
+      '<section class="section"><div class="section-head"><h2>Connect a bot</h2><a class="link-btn" href="https://t.me/BotFather" target="_blank" rel="noopener">Open BotFather ↗</a></div><div class="card" style="padding:16px"><form id="tenantBotForm"><div class="field"><label>BotFather API token</label><input class="input" id="tenantBotToken" name="token" type="password" autocomplete="off" maxlength="256" required placeholder="123456:ABC…"></div><p class="hint">The token is validated with Telegram and encrypted before storage. Never share it with anyone.</p><button class="btn" type="submit">Validate and connect bot</button></form></div></section>' +
+      '<section class="section"><div class="section-head"><h2>Your connected bots</h2><button class="link-btn" id="tenantBotsRefresh" type="button">Refresh</button></div><div id="tenantBotList"><div class="empty">Loading your bots…</div></div></section>' +
+      '<section class="section"><div class="card" style="padding:15px"><b>Channel setup</b><p class="hint" style="margin-top:7px">After connecting a bot, create its own Telegram channel, add that bot as an administrator, and allow it to post messages. Then verify the channel here.</p></div></section>';
+    app.querySelector("#tenantBotForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var input = document.getElementById("tenantBotToken");
+      var token = input.value.trim();
+      if (!token) { return; }
+      var button = this.querySelector("button[type=submit]");
+      button.disabled = true;
+      api("/api/bots/connect", {method:"POST", body:{token:token}}).then(function () {
+        input.value = "";
+        toast("Bot token validated and stored securely.", "ok");
+        return loadTenantBots();
+      }).catch(function (err) { toast(err.message, "err"); })
+        .finally(function () { button.disabled = false; });
+    });
+    app.querySelector("#tenantBotsRefresh").addEventListener("click", function () {
+      loadTenantBots().catch(function (err) { toast(err.message, "err"); });
+    });
+    app.addEventListener("submit", function (event) {
+      var form = event.target.closest(".tenant-channel-form");
+      if (!form) { return; }
+      event.preventDefault();
+      var input = form.querySelector('input[name="channel"]');
+      var button = form.querySelector("button[type=submit]");
+      button.disabled = true;
+      api("/api/bots/channel", {method:"POST", body:{bot_id:Number(form.getAttribute("data-bot-id")), channel:input.value.trim()}})
+        .then(function () { toast("Channel verified and connected.", "ok"); return loadTenantBots(); })
+        .catch(function (err) { toast(err.message, "err"); })
+        .finally(function () { button.disabled = false; });
+    });
+    loadTenantBots().catch(function (err) { toast(err.message, "err"); });
+  }
+
   function boot() {
     try {
       lang = localStorage.getItem("num_bot_lang") === "dr" ? "dr" : "en";
@@ -1147,10 +1211,13 @@ select.input{
     }
 
     loadMe().then(function () {
+      if (!state.isAdmin) {
+        renderTenantBotConsole();
+        return;
+      }
       var adminTabs = document.querySelectorAll('[data-tab="people"], [data-tab="settings"]');
       adminTabs.forEach(function (tab) { tab.hidden = !state.isAdmin; });
       document.querySelectorAll("[data-admin-only]").forEach(function (el) { el.hidden = !state.isAdmin; });
-
       var jobs = [loadCatalog(), loadSessions()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings()); }
       return Promise.all(jobs);
