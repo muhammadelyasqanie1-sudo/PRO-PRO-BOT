@@ -586,6 +586,7 @@ impl Db {
                 log::error!("Cannot commit user refresh for {id}: {error}");
                 return (None, false, false);
             }
+            drop(conn);
             return (self.get_user(id), false, false);
         }
 
@@ -623,6 +624,7 @@ impl Db {
         };
         if inserted != 1 {
             let _ = tx.rollback();
+            drop(conn);
             return (self.get_user(id), false, false);
         }
 
@@ -661,6 +663,7 @@ impl Db {
             log::error!("Cannot commit new user {id}: {error}");
             return (None, false, false);
         }
+        drop(conn);
         (self.get_user(id), true, referral_counted)
     }
 
