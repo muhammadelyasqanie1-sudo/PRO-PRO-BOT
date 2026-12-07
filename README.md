@@ -111,3 +111,20 @@ scripts/e2e.sh    # بیلد release + smoke پنل ادمین + بررسی /hea
 ## نکتهٔ امنیتی
 
 توکن ربات، کلید API و `KSI_WEBHOOK_SECRET` را هرگز در کد یا GitHub ننویسید. اگر توکن فاش شد، در BotFather با `/revoke` توکن جدید بگیرید.
+
+
+## Customer-owned bots (feature branch)
+
+Implementation branch: `feature/multitenant-platform-rebased`
+
+The first multi-tenant stage adds a customer "My bots" Mini App tab, encrypted BotFather-token storage, per-customer channel verification, an initial separate bot runtime (`/start`, `/help`, `/number`), tenant-isolated users and order history, and atomic reservations against the shared number inventory. Provider OTP events are routed to the bot owning the active reservation: the actual code is sent privately to that order's user, while the matching channel receives only a masked-number notification.
+
+Before connecting customer bots, configure `BOT_TOKEN_ENCRYPTION_KEY` in Railway Variables. It must be exactly 64 hexadecimal characters (32 random bytes). Generate it in a trusted local terminal using:
+
+```sh
+openssl rand -hex 32
+```
+
+Keep the key private and stable. Do not paste it into the Mini App, source code, GitHub, or chat. Losing/changing the key without a re-encryption migration makes customer tokens unreadable.
+
+This is an initial runtime slice, not yet full feature parity with the main bot or production certification. Full menus, wallet/points, referrals, complete customer order history, admin lifecycle controls, and real Telegram/provider end-to-end verification remain outstanding. See `docs/multi-tenant-platform.md`.
