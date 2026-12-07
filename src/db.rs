@@ -948,7 +948,7 @@ impl Db {
         let now = now_iso();
         self.exec(
             "UPDATE background_jobs SET status='cancelled', locked_at=NULL, worker_id=NULL,
-             finished_at=?, updated_at=? WHERE id=? AND status IN ('queued','paused')",
+             finished_at=?, updated_at=? WHERE id=? AND status IN ('queued','paused','failed')",
             params![now, now, id],
         ) == 1
     }
