@@ -353,10 +353,15 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
         let mut statement = conn
             .prepare(&format!("PRAGMA table_info({table})"))
             .expect("table info");
-        let columns = statement
+        let rows = statement
             .query_map([], |row| row.get::<_, String>(1))
             .expect("columns");
-        columns.filter_map(Result::ok).any(|name| name == column)
+        for row in rows {
+            if row.expect("column name") == column {
+                return true;
+            }
+        }
+        false
     }
     assert!(!has_column(&conn, "users", "points"));
     assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
@@ -389,4 +394,3 @@ fn refuses_to_open_a_database_from_a_newer_schema_version() {
     };
     assert!(error.contains("newer than this binary supports"), "{error}");
 }
-
