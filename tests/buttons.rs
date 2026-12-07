@@ -530,7 +530,10 @@ fn reply_menus_reject_non_text_actions_without_changing_the_layout() {
     })
     .expect_err("reply keyboard cannot execute callback actions");
 
-    assert!(error.contains("Reply menu main can only contain text/menu actions"), "{error}");
+    assert!(
+        error.contains("Reply menu main can only contain text/menu actions"),
+        "{error}"
+    );
     assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
     let after_layout = buttons::snapshot();
     let main = after_layout
@@ -561,7 +564,7 @@ fn text_actions_must_resolve_to_a_real_handler_or_menu() {
         .expect("main menu");
     main["buttons"][0]["value"] = serde_json::json!("not_a_registered_action");
 
-    let error = buttons::replace_layout(&db, &layout).expect_err("unknown action must be rejected");
+    let error = buttons::replace_layout(&db, &layout)
+        .expect_err("unknown action must be rejected");
     assert!(error.contains("has no registered text action"), "{error}");
 }
-
