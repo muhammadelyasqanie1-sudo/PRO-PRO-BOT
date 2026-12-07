@@ -212,7 +212,11 @@ fn tenant_menu_markup(menu: &Value, menu_id: &str) -> Value {
     let mut rows: Vec<Vec<Value>> = Vec::new();
     if let Some(buttons) = menu.get("buttons").and_then(Value::as_array) {
         for (index, button) in buttons.iter().enumerate() {
-            if !button.get("enabled").and_then(Value::as_bool).unwrap_or(true) {
+            if !button
+                .get("enabled")
+                .and_then(Value::as_bool)
+                .unwrap_or(true)
+            {
                 continue;
             }
             let label = button
@@ -284,13 +288,7 @@ async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i6
     send_tenant_menu(app, bot, bot_record_id, chat_id, "main", true).await;
 }
 
-async fn send_tenant_orders(
-    app: &SharedApp,
-    bot: &Tg,
-    tenant_id: i64,
-    user_id: i64,
-    chat_id: i64,
-) {
+async fn send_tenant_orders(app: &SharedApp, bot: &Tg, tenant_id: i64, user_id: i64, chat_id: i64) {
     let orders = app.db.tenant_orders_for_user(tenant_id, user_id, 10);
     let reply = if orders.is_empty() {
         "You have no recent number requests.".to_string()
