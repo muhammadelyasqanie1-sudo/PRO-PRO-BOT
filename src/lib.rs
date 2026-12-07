@@ -13,4 +13,6 @@ pub mod miniapp;
 pub mod otp_api;
 pub mod premium;
 pub mod telegram;
+pub mod secrets;
+pub mod tenant_runtime;
 pub mod ui;
