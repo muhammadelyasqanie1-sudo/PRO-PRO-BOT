@@ -96,3 +96,62 @@ fn a_failed_snapshot_leaves_the_live_database_alone() {
         "snapshotting changed the live database"
     );
 }
+
+#[test]
+fn restore_drill_recovers_snapshot_into_an_isolated_staging_database() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let live_path = dir.path().join("live").join("bot.db");
+    std::fs::create_dir_all(live_path.parent().expect("live parent")).expect("live dir");
+
+    // Seed a disposable source database with representative business data.
+    let live = Db::open(&live_path).expect("open source database");
+    assert!(live.add_phone_number("WhatsApp", "United States", "+12025550125"));
+    live.set_setting("restore_drill_sentinel", "source-data-survived");
+    let backups = backup::backup_dir(&live_path);
+    let snapshot = backup::create(&backups, &live).expect("create source snapshot");
+    drop(live);
+
+    // Restore by copying the self-contained snapshot to a DIFFERENT database
+    // path. This deliberately never opens or replaces the source DB for writes.
+    let staging_dir = dir.path().join("staging");
+    std::fs::create_dir_all(&staging_dir).expect("create staging dir");
+    let restored_path = staging_dir.join("restored.db");
+    std::fs::copy(&snapshot, &restored_path).expect("copy snapshot into staging");
+
+    let restored = Db::open(&restored_path).expect("open restored staging database");
+    assert_eq!(
+        restored.integrity_check().expect("SQLite quick_check"),
+        "ok",
+        "restored database must pass SQLite integrity validation"
+    );
+    assert_eq!(
+        restored.get_setting("restore_drill_sentinel", ""),
+        "source-data-survived"
+    );
+    let restored_numbers = restored.list_available_numbers(None, None, None);
+    assert_eq!(restored_numbers.len(), 1);
+    assert_eq!(restored_numbers[0].number, "+12025550125");
+
+    // Prove the staging copy is independent: mutate staging and ensure the
+    // source remains unchanged.
+    assert!(restored.add_phone_number("Telegram", "United Kingdom", "+447700900125"));
+    assert_eq!(
+        restored.list_available_numbers(None, None, None).len(),
+        2
+    );
+
+    let source_after_drill = Db::open(&live_path).expect("reopen source database");
+    assert_eq!(
+        source_after_drill.integrity_check().expect("source integrity"),
+        "ok"
+    );
+    assert_eq!(
+        source_after_drill.list_available_numbers(None, None, None).len(),
+        1,
+        "staging restore/mutations must not change the source database"
+    );
+    assert_eq!(
+        source_after_drill.get_setting("restore_drill_sentinel", ""),
+        "source-data-survived"
+    );
+}
