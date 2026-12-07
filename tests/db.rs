@@ -361,34 +361,73 @@ fn miniapp_number_allocation_replays_the_original_result() {
     assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111333"));
     assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111444"));
 
-    let first = db.assign_phone_numbers_idempotent(
-        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
-        "whatsapp|afghanistan|2", 2
-    ).expect("first allocation");
+    let first = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "whatsapp|afghanistan|2",
+            2,
+        )
+        .expect("first allocation");
     assert_eq!(first.len(), 2);
     assert_eq!(db.assigned_count(), 2);
 
-    let replay = db.assign_phone_numbers_idempotent(
-        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
-        "whatsapp|afghanistan|2", 2
-    ).expect("idempotent replay");
+    let replay = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "whatsapp|afghanistan|2",
+            2,
+        )
+        .expect("idempotent replay");
     assert_eq!(replay, first, "retry must return the exact original assignment");
-    assert_eq!(db.assigned_count(), 2, "retry must not allocate additional numbers");
+    assert_eq!(
+        db.assigned_count(),
+        2,
+        "retry must not allocate additional numbers"
+    );
 
-    assert!(db.assign_phone_numbers_idempotent(
-        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
-        "telegram|afghanistan|2", 2
-    ).is_err(), "reusing a key for a different payload must be rejected");
+    assert!(db
+        .assign_phone_numbers_idempotent(
+            77,
+            "miniapp_number",
+            "WhatsApp",
+            "Afghanistan",
+            "miniapp-request-0001",
+            "telegram|afghanistan|2",
+            2,
+        )
+        .is_err(), "reusing a key for a different payload must be rejected");
 
-    let telegram = db.assign_phone_numbers_idempotent(
-        77, "telegram_number", "WhatsApp", "Afghanistan", "bot:1:update:55",
-        "whatsapp|afghanistan|3", 1
-    ).expect("main bot allocation");
+    let telegram = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "telegram_number",
+            "WhatsApp",
+            "Afghanistan",
+            "bot:1:update:55",
+            "whatsapp|afghanistan|3",
+            1,
+        )
+        .expect("main bot allocation");
     assert_eq!(telegram.len(), 1);
-    let telegram_replay = db.assign_phone_numbers_idempotent(
-        77, "telegram_number", "WhatsApp", "Afghanistan", "bot:1:update:55",
-        "whatsapp|afghanistan|3", 1
-    ).expect("main bot replay");
+    let telegram_replay = db
+        .assign_phone_numbers_idempotent(
+            77,
+            "telegram_number",
+            "WhatsApp",
+            "Afghanistan",
+            "bot:1:update:55",
+            "whatsapp|afghanistan|3",
+            1,
+        )
+        .expect("main bot replay");
     assert_eq!(telegram_replay, telegram);
     assert_eq!(db.assigned_count(), 3);
 }
@@ -397,26 +436,53 @@ fn miniapp_number_allocation_replays_the_original_result() {
 fn tenant_number_allocation_is_idempotent_per_bot_update() {
     let (_dir, db) = temp_db();
     db.touch_user(88, "Tenant owner", "owner", None);
-    let _bot = db.register_tenant_bot(88, "Tenant owner", 90001, "tenant_test_bot", "encrypted-token")
+    let _bot = db
+        .register_tenant_bot(
+            88,
+            "Tenant owner",
+            90001,
+            "tenant_test_bot",
+            "encrypted-token",
+        )
         .expect("register tenant bot");
     let tenant_id = db.tenant_id_for_owner(88).expect("tenant");
 
     assert!(db.add_phone_number("Telegram", "Afghanistan", "+93700111444"));
-    let first = db.assign_tenant_number_idempotent(
-        99, tenant_id, "Telegram", "Afghanistan", "bot:90001:update:123",
-        "telegram|afghanistan"
-    ).expect("first tenant allocation").expect("number assigned");
-    let replay = db.assign_tenant_number_idempotent(
-        99, tenant_id, "Telegram", "Afghanistan", "bot:90001:update:123",
-        "telegram|afghanistan"
-    ).expect("tenant replay").expect("cached number");
+    let first = db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Telegram",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "telegram|afghanistan",
+        )
+        .expect("first tenant allocation")
+        .expect("number assigned");
+    let replay = db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Telegram",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "telegram|afghanistan",
+        )
+        .expect("tenant replay")
+        .expect("cached number");
     assert_eq!(replay, first);
     assert_eq!(db.assigned_count(), 1);
     assert_eq!(db.tenant_active_order_count(tenant_id, 99), 1);
-    assert!(db.assign_tenant_number_idempotent(
-        99, tenant_id, "Other", "Afghanistan", "bot:90001:update:123",
-        "other|afghanistan"
-    ).is_err());
+    assert!(db
+        .assign_tenant_number_idempotent(
+            99,
+            tenant_id,
+            "Other",
+            "Afghanistan",
+            "bot:90001:update:123",
+            "other|afghanistan",
+        )
+        .is_err());
 }
 
 #[test]
@@ -429,12 +495,21 @@ fn concurrent_retries_share_one_number_allocation_result() {
         let db = db.clone();
         workers.push(std::thread::spawn(move || {
             db.assign_phone_numbers_idempotent(
-                123, "miniapp_number", "Signal", "Afghanistan",
-                "same-concurrent-request", "signal|afghanistan|2", 1
-            ).expect("allocation result")
+                123,
+                "miniapp_number",
+                "Signal",
+                "Afghanistan",
+                "same-concurrent-request",
+                "signal|afghanistan|2",
+                1,
+            )
+            .expect("allocation result")
         }));
     }
-    let results: Vec<_> = workers.into_iter().map(|worker| worker.join().expect("worker")).collect();
+    let results: Vec<_> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("worker"))
+        .collect();
     assert!(results.iter().all(|result| result == &results[0]));
     assert_eq!(results[0].len(), 1);
     assert_eq!(db.assigned_count(), 1);
