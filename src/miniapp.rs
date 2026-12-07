@@ -1596,14 +1596,13 @@ async fn ksi_webhook(
 
     let tenant_route = app.db.tenant_otp_route(&number);
     if app.db.has_tenant_number_assignment(&number) && tenant_route.is_none() {
+        // Do not leave a dedupe marker when routing is temporarily unavailable:
+        // the provider must be able to retry after the customer bot is restored.
+        app.db.remove_otp_once(&dedupe);
         return json_response(
             StatusCode::SERVICE_UNAVAILABLE,
             json!({"ok": false, "error": "The assigned customer bot route is not currently available."}),
         );
-    }
-
-    if !app.db.save_otp_once(&dedupe, &number, &message, &received) {
-        return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
     }
 
     // Resolve tenant-owned reservations first so a customer OTP is delivered
