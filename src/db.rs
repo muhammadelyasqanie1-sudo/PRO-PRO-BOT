@@ -976,10 +976,14 @@ impl Db {
             )
             .map_err(|e| e.to_string())?;
         let now = Utc::now();
-        let status = if attempts >= max_attempts { "failed" } else { "queued" };
+        let status = if attempts >= max_attempts {
+            "failed"
+        } else {
+            "queued"
+        };
         let delay = 2_i64.pow(attempts.clamp(1, 8) as u32).min(300);
-        let available = (now + Duration::seconds(delay))
-            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        let available =
+            (now + Duration::seconds(delay)).to_rfc3339_opts(SecondsFormat::Secs, false);
         let now_text = now.to_rfc3339_opts(SecondsFormat::Secs, false);
         tx.execute(
             "UPDATE background_jobs SET status=?, available_at=?, locked_at=NULL, worker_id=NULL,
@@ -988,7 +992,11 @@ impl Db {
                 status,
                 available,
                 error.chars().take(1000).collect::<String>(),
-                if status == "failed" { Some(now_text.clone()) } else { None },
+                if status == "failed" {
+                    Some(now_text.clone())
+                } else {
+                    None
+                },
                 now_text,
                 id
             ],
