@@ -1195,6 +1195,15 @@ impl Db {
         ) == 1
     }
 
+    /// Remove a dedupe marker when delivery failed before reaching the intended user,
+    /// allowing a provider retry to attempt the same event again.
+    pub fn remove_otp_once(&self, provider_key: &str) {
+        self.exec(
+            "DELETE FROM otp_messages WHERE provider_key=?",
+            params![provider_key],
+        );
+    }
+
     pub fn assigned_users_for_number(&self, number: &str) -> Vec<i64> {
         self.all(
             "SELECT assigned_user_id FROM phone_numbers WHERE number=? AND status='assigned' AND assigned_user_id IS NOT NULL",
