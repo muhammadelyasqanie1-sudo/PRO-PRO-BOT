@@ -400,6 +400,14 @@ select.input{
       <div class="section-head"><h2 id="hStock">Stock by service</h2></div>
       <div class="card" id="stockList"><div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></div>
     </div>
+
+    <div class="section" data-owner-only hidden>
+      <div class="section-head">
+        <h2>Customer bots / ربات‌های مشتریان</h2>
+        <button class="link-btn" id="tenantAdminRefresh" type="button">Refresh</button>
+      </div>
+      <div class="card" id="tenantAdminBots"><div class="empty">Loading customer bots…</div></div>
+    </div>
   </section>
 
   <!-- ============ INVENTORY ============ -->
@@ -447,6 +455,48 @@ select.input{
   </section>
 
   <!-- ============ PEOPLE ============ -->
+  <section data-view="bots" hidden>
+    <div class="section" style="margin-top:6px">
+      <div class="hero">
+        <div class="label">CUSTOMER BOT WORKSPACE</div>
+        <div class="value" style="font-size:24px">Create your own Telegram bot</div>
+        <div class="foot">
+          <span>Shared number inventory</span>
+          <span>Separate customer account</span>
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head">
+        <h2>Connect BotFather token / اتصال توکن</h2>
+        <a class="link-btn" href="https://t.me/BotFather" target="_blank" rel="noopener">Open BotFather ↗</a>
+      </div>
+      <div class="card" style="padding:16px">
+        <form id="tenantBotForm">
+          <div class="field">
+            <label for="tenantBotToken">BotFather API token</label>
+            <input class="input" id="tenantBotToken" name="token" type="password" autocomplete="off" maxlength="256" required placeholder="123456:ABC…">
+          </div>
+          <p class="hint">Token is checked with Telegram and encrypted before storage. Never share it or send it to support.</p>
+          <button class="btn" type="submit">Validate and connect bot</button>
+        </form>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head">
+        <h2>Your bots / ربات‌های شما</h2>
+        <button class="link-btn" id="tenantBotsRefresh" type="button">Refresh</button>
+      </div>
+      <div id="tenantBotList"><div class="empty">No bots loaded yet.</div></div>
+    </div>
+    <div class="section">
+      <div class="card" style="padding:15px">
+        <b>OTP channel setup / ساخت کانال OTP</b>
+        <p class="hint" style="margin-top:7px">After connecting your bot, create a separate Telegram channel, add that bot as an administrator, and enable permission to post messages. Then connect the channel here. Actual OTP codes are sent privately to the customer who owns the matching order; the channel receives only a masked-number notification.</p>
+      </div>
+    </div>
+  </section>
+
   <section data-view="people" hidden data-admin-only>
     <div class="section" style="margin-top:6px">
       <div class="section-head"><h2 id="hPeople">User lookup</h2></div>
@@ -533,6 +583,10 @@ select.input{
   <button class="tab" data-tab="inventory">
     <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
     <span data-i18n="tab_inventory">Inventory</span>
+  </button>
+  <button class="tab" data-tab="bots">
+    <svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8.5 12h.01M15.5 12h.01M9 16h6"/></svg>
+    <span>My bots / ربات‌های من</span>
   </button>
   <button class="tab" data-tab="sessions">
     <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>
@@ -648,7 +702,7 @@ select.input{
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, broadcast: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, broadcast: null, isAdmin: false, isOwner: false, tenantBots: [], adminTenantBots: [] };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -925,9 +979,76 @@ select.input{
     return api("/api/me").then(function (res) {
       state.me = res.user;
       state.isAdmin = !!res.user.is_admin;
+      state.isOwner = !!res.user.is_owner;
       renderMe();
       return res.user;
     });
+  }
+
+  function tenantBotStatus(bot) {
+    var runtime = bot.status === "runtime_running" ? "Basic runtime running" :
+      (bot.status === "runtime_starting" ? "Starting" : esc(bot.status || "Unknown"));
+    var channel = bot.channel_id ? "Channel verified" : "Channel setup needed";
+    return '<span class="chip mint">' + runtime + '</span> <span class="chip gold">' + channel + '</span>';
+  }
+
+  function renderTenantBotCards() {
+    var host = document.getElementById("tenantBotList");
+    if (!host) { return; }
+    var bots = state.tenantBots || [];
+    if (!bots.length) {
+      host.innerHTML = '<div class="empty"><div class="big">🤖</div>No connected bots yet. Add your BotFather token above to begin.</div>';
+      return;
+    }
+    host.innerHTML = bots.map(function (bot) {
+      var channel = bot.channel_title
+        ? '<div class="meta">OTP channel: ' + esc(bot.channel_title) + '</div>'
+        : '<div class="meta">No OTP channel connected yet</div>';
+      var channelForm = bot.channel_id ? '' :
+        '<form class="tenant-channel-form" data-bot-id="' + Number(bot.id) + '" style="padding:0 15px 15px">' +
+        '<div class="field"><label>Channel @username or numeric ID</label>' +
+        '<input class="input" name="channel" maxlength="200" required placeholder="@your_otp_channel or -100…"></div>' +
+        '<button class="btn mint" type="submit">Verify and connect channel</button></form>';
+      return '<article class="card" style="margin-bottom:12px">' +
+        '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div>' +
+        '<div class="meta">Bot ID ' + num(bot.telegram_bot_id) + ' · Added ' + esc(String(bot.created_at || "").slice(0,10)) + '</div>' +
+        channel + '</div>' + tenantBotStatus(bot) + '</div>' +
+        '<div style="padding:0 15px 12px;font-size:12px;color:var(--dim)">Your customer account, users and orders are isolated. Number inventory is shared centrally.</div>' +
+        channelForm + '</article>';
+    }).join("");
+  }
+
+  function loadTenantBots() {
+    return api("/api/bots").then(function (res) {
+      state.tenantBots = res.bots || [];
+      renderTenantBotCards();
+    });
+  }
+
+  function renderAdminTenantBots() {
+    var host = document.getElementById("tenantAdminBots");
+    if (!host) { return; }
+    var bots = state.adminTenantBots || [];
+    if (!bots.length) {
+      host.innerHTML = '<div class="empty">No customer bots have been registered yet.</div>';
+      return;
+    }
+    host.innerHTML = bots.map(function (bot) {
+      var channel = bot.channel_title ? esc(bot.channel_title) : "No channel connected";
+      var status = bot.status === "runtime_running" ? "Basic runtime running" :
+        (bot.status === "runtime_starting" ? "Starting" : esc(bot.status || "Unknown"));
+      return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) +
+        '</div><div class="meta">Owner ' + num(bot.owner_user_id) + ' · Channel: ' + channel +
+        '</div></div><span class="chip gold">' + status + '</span></div>';
+    }).join("");
+  }
+
+  function loadAdminTenantBots() {
+    if (!state.isOwner) { return Promise.resolve(); }
+    return api("/api/admin/tenants").then(function (res) {
+      state.adminTenantBots = res.bots || [];
+      renderAdminTenantBots();
+    }).catch(function (err) { toast(err.message, "err"); });
   }
 
   function loadOverview() {
@@ -1024,6 +1145,16 @@ select.input{
     return loadMe().then(function () {
       var jobs = [loadCatalog(), loadSessions()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
+      if (state.isOwner) {
+        document.querySelectorAll("[data-owner-only]").forEach(function (el) { el.hidden = false; });
+        jobs.push(loadAdminTenantBots());
+        var tenantRefresh = document.getElementById("tenantAdminRefresh");
+        if (tenantRefresh) {
+          tenantRefresh.addEventListener("click", function () {
+            loadAdminTenantBots().catch(function (err) { toast(err.message, "err"); });
+          });
+        }
+      }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
   }
@@ -1156,6 +1287,7 @@ select.input{
     });
     haptic("light");
     if (name === "sessions") { loadSessions(); }
+    if (name === "bots") { loadTenantBots(); }
     if (name === "inventory") { loadCatalog(); }
     if (name === "overview") { loadOverview(); loadCatalog(); }
     if (name === "settings") { loadSettings(); }
@@ -1175,6 +1307,41 @@ select.input{
     document.getElementById("langBtn").onclick = function () {
       setLang(lang === "en" ? "dr" : "en");
     };
+    document.getElementById("tenantBotForm").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var input = document.getElementById("tenantBotToken");
+      var token = input.value.trim();
+      if (!token) { return; }
+      var button = this.querySelector("button[type=submit]");
+      button.disabled = true;
+      api("/api/bots/connect", { method: "POST", body: { token: token } }).then(function () {
+        input.value = "";
+        toast("Bot token validated and stored securely. Follow the channel setup instructions sent by the main bot.", "ok");
+        return loadTenantBots();
+      }).catch(function (err) {
+        toast(err.message, "err");
+      }).finally(function () { button.disabled = false; });
+    });
+    document.getElementById("tenantBotsRefresh").onclick = function () {
+      loadTenantBots().catch(function (err) { toast(err.message, "err"); });
+    };
+    document.getElementById("tenantBotList").addEventListener("submit", function (event) {
+      var form = event.target.closest(".tenant-channel-form");
+      if (!form) { return; }
+      event.preventDefault();
+      var input = form.querySelector('input[name="channel"]');
+      var button = form.querySelector("button[type=submit]");
+      button.disabled = true;
+      api("/api/bots/channel", {
+        method: "POST",
+        body: { bot_id: Number(form.getAttribute("data-bot-id")), channel: input.value.trim() }
+      }).then(function () {
+        toast("Channel verified and connected.", "ok");
+        return loadTenantBots();
+      }).catch(function (err) {
+        toast(err.message, "err");
+      }).finally(function () { button.disabled = false; });
+    });
 
     document.getElementById("search").addEventListener("input", renderCatalog);
     document.getElementById("sessionsRefresh").onclick = function () { haptic("light"); loadSessions(); };
