@@ -667,9 +667,7 @@ fn background_jobs_retry_then_fail_after_max_attempts() {
             .expect("retry"),
         "queued"
     );
-    db.raw_exec(
-        "UPDATE background_jobs SET available_at='2000-01-01T00:00:00+00:00' WHERE id=1",
-    );
+    db.raw_exec("UPDATE background_jobs SET available_at='2000-01-01T00:00:00+00:00' WHERE id=1");
 
     let second = db
         .claim_next_background_job("worker-a", 30)
