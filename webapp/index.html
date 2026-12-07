@@ -1106,29 +1106,102 @@ select.input{
     var panel = document.getElementById("customerMenuEditor");
     return api("/api/bots/menu").then(function (res) {
       state.tenantMenu = res.menu || {};
+      if (!Array.isArray(state.tenantMenu.menus)) {
+        state.tenantMenu.menus = [{ id: "main", title_en: "Main menu", title_dr: "منوی اصلی", buttons: [
+          { id: "get_number", label_en: "📱 Get a number", label_dr: "📱 دریافت شماره", action: "get_numbers", value: "", enabled: true },
+          { id: "help", label_en: "❓ Help", label_dr: "❓ راهنما", action: "help", value: "", enabled: true }
+        ] }];
+      }
       panel.hidden = false;
-      document.getElementById("tenantWelcomeText").value = state.tenantMenu.welcome_text || "";
-      document.getElementById("tenantGetNumberLabel").value = state.tenantMenu.get_number_label || "📱 Get a number";
-      document.getElementById("tenantHelpLabel").value = state.tenantMenu.help_label || "❓ Help";
+      renderTenantMenuEditor();
     }).catch(function (err) {
       panel.hidden = true;
       if (err.status !== 404 && err.status !== 401 && err.status !== 403) { toast(err.message || t("failed"), "err"); }
     });
   }
 
+  function renderTenantMenuEditor() {
+    var menu = state.tenantMenu || {};
+    document.getElementById("tenantWelcomeText").value = menu.welcome_text || "";
+    var workspace = document.getElementById("tenantMenuWorkspace");
+    var menus = menu.menus || [];
+    var actions = [
+      ["get_numbers", "Get available numbers"],
+      ["help", "Help / instructions"],
+      ["orders", "My recent orders"],
+      ["submenu", "Open submenu"],
+      ["text", "Send custom text"],
+      ["url", "Open website link"]
+    ];
+    workspace.innerHTML = menus.map(function (item, menuIndex) {
+      var buttons = item.buttons || [];
+      var buttonHtml = buttons.map(function (button, buttonIndex) {
+        var options = actions.map(function (action) {
+          return '<option value="' + action[0] + '"' + (button.action === action[0] ? " selected" : "") + ">" + esc(action[1]) + "</option>";
+        }).join("");
+        var valueLabel = button.action === "submenu" ? "Target menu ID" :
+          button.action === "url" ? "Website URL (https://)" :
+          button.action === "text" ? "Reply text" : "Action value (unused)";
+        return '<div class="brow" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">' +
+          '<div class="row" style="justify-content:space-between;border:0;padding:0 0 8px;background:none">' +
+          '<strong>Button ' + (buttonIndex + 1) + '</strong>' +
+          '<label class="row" style="gap:6px;border:0;padding:0;background:none"><input type="checkbox" data-tenant-button-enabled="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '"' + (button.enabled !== false ? " checked" : "") + '> Enabled</label></div>' +
+          '<div class="field"><label>English label</label><input class="input" maxlength="48" data-tenant-button-field="label_en" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_en || "") + '"></div>' +
+          '<div class="field"><label>Dari label</label><input class="input" maxlength="48" data-tenant-button-field="label_dr" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_dr || "") + '"></div>' +
+          '<div class="field"><label>Action</label><select class="input" data-tenant-button-field="action" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">' + options + '</select></div>' +
+          '<div class="field"><label>' + valueLabel + '</label><input class="input" maxlength="400" data-tenant-button-field="value" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.value || "") + '" placeholder="' + esc(button.action === "submenu" ? "main" : button.action === "url" ? "https://example.com" : button.action === "text" ? "Your reply text" : "") + '"></div>' +
+          '<div class="row" style="gap:6px;border:0;padding:4px 0;background:none">' +
+          '<button class="btn ghost" data-tenant-button-move="up" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↑</button>' +
+          '<button class="btn ghost" data-tenant-button-move="down" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↓</button>' +
+          '<button class="btn ghost" data-tenant-button-delete="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">Delete</button></div></div>';
+      }).join("");
+      return '<div class="card" style="padding:13px;margin-top:12px">' +
+        '<div class="row" style="justify-content:space-between;border:0;padding:0;background:none"><div class="title">Menu: ' + esc(item.id) + '</div>' +
+        (item.id === "main" ? '<span class="chip">Welcome menu</span>' : '<button class="btn ghost" data-tenant-menu-delete="' + menuIndex + '" style="width:auto;padding:7px 10px">Delete menu</button>') + '</div>' +
+        '<div class="field"><label>Menu title (English)</label><input class="input" maxlength="48" data-tenant-menu-field="title_en" data-menu-index="' + menuIndex + '" value="' + esc(item.title_en || "") + '"></div>' +
+        '<div class="field"><label>Menu title (Dari)</label><input class="input" maxlength="48" data-tenant-menu-field="title_dr" data-menu-index="' + menuIndex + '" value="' + esc(item.title_dr || "") + '"></div>' +
+        '<div class="row" style="justify-content:space-between;border:0;padding:6px 0;background:none"><strong>Buttons (' + buttons.length + '/20)</strong>' +
+        '<button class="btn ghost" data-tenant-button-add="' + menuIndex + '" style="width:auto;padding:7px 10px">+ Button</button></div>' +
+        buttonHtml + '</div>';
+    }).join("");
+  }
+
   function saveTenantMenu() {
     var button = document.getElementById("saveTenantMenu");
     button.disabled = true;
-    api("/api/bots/menu", { method: "POST", body: {
-      welcome_text: document.getElementById("tenantWelcomeText").value,
-      get_number_label: document.getElementById("tenantGetNumberLabel").value,
-      help_label: document.getElementById("tenantHelpLabel").value
-    }}).then(function (res) {
-      state.tenantMenu = res.menu || {};
-      toast("Customer bot menu saved.", "ok");
-      return loadTenantMenu();
-    }).catch(function (err) { toast(err.message || t("failed"), "err"); })
+    state.tenantMenu.welcome_text = document.getElementById("tenantWelcomeText").value;
+    api("/api/bots/menu", { method: "POST", body: { menu: state.tenantMenu } })
+      .then(function (res) {
+        state.tenantMenu = res.menu || state.tenantMenu;
+        renderTenantMenuEditor();
+        toast("All customer menus and buttons saved.", "ok");
+      }).catch(function (err) { toast(err.message || t("failed"), "err"); })
       .finally(function () { button.disabled = false; });
+  }
+
+  function tenantMenuId() {
+    return "menu_" + Date.now().toString(36);
+  }
+
+  function addTenantMenu() {
+    var menus = state.tenantMenu.menus || (state.tenantMenu.menus = []);
+    if (menus.length >= 12) { toast("A customer bot can have at most 12 menus.", "err"); return; }
+    var id = tenantMenuId();
+    menus.push({ id: id, title_en: "New menu", title_dr: "منوی جدید", buttons: [] });
+    renderTenantMenuEditor();
+  }
+
+  function addTenantButton(menuIndex) {
+    var menu = state.tenantMenu.menus[menuIndex];
+    if (!menu) { return; }
+    menu.buttons = menu.buttons || [];
+    if (menu.buttons.length >= 20) { toast("A menu can have at most 20 buttons.", "err"); return; }
+    menu.buttons.push({
+      id: "btn_" + Date.now().toString(36),
+      label_en: "New button", label_dr: "دکمه جدید",
+      action: "help", value: "", enabled: true
+    });
+    renderTenantMenuEditor();
   }
 
   function loadTenantOrders() {
@@ -1559,6 +1632,70 @@ select.input{
     document.getElementById("sessionsRefresh").onclick = function () { haptic("light"); loadSessions(); };
     document.getElementById("botsRefresh").onclick = function () { haptic("light"); loadBots(); loadTenantOrders(); loadTenantMenu(); if (state.isAdmin) { loadAdminTenantBots(); } };
     document.getElementById("saveTenantMenu").onclick = saveTenantMenu;
+    document.getElementById("tenantAddMenu").onclick = addTenantMenu;
+    document.getElementById("tenantMenuWorkspace").addEventListener("input", function (event) {
+      var el = event.target;
+      var menuIndex = Number(el.getAttribute("data-menu-index"));
+      if (el.hasAttribute("data-tenant-menu-field")) {
+        var menu = state.tenantMenu.menus[menuIndex];
+        if (menu) { menu[el.getAttribute("data-tenant-menu-field")] = el.value; }
+      }
+      if (el.hasAttribute("data-tenant-button-field")) {
+        var button = state.tenantMenu.menus[menuIndex] && state.tenantMenu.menus[menuIndex].buttons[Number(el.getAttribute("data-button-index"))];
+        if (button) { button[el.getAttribute("data-tenant-button-field")] = el.value; }
+      }
+      if (el.id === "tenantWelcomeText") { state.tenantMenu.welcome_text = el.value; }
+    });
+    document.getElementById("tenantMenuWorkspace").addEventListener("change", function (event) {
+      var el = event.target;
+      if (el.hasAttribute("data-tenant-button-enabled")) {
+        var menu = state.tenantMenu.menus[Number(el.getAttribute("data-menu-index"))];
+        var item = menu && menu.buttons[Number(el.getAttribute("data-button-index"))];
+        if (item) { item.enabled = el.checked; }
+      }
+      if (el.getAttribute("data-tenant-button-field") === "action") {
+        var menuIndex = Number(el.getAttribute("data-menu-index"));
+        var item = state.tenantMenu.menus[menuIndex].buttons[Number(el.getAttribute("data-button-index"))];
+        item.action = el.value;
+        item.value = el.value === "submenu" ? ((state.tenantMenu.menus.find(function (m) { return m.id !== state.tenantMenu.menus[menuIndex].id; }) || {}).id || "") : "";
+        renderTenantMenuEditor();
+      }
+    });
+    document.getElementById("tenantMenuWorkspace").addEventListener("click", function (event) {
+      var el = event.target.closest("button");
+      if (!el) { return; }
+      var menuIndex = Number(el.getAttribute("data-menu-index"));
+      if (el.hasAttribute("data-tenant-button-add")) { addTenantButton(Number(el.getAttribute("data-tenant-button-add"))); return; }
+      if (el.hasAttribute("data-tenant-menu-delete")) {
+        var menu = state.tenantMenu.menus[menuIndex];
+        if (!menu || menu.id === "main") { return; }
+        confirmDialog("Delete menu " + menu.id + "?", function (ok) {
+          if (!ok) { return; }
+          state.tenantMenu.menus.splice(menuIndex, 1);
+          state.tenantMenu.menus.forEach(function (m) {
+            m.buttons.forEach(function (b) {
+              if (b.action === "submenu" && b.value === menu.id) { b.value = ""; b.action = "help"; }
+            });
+          });
+          renderTenantMenuEditor();
+        });
+        return;
+      }
+      if (el.hasAttribute("data-tenant-button-delete")) {
+        state.tenantMenu.menus[menuIndex].buttons.splice(Number(el.getAttribute("data-button-index")), 1);
+        renderTenantMenuEditor();
+        return;
+      }
+      if (el.hasAttribute("data-tenant-button-move")) {
+        var buttons = state.tenantMenu.menus[menuIndex].buttons;
+        var index = Number(el.getAttribute("data-button-index"));
+        var next = index + (el.getAttribute("data-tenant-button-move") === "up" ? -1 : 1);
+        if (next >= 0 && next < buttons.length) {
+          var temp = buttons[index]; buttons[index] = buttons[next]; buttons[next] = temp;
+          renderTenantMenuEditor();
+        }
+      }
+    });
     document.getElementById("adminTenantBotsRefresh").onclick = loadAdminTenantBots;
     document.getElementById("adminTenantBots").addEventListener("click", function (event) {
       var button = event.target.closest("[data-tenant-action]");
