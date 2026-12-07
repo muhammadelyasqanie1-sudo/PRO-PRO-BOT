@@ -540,6 +540,7 @@ impl Db {
     }
 
     /// Create the user if new, otherwise refresh name/last_seen.
+    /// Referral registration, referral points and its ledger row are atomic.
     /// Returns (row, is_new, referral_counted).
     pub fn touch_user(
         &self,
@@ -550,37 +551,115 @@ impl Db {
     ) -> (Option<User>, bool, bool) {
         let now = now_iso();
         let name: String = first_name.chars().take(128).collect();
-        if self.get_user(id).is_some() {
-            self.exec(
-                "UPDATE users SET first_name = ?, username = ?, last_seen = ?, is_active = 1 WHERE id = ?",
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(error) => {
+                log::error!("Cannot begin user update transaction for {id}: {error}");
+                return (None, false, false);
+            }
+        };
+
+        let existing = match tx
+            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |row| row.get::<_, i64>(0))
+            .optional()
+        {
+            Ok(existing) => existing.is_some(),
+            Err(error) => {
+                log::error!("Cannot inspect user {id}: {error}");
+                let _ = tx.rollback();
+                return (None, false, false);
+            }
+        };
+        if existing {
+            if let Err(error) = tx.execute(
+                "UPDATE users SET first_name=?, username=?, last_seen=?, is_active=1 WHERE id=?",
                 params![name, username, now, id],
-            );
+            ) {
+                log::error!("Cannot refresh user {id}: {error}");
+                let _ = tx.rollback();
+                return (None, false, false);
+            }
+            if let Err(error) = tx.commit() {
+                log::error!("Cannot commit user refresh for {id}: {error}");
+                return (None, false, false);
+            }
             return (self.get_user(id), false, false);
         }
-        let mut ref_id: Option<i64> = None;
-        if let Some(r) = referrer_id {
-            if r != id && self.get_user(r).is_some() {
-                ref_id = Some(r);
-            }
-        }
-        let conn = self.lock();
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO users (id, first_name, username, referrer_id, joined_at, last_seen) \
-             VALUES (?, ?, ?, ?, ?, ?)",
+
+        let ref_id = match referrer_id {
+            Some(candidate) if candidate != id => match tx
+                .query_row(
+                    "SELECT id FROM users WHERE id=?",
+                    params![candidate],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()
+            {
+                Ok(Some(found)) => Some(found),
+                Ok(None) => None,
+                Err(error) => {
+                    log::error!("Cannot inspect referrer {candidate}: {error}");
+                    let _ = tx.rollback();
+                    return (None, false, false);
+                }
+            },
+            _ => None,
+        };
+
+        let inserted = match tx.execute(
+            "INSERT OR IGNORE INTO users(id,first_name,username,referrer_id,joined_at,last_seen) \
+             VALUES(?,?,?,?,?,?)",
             params![id, name, username, ref_id, now, now],
-        );
-        if let Some(r) = ref_id {
-            let _ = conn.execute(
-                "UPDATE users SET referrals = referrals + 1, points = points + 10 WHERE id = ?",
-                params![r],
-            );
-            let _ = conn.execute(
-                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
-                params![r, id, now],
-            );
+        ) {
+            Ok(inserted) => inserted,
+            Err(error) => {
+                log::error!("Cannot create user {id}: {error}");
+                let _ = tx.rollback();
+                return (None, false, false);
+            }
+        };
+        if inserted != 1 {
+            let _ = tx.rollback();
+            return (self.get_user(id), false, false);
         }
-        drop(conn);
-        (self.get_user(id), true, ref_id.is_some())
+
+        let referral_counted = if let Some(referrer) = ref_id {
+            let updated = match tx.execute(
+                "UPDATE users SET referrals=referrals+1, points=points+10 \
+                 WHERE id=? AND points<=?",
+                params![referrer, i64::MAX - 10],
+            ) {
+                Ok(updated) => updated,
+                Err(error) => {
+                    log::error!("Cannot award referral points to {referrer}: {error}");
+                    let _ = tx.rollback();
+                    return (None, false, false);
+                }
+            };
+            if updated != 1 {
+                let _ = tx.rollback();
+                return (None, false, false);
+            }
+            if let Err(error) = tx.execute(
+                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) \
+                 VALUES(?,10,'referral',?,?)",
+                params![referrer, id, now],
+            ) {
+                log::error!("Cannot record referral points for {referrer}: {error}");
+                let _ = tx.rollback();
+                return (None, false, false);
+            }
+            true
+        } else {
+            false
+        };
+
+        if let Err(error) = tx.commit() {
+            log::error!("Cannot commit new user {id}: {error}");
+            return (None, false, false);
+        }
+        (self.get_user(id), true, referral_counted)
     }
 
     pub fn set_lang(&self, user_id: i64, lang: &str) {
@@ -1717,39 +1796,95 @@ impl Db {
 
     // ---------- points / referrals ----------
     pub fn ensure_owner_points(&self, owner_id: i64, initial_points: i64) {
-        if self.get_setting("owner_initial_points_granted_v3", "") == "1" {
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(error) => {
+                log::error!("Cannot begin owner points transaction: {error}");
+                return;
+            }
+        };
+        let already_granted = match tx
+            .query_row(
+                "SELECT value FROM settings WHERE key='owner_initial_points_granted_v3'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+        {
+            Ok(value) => value.as_deref() == Some("1"),
+            Err(error) => {
+                log::error!("Cannot inspect owner points marker: {error}");
+                let _ = tx.rollback();
+                return;
+            }
+        };
+        if already_granted {
+            let _ = tx.rollback();
             return;
         }
+
         let now = now_iso();
-        let conn = self.lock();
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO users(id,first_name,username,joined_at,last_seen,points) VALUES(?,?,?,?,?,0)",
+        if let Err(error) = tx.execute(
+            "INSERT OR IGNORE INTO users(id,first_name,username,joined_at,last_seen,points) \
+             VALUES(?,?,?,?,?,0)",
             params![owner_id, "Bot owner", "", now, now],
-        );
-        let current: i64 = conn
-            .query_row(
-                "SELECT COALESCE(points,0) FROM users WHERE id=?",
-                params![owner_id],
-                |r| r.get(0),
-            )
-            .unwrap_or(0);
-        let bonus = (initial_points - current).max(0);
-        if bonus > 0 {
-            let _ = conn.execute(
-                "UPDATE users SET points = points + ? WHERE id = ?",
-                params![bonus, owner_id],
-            );
-            let _ = conn.execute(
-                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,'owner_100000_bonus',?,?)",
-                params![owner_id, bonus, owner_id, now],
-            );
+        ) {
+            log::error!("Cannot ensure owner user row: {error}");
+            let _ = tx.rollback();
+            return;
         }
-        let _ = conn.execute(
+        let current: i64 = match tx.query_row(
+            "SELECT COALESCE(points,0) FROM users WHERE id=?",
+            params![owner_id],
+            |row| row.get(0),
+        ) {
+            Ok(points) => points,
+            Err(error) => {
+                log::error!("Cannot read owner balance: {error}");
+                let _ = tx.rollback();
+                return;
+            }
+        };
+        let bonus = initial_points.saturating_sub(current).max(0);
+        if bonus > 0 {
+            let changed = match tx.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points<=?",
+                params![bonus, owner_id, i64::MAX - bonus],
+            ) {
+                Ok(changed) => changed,
+                Err(error) => {
+                    log::error!("Cannot grant initial owner points: {error}");
+                    let _ = tx.rollback();
+                    return;
+                }
+            };
+            if changed != 1 {
+                let _ = tx.rollback();
+                return;
+            }
+            if let Err(error) = tx.execute(
+                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) \
+                 VALUES(?,?,'owner_100000_bonus',?,?)",
+                params![owner_id, bonus, owner_id, now],
+            ) {
+                log::error!("Cannot record initial owner points: {error}");
+                let _ = tx.rollback();
+                return;
+            }
+        }
+        if let Err(error) = tx.execute(
             "INSERT INTO settings(key,value) VALUES('owner_initial_points_granted_v3','1') \
              ON CONFLICT(key) DO UPDATE SET value='1'",
             [],
-        );
-        drop(conn);
+        ) {
+            log::error!("Cannot save owner points marker: {error}");
+            let _ = tx.rollback();
+            return;
+        }
+        if let Err(error) = tx.commit() {
+            log::error!("Cannot commit owner points transaction: {error}");
+        }
     }
 
     /// Claim the daily reward exactly once per user/day. The balance update,
@@ -1873,74 +2008,132 @@ impl Db {
         reason: &str,
         actor_id: Option<i64>,
     ) -> bool {
-        if delta == 0 || delta.abs() > 1_000_000_000 || self.get_user(user_id).is_none() {
+        if delta == 0 || !(-1_000_000_000..=1_000_000_000).contains(&delta) {
             return false;
         }
         let now = now_iso();
-        let conn = self.lock();
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(error) => {
+                log::error!("Cannot begin points adjustment transaction: {error}");
+                return false;
+            }
+        };
         let changed = if delta < 0 {
-            conn.execute(
-                "UPDATE users SET points = points + ? WHERE id = ? AND points >= ?",
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points>=?",
                 params![delta, user_id, -delta],
             )
-            .unwrap_or(0)
-                == 1
         } else {
-            conn.execute(
-                "UPDATE users SET points = points + ? WHERE id = ?",
-                params![delta, user_id],
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points<=?",
+                params![delta, user_id, i64::MAX - delta],
             )
-            .unwrap_or(0)
-                == 1
         };
-        if changed {
-            let _ = conn.execute(
-                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
-                params![
-                    user_id,
-                    delta,
-                    reason.chars().take(100).collect::<String>(),
-                    actor_id,
-                    now
-                ],
-            );
+        let changed = match changed {
+            Ok(changed) => changed,
+            Err(error) => {
+                log::error!("Cannot adjust points for {user_id}: {error}");
+                let _ = tx.rollback();
+                return false;
+            }
+        };
+        if changed != 1 {
+            let _ = tx.rollback();
+            return false;
         }
-        changed
+        if let Err(error) = tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
+            params![
+                user_id,
+                delta,
+                reason.chars().take(100).collect::<String>(),
+                actor_id,
+                now
+            ],
+        ) {
+            log::error!("Cannot record points adjustment for {user_id}: {error}");
+            let _ = tx.rollback();
+            return false;
+        }
+        match tx.commit() {
+            Ok(()) => true,
+            Err(error) => {
+                log::error!("Cannot commit points adjustment for {user_id}: {error}");
+                false
+            }
+        }
     }
 
     pub fn transfer_points(&self, sender_id: i64, recipient_id: i64, amount: i64) -> bool {
         if sender_id == recipient_id || amount <= 0 || amount > 1_000_000_000 {
             return false;
         }
-        let (Some(sender), Some(recipient)) =
-            (self.get_user(sender_id), self.get_user(recipient_id))
-        else {
-            return false;
-        };
-        if sender.is_banned || recipient.is_banned {
-            return false;
-        }
         let now = now_iso();
         let mut conn = self.lock();
         let tx = match conn.transaction() {
-            Ok(t) => t,
-            Err(_) => return false,
+            Ok(tx) => tx,
+            Err(error) => {
+                log::error!("Cannot begin points transfer transaction: {error}");
+                return false;
+            }
         };
-        let taken = tx
-            .execute(
-                "UPDATE users SET points = points - ? WHERE id = ? AND points >= ?",
-                params![amount, sender_id, amount],
-            )
-            .unwrap_or(0);
+        let sender = tx.query_row(
+            "SELECT is_banned FROM users WHERE id=?",
+            params![sender_id],
+            |row| row.get::<_, i64>(0),
+        );
+        let recipient = tx.query_row(
+            "SELECT is_banned FROM users WHERE id=?",
+            params![recipient_id],
+            |row| row.get::<_, i64>(0),
+        );
+        let (sender_banned, recipient_banned) = match (sender, recipient) {
+            (Ok(sender), Ok(recipient)) => (sender != 0, recipient != 0),
+            _ => {
+                let _ = tx.rollback();
+                return false;
+            }
+        };
+        if sender_banned || recipient_banned {
+            let _ = tx.rollback();
+            return false;
+        }
+
+        let taken = match tx.execute(
+            "UPDATE users SET points=points-? WHERE id=? AND is_banned=0 AND points>=?",
+            params![amount, sender_id, amount],
+        ) {
+            Ok(changed) => changed,
+            Err(error) => {
+                log::error!("Cannot debit points from {sender_id}: {error}");
+                let _ = tx.rollback();
+                return false;
+            }
+        };
         if taken != 1 {
             let _ = tx.rollback();
             return false;
         }
-        let _ = tx.execute(
-            "UPDATE users SET points = points + ? WHERE id = ?",
-            params![amount, recipient_id],
-        );
-        let _ = tx.execute(
+
+        let credited = match tx.execute(
+            "UPDATE users SET points=points+? WHERE id=? AND is_banned=0 AND points<=?",
+            params![amount, recipient_id, i64::MAX - amount],
+        ) {
+            Ok(changed) => changed,
+            Err(error) => {
+                log::error!("Cannot credit points to {recipient_id}: {error}");
+                let _ = tx.rollback();
+                return false;
+            }
+        };
+        if credited != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+
+        if let Err(error) = tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
             params![
                 sender_id,
@@ -1949,8 +2142,12 @@ impl Db {
                 recipient_id,
                 now
             ],
-        );
-        let _ = tx.execute(
+        ) {
+            log::error!("Cannot record outgoing points transfer: {error}");
+            let _ = tx.rollback();
+            return false;
+        }
+        if let Err(error) = tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
             params![
                 recipient_id,
@@ -1959,8 +2156,18 @@ impl Db {
                 sender_id,
                 now
             ],
-        );
-        tx.commit().is_ok()
+        ) {
+            log::error!("Cannot record incoming points transfer: {error}");
+            let _ = tx.rollback();
+            return false;
+        }
+        match tx.commit() {
+            Ok(()) => true,
+            Err(error) => {
+                log::error!("Cannot commit points transfer: {error}");
+                false
+            }
+        }
     }
 
     pub fn points_history(&self, user_id: i64, limit: i64) -> Vec<LedgerEntry> {
