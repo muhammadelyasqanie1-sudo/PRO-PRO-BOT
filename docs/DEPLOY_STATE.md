@@ -41,3 +41,14 @@ Snapshotها در `<db dir>/backups` روی همان Volume ذخیره می‌ش
 - Latest main: `ee3ffa320761beb1d750274d1b4484e58643fb2e`; CI `47882449538` passed with 62 tests and release build; Security `47882449490` passed.
 - Working branch `work/phase2-3-hardening-20261207`: code commit `cc436fd1`; CI `47883407952` passed with 75 tests and release build; Security `47883407905` passed.
 - The branch includes the durable queue from latest main. It has not been merged or deployed. No Railway environment variables, production database or user data were changed.
+
+
+## Railway production — read-only verification 2026-12-07
+- Project: `proactive-solace`; environment: `production`; service: `PRO PRO BOT`.
+- State: `ONLINE`; 1 running replica in `iad`; no pending changes, recent failures, warnings or critical issues in the status check.
+- Latest live deployment: `c127ac59-a72a-4632-9269-321ef38d5da9`, `SUCCESS`, running main commit `ee3ffa320761beb1d750274d1b4484e58643fb2e`.
+- Source: `muhammadelyasqanie1-sudo/PRO-PRO-BOT`, branch `main`; build `RAILPACK`; service port `8080`; health check `/ready`.
+- Railway-managed domain: `https://pro-pro-bot-production.up.railway.app` (target port 8080). Volume `pro-pro-bot-data`, mounted at `/data`, size 500 MB.
+- Runtime startup logs show schema `5 -> 6` migration completed and SQLite integrity check `ok`. No `WARN`, `ERROR`, panic or fatal message signatures were found in the inspected post-deploy log window.
+- 24-hour metrics at inspection: memory about 9 MB current (about 27 MB max), disk about 41 MB, CPU about 0.00024 cores current. These are provider-reported samples, not load-test results.
+- This was read-only inspection. No variables, domains, volumes, deployment or database were changed by this review. The hardening branch is not deployed.

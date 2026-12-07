@@ -51,7 +51,7 @@
 - `.github/workflows/`: CI، Security و Release.
 
 ## وضعیت استقرار
-اطلاعات Railway در `docs/DEPLOY_STATE.md` سابقهٔ مستند است. وضعیت Live فعلی از Railway در این مرحله بررسی نشده و هیچ deployment، variable، دامنه، Volume یا دیتابیس Production تغییر نکرده است.
+وضعیت Railway در 2026-12-07 به‌صورت read-only بررسی شد: سرویس `PRO PRO BOT` آنلاین، یک replica، deployment موفق روی `main` و SQLite schema v6 با integrity `ok`. جزئیات در `docs/DEPLOY_STATE.md` ثبت است. هیچ deployment، variable، دامنه، Volume یا دیتابیس Production توسط این بازبینی تغییر نکرده است.
 
 ## اولویت‌های بعدی
 1. بررسی و تست restore بکاپ در staging.

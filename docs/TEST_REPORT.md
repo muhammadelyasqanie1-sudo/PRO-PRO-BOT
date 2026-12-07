@@ -21,6 +21,11 @@
 - `tests/miniapp_frontend.rs`: مسیرهای رابط، responsive desktop و keyboard focus.
 - `tests/admin_smoke.rs`, `tests/tenant_storage.rs`: مسیرهای مدیریت و جداسازی tenant.
 
+## بررسی زندهٔ زیرساخت (read-only)
+- Railway production service status: ONLINE، یک replica، latest deployment SUCCESS؛ این وضعیت جایگزین تست عملکرد end-to-end نیست.
+- Startup log: schema migration 5→6 و SQLite integrity `ok`.
+- بررسی logهای پس از deploy: نشانهٔ متنی WARN/ERROR/panic پیدا نشد.
+
 ## سناریوهای واقعی هنوز اجرا نشده
 
 | سناریو | وضعیت |
