@@ -1686,6 +1686,13 @@ pub async fn run_broadcast(app: SharedApp, mut job: BroadcastJob, queue_job_id: 
         }
         let mut outcome = "failed";
         for attempt in 0..5 {
+            let processed = job.sent + job.blocked + job.failed;
+            app.db.update_background_job_progress(
+                queue_job_id,
+                processed,
+                total,
+                &format!("Sending to recipient {uid}; attempt {}", attempt + 1),
+            );
             match app
                 .tg
                 .copy_message(&json!(uid), &json!(job.src_chat), job.src_msg)
