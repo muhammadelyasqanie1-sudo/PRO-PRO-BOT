@@ -40,6 +40,20 @@ fn tenant_bots_and_channels_are_owner_scoped() {
         Some("Customer A OTP")
     );
     assert_eq!(list_b[0].get("channel_id"), Some(&serde_json::Value::Null));
+
+    // One shared number cannot be assigned to two tenants at the same time.
+    assert!(db.add_phone_number("Demo", "US", "+12025550123"));
+    let number = db
+        .list_available_numbers(Some("Demo"), Some("US"), None)
+        .into_iter()
+        .next()
+        .expect("shared inventory number");
+    let tenant_a = db.tenant_id_for_owner(101).expect("tenant A");
+    let tenant_b = db.tenant_id_for_owner(202).expect("tenant B");
+    assert!(db.assign_phone_number_for_tenant(number.id, 303, tenant_a));
+    assert!(!db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
+    assert!(db.release_number(number.id, 303));
+    assert!(db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
 }
 
 #[test]
