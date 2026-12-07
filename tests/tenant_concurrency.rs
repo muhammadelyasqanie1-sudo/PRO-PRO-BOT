@@ -73,7 +73,7 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
     assert_eq!(db.revoke_tenant_bot(bot_record_id), Some(71002));
     let number = db.get_phone_number(number_id).expect("number row");
     assert_eq!(number.status, "available");
-    assert_eq!(number.assigned_tenant_id, None);
+    assert_eq!(number.assigned_user_id, None);
     assert!(db.tenant_bot_runtime_records().is_empty());
     assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "revoked");
     assert_eq!(db.revoke_tenant_bot(bot_record_id), None);
