@@ -1561,7 +1561,7 @@ impl Db {
     ) -> Option<(i64, String)> {
         self.one(
             "SELECT b.telegram_bot_id,b.encrypted_token FROM tenant_bots b \
-             JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.id=?",
+             JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.id=? AND b.status NOT IN ('disabled','revoked')",
             params![owner_user_id, bot_record_id],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
