@@ -1383,6 +1383,177 @@ pub fn save(db: &Db) {
     }
 }
 
+/// `{url}` / `{bot_link}` style values are filled at render time.
+fn is_placeholder_value(value: &str) -> bool {
+    value.len() > 2
+        && value.starts_with('{')
+        && value.ends_with('}')
+        && value[1..value.len() - 1]
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '_')
+}
+
+fn clip(text: &str, max: usize) -> String {
+    text.trim().chars().take(max).collect()
+}
+
+/// Replace the whole layout from the Mini App editor. Every field is checked so
+/// an admin cannot save a button with no action, a duplicate key, a broken URL
+/// or a menu loop. Built-in flags stay server-owned and are never taken from
+/// the request.
+pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
+    let mut layout: Layout =
+        serde_json::from_value(value.clone()).map_err(|e| format!("Invalid layout: {e}"))?;
+    if layout.menus.is_empty() {
+        return Err("Keep at least one menu.".into());
+    }
+    if layout.menus.len() > 40 {
+        return Err("Too many menus (max 40).".into());
+    }
+    let previous = snapshot();
+    for menu in layout.menus.iter_mut() {
+        menu.id = menu.id.trim().to_ascii_lowercase();
+        if menu.id.is_empty()
+            || menu.id.len() > 40
+            || !menu
+                .id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ':'))
+        {
+            return Err(
+                "Menu ids may use lowercase letters, digits, underscore, dash and colon.".into(),
+            );
+        }
+        menu.en = clip(&menu.en, 80);
+        menu.dr = clip(&menu.dr, 80);
+        if menu.kind != "reply" {
+            menu.kind = "inline".into();
+        }
+        menu.parent = menu.parent.trim().to_ascii_lowercase();
+        menu.builtin = previous.menus.iter().any(|m| m.id == menu.id && m.builtin);
+        if menu.buttons.len() > 40 {
+            return Err(format!("Menu {} has too many buttons (max 40).", menu.id));
+        }
+        let mut keys: std::collections::HashSet<String> = std::collections::HashSet::new();
+        for button in menu.buttons.iter_mut() {
+            button.key = clip(&button.key, 40);
+            if button.key.is_empty() {
+                return Err("Every button needs a key.".into());
+            }
+            if !keys.insert(button.key.clone()) {
+                return Err(format!(
+                    "Duplicate button key {} in menu {}.",
+                    button.key, menu.id
+                ));
+            }
+            button.en = clip(&button.en, 80);
+            button.dr = clip(&button.dr, 80);
+            button.emoji = clip(&button.emoji, 8);
+            button.emoji_id = button
+                .emoji_id
+                .trim()
+                .chars()
+                .filter(|c| c.is_ascii_digit())
+                .take(32)
+                .collect();
+            button.style = match button.style.trim() {
+                "primary" => "primary".into(),
+                "success" => "success".into(),
+                "danger" => "danger".into(),
+                _ => String::new(),
+            };
+            button.value = clip(&button.value, 500);
+            match button.action.trim() {
+                "callback" => {
+                    if button.value.is_empty() || button.value.len() > 64 {
+                        return Err(format!(
+                            "Button {} needs callback data up to 64 characters.",
+                            button.key
+                        ));
+                    }
+                    if button.value.chars().any(char::is_whitespace) {
+                        return Err(format!(
+                            "Callback data for {} cannot contain spaces.",
+                            button.key
+                        ));
+                    }
+                }
+                "text" | "copy" => {
+                    if button.value.is_empty() {
+                        return Err(format!("Button {} needs a target text.", button.key));
+                    }
+                }
+                "url" | "webapp" => {
+                    // Either a real https link or a template such as {url}
+                    // that the screen fills in when it renders the keyboard.
+                    if !button.value.starts_with("https://") && !is_placeholder_value(&button.value)
+                    {
+                        return Err(format!(
+                            "Button {} needs a https:// link or a {{placeholder}}.",
+                            button.key
+                        ));
+                    }
+                }
+                other => {
+                    return Err(format!(
+                        "Button {} has an unknown action: {other}",
+                        button.key
+                    ))
+                }
+            }
+            button.action = button.action.trim().to_string();
+            button.custom = previous
+                .menus
+                .iter()
+                .filter(|m| m.id == menu.id)
+                .flat_map(|m| m.buttons.iter())
+                .find(|b| b.key == button.key)
+                .map(|b| b.custom)
+                .unwrap_or(true);
+        }
+    }
+    let mut ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for menu in &layout.menus {
+        if !ids.insert(menu.id.clone()) {
+            return Err(format!("Duplicate menu id {}.", menu.id));
+        }
+    }
+    for menu in &layout.menus {
+        if menu.parent.is_empty() {
+            continue;
+        }
+        if menu.parent == menu.id {
+            return Err("A menu cannot be its own parent.".into());
+        }
+        if !ids.contains(&menu.parent) {
+            return Err(format!(
+                "Menu {} points at a parent that does not exist.",
+                menu.id
+            ));
+        }
+        // Walk the parents to catch loops before they are persisted.
+        let mut current = menu.parent.clone();
+        let mut hops = 0;
+        while !current.is_empty() {
+            if current == menu.id || hops > layout.menus.len() {
+                return Err("Menu parents form a loop.".into());
+            }
+            hops += 1;
+            current = layout
+                .menus
+                .iter()
+                .find(|m| m.id == current)
+                .map(|m| m.parent.clone())
+                .unwrap_or_default();
+        }
+    }
+    let count: usize = layout.menus.iter().map(|m| m.buttons.len()).sum();
+    let text = serde_json::to_string(&layout).map_err(|e| e.to_string())?;
+    db.set_setting(SETTING_KEY, &text);
+    *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
+    Ok(count)
+}
+
 pub fn mutate(db: &Db, edit: impl FnOnce(&mut Layout)) {
     {
         let mut layout = LAYOUT.write().unwrap_or_else(|e| e.into_inner());

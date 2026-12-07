@@ -41,9 +41,11 @@
 - عمومی: `GET /`، `GET /health`، `GET /ready`
 - وبهوک: `POST /webhooks/ksiiprn` (HMAC-SHA256 روی بدنهٔ خام، ۵۰۳ اگر secret تنظیم نشده)
 - کاربر (initData معتبر + کاربر ثبت‌شده + غیرمسدود + خارج از تعمیر): `GET /api/me`, `GET /api/catalog`, `GET /api/sessions`, `POST /api/number`, `POST /api/number/release`
-- ادمین: `GET /api/admin/overview`, `GET|POST /api/admin/user`, `GET|POST /api/admin/settings`, `GET|POST /api/admin/broadcast`, `POST /api/admin/provider-sync`, `POST /api/admin/number`, `POST /api/admin/service`, `POST /api/admin/services`
+- ادمین: `GET /api/admin/overview`, `GET|POST /api/admin/user`, `GET|POST /api/admin/settings`, `GET|POST /api/admin/broadcast`, `GET|POST /api/admin/buttons`, `POST /api/admin/provider-sync`, `POST /api/admin/number`, `POST /api/admin/service`, `POST /api/admin/services`
 
-همهٔ پاسخ‌ها `no-store`؛ بدنهٔ درخواست حداکثر ۶۴KB؛ سقف نرخ ۱۲۰ درخواست در ۶۰ ثانیه به‌ازای هر کاربر؛ شماره‌گیری حداقل ۵ ثانیه فاصله.
+همهٔ پاسخ‌ها `no-store`؛ بدنهٔ درخواست حداکثر ۲۵۶KB؛ سقف نرخ ۱۲۰ درخواست در ۶۰ ثانیه به‌ازای هر کاربر؛ شماره‌گیری حداقل ۵ ثانیه فاصله.
+
+ویرایشگر دکمه‌ها در Mini App همان `settings.button_layout_v1` را می‌خواند و می‌نویسد که ویرایشگر ربات استفاده می‌کند؛ اعتبارسنجی در `buttons::replace_layout` انجام می‌شود و پس از ذخیره، `LAYOUT` در حافظه هم به‌روز می‌شود تا تغییر بلافاصله در پیام بعدی ربات دیده شود.
 
 ## جریان‌های کلیدی
 1. **دریافت شماره**: انتخاب سرویس/کشور → `assign_phone_number` (UPDATE شرطی، اتمیک) → نمایش شماره + دکمهٔ آزادسازی.

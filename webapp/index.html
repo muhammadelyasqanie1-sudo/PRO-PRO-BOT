@@ -520,6 +520,30 @@ select.input{
     </div>
   </section>
 
+  <section data-view="buttons" hidden data-admin-only>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hButtonsEditor">Buttons &amp; menus</h2>
+        <button class="link-btn" id="addMenu">+ Menu</button></div>
+      <div class="field"><label for="menuPicker">Menu</label>
+        <select class="input" id="menuPicker"></select></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="menuId">Menu id</label><input class="input mono" id="menuId"></div>
+        <div class="field"><label for="menuEn">Title (English)</label><input class="input" id="menuEn"></div>
+        <div class="field"><label for="menuDr">Title (Dari)</label><input class="input" id="menuDr"></div>
+        <div class="field"><label for="menuKind">Keyboard type</label>
+          <select class="input" id="menuKind"><option value="inline">Inline</option><option value="reply">Reply</option></select></div>
+        <div class="field"><label for="menuParent">Parent menu</label>
+          <select class="input" id="menuParent"></select></div>
+        <button class="btn ghost" id="deleteMenu" style="padding:11px 14px">Delete menu</button>
+      </div>
+      <div class="section-head" style="margin-top:18px"><h2>Buttons</h2>
+        <button class="link-btn" id="addButton">+ Button</button></div>
+      <div class="card" id="buttonList"></div>
+      <button class="btn mint" id="saveButtons" style="margin-top:14px">Save buttons</button>
+      <div class="hint" style="margin-top:8px" id="buttonsStamp"></div>
+    </div>
+  </section>
+
   <div id="gate"></div>
 </div>
 
@@ -542,6 +566,10 @@ select.input{
     <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 4-5.4 7-5.4S17.8 16.4 19 20"/></svg>
     <span data-i18n="tab_people">People</span>
   </button>
+  <button class="tab" data-tab="buttons" hidden>
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="5" rx="2"/><rect x="3" y="14" width="11" height="5" rx="2"/></svg>
+    <span data-i18n="tab_buttons">Buttons</span>
+  </button>
   <button class="tab" data-tab="settings" hidden>
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.1a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     <span data-i18n="tab_settings">Settings</span>
@@ -559,7 +587,8 @@ select.input{
   var STR = {
     en: {
       tab_overview: "Overview", tab_inventory: "Inventory", tab_sessions: "Sessions",
-      tab_people: "People", tab_settings: "Settings",
+      tab_people: "People", tab_settings: "Settings", tab_buttons: "Buttons",
+      h_buttons_editor: "Buttons & menus",
       available: "Available inventory", services_online: "{n} services online",
       pending: "{n} awaiting review", pending_review: "Pending review", users: "Users",
       active: "Active", banned: "Banned", available_numbers: "Available numbers",
@@ -603,7 +632,8 @@ select.input{
     },
     dr: {
       tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها",
-      tab_people: "کاربران", tab_settings: "تنظیمات",
+      tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
+      h_buttons_editor: "دکمه‌ها و منوها",
       available: "موجودی قابل عرضه", services_online: "{n} سرویس فعال",
       pending: "{n} در انتظار بررسی", pending_review: "در انتظار بررسی", users: "کاربران",
       active: "فعال", banned: "مسدود", available_numbers: "شماره‌های موجود",
@@ -648,7 +678,7 @@ select.input{
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, broadcast: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
   var toastTimer = null;
 
   function t(key, vars) {
@@ -978,6 +1008,127 @@ select.input{
     }).catch(function (err) { toast(err.message, "err"); });
   }
 
+  /* ---------------- button & menu editor ---------------- */
+
+  var ACTIONS = ["callback", "text", "url", "webapp", "copy"];
+
+  function currentMenu() {
+    var menus = (state.layout && state.layout.menus) || [];
+    return menus.filter(function (m) { return m.id === state.selectedMenu; })[0] || null;
+  }
+
+  function loadButtons() {
+    if (!state.isAdmin) { return Promise.resolve(); }
+    return api("/api/admin/buttons").then(function (res) {
+      state.layout = res.layout;
+      renderButtons();
+    }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function renderButtons() {
+    var box = document.getElementById("buttonList");
+    var layout = state.layout;
+    if (!layout) { box.innerHTML = skeleton(3); return; }
+    var menus = layout.menus || [];
+    if (!menus.length) {
+      box.innerHTML = '<div class="empty"><div class="big">🔘</div>No menus yet. Add one to start.</div>';
+      return;
+    }
+    if (!menus.some(function (m) { return m.id === state.selectedMenu; })) {
+      state.selectedMenu = menus[0].id;
+    }
+    var picker = document.getElementById("menuPicker");
+    picker.innerHTML = menus.map(function (m) {
+      return '<option value="' + esc(m.id) + '"' + (m.id === state.selectedMenu ? " selected" : "") + ">" +
+        esc(m.en || m.id) + " (" + esc(m.id) + ")</option>";
+    }).join("");
+
+    var menu = currentMenu();
+    document.getElementById("menuId").value = menu.id;
+    document.getElementById("menuEn").value = menu.en || "";
+    document.getElementById("menuDr").value = menu.dr || "";
+    document.getElementById("menuKind").value = menu.kind === "reply" ? "reply" : "inline";
+    document.getElementById("menuParent").innerHTML = '<option value="">- none (top level) -</option>' +
+      menus.filter(function (m) { return m.id !== menu.id; }).map(function (m) {
+        return '<option value="' + esc(m.id) + '"' +
+          (menu.parent === m.id ? " selected" : "") + ">" + esc(m.en || m.id) + "</option>";
+      }).join("");
+
+    var buttons = menu.buttons || [];
+    if (!buttons.length) {
+      box.innerHTML = '<div class="empty"><div class="big">➕</div>This menu has no buttons.</div>';
+      return;
+    }
+    box.innerHTML = buttons.map(function (b, i) {
+      var options = ACTIONS.map(function (a) {
+        return '<option value="' + a + '"' + (b.action === a ? " selected" : "") + ">" + a + "</option>";
+      }).join("");
+      return '<div class="brow" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)">' +
+        '<div class="row" style="border:0;padding:0 0 8px;background:none"><div class="grow">' +
+        '<div class="title">' + (i + 1) + ". " + esc(b.en || b.key) + '</div>' +
+        '<div class="meta mono">' + esc(b.key) + "</div></div>" +
+        '<span class="switch' + (b.enabled ? " on" : "") + '" role="switch" tabindex="0" data-btn-toggle="' + i + '"></span></div>' +
+        '<div class="field"><label>English</label><input class="input" data-btn="en" data-index="' + i + '" value="' + esc(b.en) + '"></div>' +
+        '<div class="field"><label>Dari</label><input class="input" data-btn="dr" data-index="' + i + '" value="' + esc(b.dr) + '"></div>' +
+        '<div class="field"><label>Emoji</label><input class="input" data-btn="emoji" data-index="' + i + '" value="' + esc(b.emoji) + '"></div>' +
+        '<div class="field"><label>Action</label><select class="input" data-btn="action" data-index="' + i + '">' + options + "</select></div>" +
+        '<div class="field"><label>Value / callback</label><input class="input mono" data-btn="value" data-index="' + i + '" value="' + esc(b.value) + '"></div>' +
+        '<div class="row" style="gap:6px;border:0;padding:6px 0 0;background:none">' +
+        '<button class="btn ghost" data-btn-move="up" data-index="' + i + '" style="width:auto;padding:8px 12px">↑</button>' +
+        '<button class="btn ghost" data-btn-move="down" data-index="' + i + '" style="width:auto;padding:8px 12px">↓</button>' +
+        '<button class="btn ghost" data-btn-delete="' + i + '" style="width:auto;padding:8px 12px">✕</button>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  function saveButtons() {
+    api("/api/admin/buttons", { method: "POST", body: { layout: state.layout } })
+      .then(function (res) {
+        haptic("medium");
+        state.layout = res.layout;
+        renderButtons();
+        document.getElementById("buttonsStamp").textContent = new Date().toLocaleTimeString();
+        toast(res.message || t("saved"), "ok");
+      })
+      .catch(function (err) { toast(err.message, "err"); });
+  }
+
+  function addMenu() {
+    var menu = {
+      id: "custom_" + Date.now().toString(36),
+      en: "New menu", dr: "", kind: "inline", parent: "", builtin: false, buttons: []
+    };
+    state.layout.menus.push(menu);
+    state.selectedMenu = menu.id;
+    renderButtons();
+    toast("Add buttons, then save", "");
+  }
+
+  function deleteMenu() {
+    var menu = currentMenu();
+    if (!menu) { return; }
+    confirmDialog("Delete menu " + menu.id + "? Child menus keep pointing at it until you change them.", function (ok) {
+      if (!ok) { return; }
+      state.layout.menus = state.layout.menus.filter(function (m) { return m.id !== menu.id; });
+      state.selectedMenu = null;
+      renderButtons();
+    });
+  }
+
+  function addButton() {
+    var menu = currentMenu();
+    if (!menu) { return; }
+    menu.buttons = menu.buttons || [];
+    if (menu.buttons.length >= 40) { toast("A menu holds at most 40 buttons", "err"); return; }
+    menu.buttons.push({
+      key: "custom_" + Date.now().toString(36).slice(-6),
+      en: "New button", dr: "", emoji: "", emoji_id: "", style: "",
+      action: "text", value: "menu_numbers", enabled: true,
+      admin_only: false, owner_only: false, full: true, custom: true
+    });
+    renderButtons();
+  }
+
   function broadcastAction(action) {
     api("/api/admin/broadcast", { method: "POST", body: { action: action } })
       .then(function (res) { haptic("medium"); toast(res.message, "ok"); return loadBroadcast(); })
@@ -1118,6 +1269,7 @@ select.input{
       hNewService: "h_new_service", hSessions: "h_sessions", hPeople: "h_people",
       hRuntime: "h_runtime", hLinks: "h_links", hMessages: "h_messages", hButtons: "h_buttons",
       hBroadcast: "h_broadcast", bcPause: "bc_pause", bcResume: "bc_resume", bcDiscard: "bc_discard",
+      hButtonsEditor: "h_buttons_editor",
       heroLabel: "available", maintenanceTitle: "maintenance", maintenanceMeta: "maintenance_meta",
       syncProvider: "provider", saveSettings: "save", findUser: "find", search: "search",
       userQuery: "search_user", adminAddNumberBtn: "add", adminCreateService: "create",
@@ -1159,6 +1311,7 @@ select.input{
     if (name === "inventory") { loadCatalog(); }
     if (name === "overview") { loadOverview(); loadCatalog(); }
     if (name === "settings") { loadSettings(); }
+    if (name === "buttons") { loadButtons(); }
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1186,6 +1339,74 @@ select.input{
     document.getElementById("bcPause").onclick = function () { broadcastAction("pause"); };
     document.getElementById("bcResume").onclick = function () { broadcastAction("resume"); };
     document.getElementById("bcDiscard").onclick = function () { broadcastAction("discard"); };
+
+    document.getElementById("menuPicker").onchange = function () {
+      state.selectedMenu = this.value;
+      renderButtons();
+    };
+    document.getElementById("menuId").onchange = function () {
+      var menu = currentMenu();
+      var next = this.value.trim().toLowerCase();
+      if (!menu || !next) { renderButtons(); return; }
+      var old = menu.id;
+      menu.id = next;
+      state.layout.menus.forEach(function (m) { if (m.parent === old) { m.parent = next; } });
+      state.selectedMenu = next;
+      renderButtons();
+    };
+    document.getElementById("menuEn").oninput = function () { var m = currentMenu(); if (m) { m.en = this.value; } };
+    document.getElementById("menuDr").oninput = function () { var m = currentMenu(); if (m) { m.dr = this.value; } };
+    document.getElementById("menuKind").onchange = function () { var m = currentMenu(); if (m) { m.kind = this.value; } };
+    document.getElementById("menuParent").onchange = function () { var m = currentMenu(); if (m) { m.parent = this.value; } };
+    document.getElementById("addMenu").onclick = addMenu;
+    document.getElementById("deleteMenu").onclick = deleteMenu;
+    document.getElementById("addButton").onclick = addButton;
+    document.getElementById("saveButtons").onclick = saveButtons;
+
+    document.getElementById("buttonList").addEventListener("input", function (event) {
+      var el = event.target.closest("[data-btn]");
+      if (!el) { return; }
+      var menu = currentMenu();
+      var index = Number(el.getAttribute("data-index"));
+      if (!menu || !menu.buttons[index]) { return; }
+      menu.buttons[index][el.getAttribute("data-btn")] = el.value;
+    });
+    document.getElementById("buttonList").addEventListener("change", function (event) {
+      var el = event.target.closest("[data-btn]");
+      if (!el) { return; }
+      var menu = currentMenu();
+      var index = Number(el.getAttribute("data-index"));
+      if (!menu || !menu.buttons[index]) { return; }
+      menu.buttons[index][el.getAttribute("data-btn")] = el.value;
+    });
+    document.getElementById("buttonList").addEventListener("click", function (event) {
+      var menu = currentMenu();
+      if (!menu) { return; }
+      var toggle = event.target.closest("[data-btn-toggle]");
+      if (toggle) {
+        var t = Number(toggle.getAttribute("data-btn-toggle"));
+        menu.buttons[t].enabled = !menu.buttons[t].enabled;
+        renderButtons();
+        return;
+      }
+      var move = event.target.closest("[data-btn-move]");
+      if (move) {
+        var i = Number(move.getAttribute("data-index"));
+        var dir = move.getAttribute("data-btn-move") === "up" ? -1 : 1;
+        var j = i + dir;
+        if (j < 0 || j >= menu.buttons.length) { return; }
+        var tmp = menu.buttons[i];
+        menu.buttons[i] = menu.buttons[j];
+        menu.buttons[j] = tmp;
+        renderButtons();
+        return;
+      }
+      var del = event.target.closest("[data-btn-delete]");
+      if (del) {
+        menu.buttons.splice(Number(del.getAttribute("data-btn-delete")), 1);
+        renderButtons();
+      }
+    });
 
     document.getElementById("adminActivate").onclick = function () {
       this.classList.toggle("on");
@@ -1256,7 +1477,7 @@ select.input{
     }
 
     loadMe().then(function () {
-      var adminTabs = document.querySelectorAll('[data-tab="people"], [data-tab="settings"]');
+      var adminTabs = document.querySelectorAll('[data-tab="people"], [data-tab="settings"], [data-tab="buttons"]');
       adminTabs.forEach(function (tab) { tab.hidden = !state.isAdmin; });
       document.querySelectorAll("[data-admin-only]").forEach(function (el) { el.hidden = !state.isAdmin; });
 
@@ -1266,7 +1487,7 @@ select.input{
       if (overviewTab) { overviewTab.hidden = !state.isAdmin; }
 
       var jobs = [loadCatalog(), loadSessions()];
-      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
+      if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast(), loadButtons()); }
       return Promise.all(jobs);
     }).then(function () {
       if (!state.isAdmin) { switchTab("inventory"); }

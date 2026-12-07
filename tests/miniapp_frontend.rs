@@ -36,3 +36,16 @@ fn mini_app_ships_the_user_flows_and_admin_broadcast_controls() {
     // A user without the admin role lands on the catalog, not the dashboard.
     assert!(HTML.contains("switchTab(\"inventory\")"));
 }
+
+#[test]
+fn mini_app_ships_the_button_and_menu_editor() {
+    for hook in [
+        "/api/admin/buttons",
+        "menuPicker",
+        "menuParent",
+        "buttonList",
+        "saveButtons",
+    ] {
+        assert!(HTML.contains(hook), "Mini App is missing {hook}");
+    }
+}

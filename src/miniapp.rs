@@ -173,6 +173,10 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
             "/api/admin/broadcast",
             get(admin_broadcast).post(admin_broadcast_action),
         )
+        .route(
+            "/api/admin/buttons",
+            get(admin_buttons).post(admin_save_buttons),
+        )
         .route("/api/admin/overview", get(admin_overview))
         .route("/api/admin/user", get(admin_user).post(admin_update_user))
         .route(
@@ -183,8 +187,10 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/admin/number", post(admin_add_number))
         .route("/api/admin/service", post(admin_toggle_service))
         .route("/api/admin/services", post(admin_create_service))
-        // Bound request bodies so a huge payload cannot exhaust memory.
-        .layer(axum::extract::DefaultBodyLimit::max(64 * 1024))
+        // Bound request bodies so a huge payload cannot exhaust memory. The
+        // button editor sends the whole layout, which is larger than a normal
+        // request, so the cap is 256 KB rather than the 64 KB used elsewhere.
+        .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
         .with_state(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
@@ -450,6 +456,66 @@ async fn release_number(
         StatusCode::OK,
         json!({"ok": true, "message": "Number released."}),
     )
+}
+
+async fn admin_buttons(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = require_admin(&app, &headers).await {
+        return error;
+    }
+    let layout = crate::buttons::snapshot();
+    match serde_json::to_value(&layout) {
+        Ok(value) => json_response(StatusCode::OK, json!({"ok": true, "layout": value})),
+        Err(error) => json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"ok": false, "error": error.to_string()}),
+        ),
+    }
+}
+
+/// Save the whole button/menu layout after server-side validation.
+async fn admin_save_buttons(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match require_admin(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let Some(layout) = payload.get("layout") else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Missing layout."}),
+        );
+    };
+    match crate::buttons::replace_layout(&app.db, layout) {
+        Ok(count) => {
+            app.db.log_action(
+                session.row.id,
+                "api:buttons_save",
+                &format!("{count} buttons saved from the Mini App"),
+            );
+            let saved = crate::buttons::snapshot();
+            json_response(
+                StatusCode::OK,
+                json!({
+                    "ok": true,
+                    "message": "Button layout saved.",
+                    "layout": serde_json::to_value(&saved).unwrap_or(Value::Null),
+                }),
+            )
+        }
+        Err(error) => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": error}),
+        ),
+    }
 }
 
 async fn admin_broadcast(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {

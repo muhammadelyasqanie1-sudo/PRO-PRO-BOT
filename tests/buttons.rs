@@ -382,3 +382,97 @@ fn unfinished_features_are_never_rendered_as_buttons() {
         "mini app button missing: {rendered}"
     );
 }
+
+#[test]
+fn mini_app_editor_saves_a_valid_layout_and_rejects_broken_ones() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("t.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    let menus = layout["menus"].as_array_mut().expect("menus");
+    let main = menus
+        .iter_mut()
+        .find(|m| m["id"] == "main")
+        .expect("main menu");
+    let button = main["buttons"]
+        .as_array_mut()
+        .expect("buttons")
+        .iter_mut()
+        .find(|b| b["key"] == "menu_numbers")
+        .expect("numbers button");
+    button["en"] = serde_json::json!("GET NUMBER");
+
+    let saved = buttons::replace_layout(&db, &layout).expect("valid layout saves");
+    assert!(saved > 0);
+    let stored: buttons::Layout =
+        serde_json::from_str(&db.get_setting(buttons::SETTING_KEY, "")).expect("stored layout");
+    let main = stored.menus.iter().find(|m| m.id == "main").expect("main");
+    let button = main
+        .buttons
+        .iter()
+        .find(|b| b.key == "menu_numbers")
+        .expect("numbers");
+    assert_eq!(button.en, "GET NUMBER");
+    // The editor cannot take ownership of the built-in flag.
+    assert!(main.builtin);
+
+    // Callback data with spaces, unknown actions, duplicate keys and menu loops
+    // are all refused before anything is written.
+    fn button_mut<'a>(layout: &'a mut serde_json::Value, key: &str) -> &'a mut serde_json::Value {
+        for menu in layout["menus"].as_array_mut().expect("menus") {
+            for button in menu["buttons"].as_array_mut().expect("buttons") {
+                if button["key"] == key {
+                    return button;
+                }
+            }
+        }
+        panic!("missing button {key}");
+    }
+
+    let mut broken = serde_json::to_value(buttons::snapshot()).expect("json");
+    button_mut(&mut broken, "adm_stats")["value"] = serde_json::json!("adm:two words");
+    assert!(buttons::replace_layout(&db, &broken).is_err());
+
+    let mut broken = serde_json::to_value(buttons::snapshot()).expect("json");
+    button_mut(&mut broken, "adm_stats")["action"] = serde_json::json!("teleport");
+    assert!(buttons::replace_layout(&db, &broken).is_err());
+
+    let mut broken = serde_json::to_value(buttons::snapshot()).expect("json");
+    let duplicate = button_mut(&mut broken, "menu_numbers").clone();
+    for menu in broken["menus"].as_array_mut().expect("menus") {
+        let buttons = menu["buttons"].as_array_mut().expect("buttons");
+        if buttons.iter().any(|b| b["key"] == "menu_numbers") {
+            buttons.push(duplicate);
+            break;
+        }
+    }
+    assert!(buttons::replace_layout(&db, &broken).is_err());
+
+    let mut broken = serde_json::to_value(buttons::snapshot()).expect("json");
+    for menu in broken["menus"].as_array_mut().expect("menus") {
+        if menu["id"] == "main" {
+            menu["parent"] = serde_json::json!("main");
+        }
+    }
+    assert!(buttons::replace_layout(&db, &broken).is_err());
+
+    let mut broken = serde_json::to_value(buttons::snapshot()).expect("json");
+    button_mut(&mut broken, "adm_stats")["action"] = serde_json::json!("url");
+    button_mut(&mut broken, "adm_stats")["value"] = serde_json::json!("http://insecure");
+    assert!(buttons::replace_layout(&db, &broken).is_err());
+
+    // A rejected save leaves the previously stored layout untouched.
+    let stored: buttons::Layout =
+        serde_json::from_str(&db.get_setting(buttons::SETTING_KEY, "")).expect("stored layout");
+    let main = stored.menus.iter().find(|m| m.id == "main").expect("main");
+    assert_eq!(
+        main.buttons
+            .iter()
+            .find(|b| b.key == "menu_numbers")
+            .expect("numbers")
+            .en,
+        "GET NUMBER"
+    );
+}
