@@ -1942,38 +1942,75 @@ impl Db {
     }
 
     pub fn claim_daily_points(&self, user_id: i64, amount: i64) -> (bool, i64) {
-        let Some(user) = self.get_user(user_id) else {
-            return (false, 0);
-        };
-        if user.is_banned {
-            return (false, user.points);
+        if amount <= 0 || amount > 1_000_000_000 {
+            return (false, self.get_user(user_id).map(|u| u.points).unwrap_or(0));
         }
         let today = Utc::now().format("%Y-%m-%d").to_string();
         let key = format!("daily_points:{user_id}");
-        if self.get_setting(&key, "") == today {
-            return (false, user.points);
-        }
         let now = now_iso();
-        let conn = self.lock();
-        let _ = conn.execute(
-            "UPDATE users SET points = points + ? WHERE id = ?",
-            params![amount, user_id],
-        );
-        let _ = conn.execute(
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return (false, 0),
+        };
+        let user: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT points,is_banned FROM users WHERE id=?",
+                params![user_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .unwrap_or(None);
+        let Some((balance, is_banned)) = user else {
+            return (false, 0);
+        };
+        if is_banned != 0 {
+            return (false, balance);
+        }
+        let claimed: Option<String> = tx
+            .query_row(
+                "SELECT value FROM settings WHERE key=?",
+                params![key],
+                |r| r.get(0),
+            )
+            .optional()
+            .unwrap_or(None);
+        if claimed.as_deref() == Some(today.as_str()) {
+            return (false, balance);
+        }
+        if tx
+            .execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![amount, user_id],
+            )
+            .unwrap_or(0)
+            != 1
+        {
+            return (false, balance);
+        }
+        let new_balance: i64 = tx
+            .query_row(
+                "SELECT points FROM users WHERE id=?",
+                params![user_id],
+                |r| r.get(0),
+            )
+            .unwrap_or(balance);
+        if tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,'daily_bonus',?,?)",
             params![user_id, amount, user_id, now],
-        );
-        let _ = conn.execute(
+        ).is_err() {
+            return (false, balance);
+        }
+        if tx.execute(
             "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             params![key, today],
-        );
-        drop(conn);
-        (
-            true,
-            self.get_user(user_id)
-                .map(|u| u.points)
-                .unwrap_or(user.points + amount),
-        )
+        ).is_err() {
+            return (false, balance);
+        }
+        if tx.commit().is_err() {
+            return (false, balance);
+        }
+        (true, new_balance)
     }
 
     pub fn adjust_points(
