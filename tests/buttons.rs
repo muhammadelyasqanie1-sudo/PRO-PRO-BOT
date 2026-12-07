@@ -491,9 +491,12 @@ fn mini_app_editor_cannot_remove_a_builtin_menu() {
         .expect("menus")
         .retain(|menu| menu["id"] != "admin_home");
 
-    let error = buttons::replace_layout(&db, &layout)
-        .expect_err("built-in admin menu cannot be removed");
-    assert!(error.contains("Built-in menu admin_home cannot be deleted."), "{error}");
+    let error =
+        buttons::replace_layout(&db, &layout).expect_err("built-in admin menu cannot be removed");
+    assert!(
+        error.contains("Built-in menu admin_home cannot be deleted."),
+        "{error}"
+    );
     assert_eq!(
         db.get_setting(buttons::SETTING_KEY, ""),
         before,
@@ -504,4 +507,3 @@ fn mini_app_editor_cannot_remove_a_builtin_menu() {
         "rejected layout must not change the in-memory layout"
     );
 }
-
