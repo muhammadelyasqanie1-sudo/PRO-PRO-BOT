@@ -56,13 +56,17 @@ pub fn spoiler_block(text: &str) -> String {
 }
 
 pub fn mask_number(number: &str) -> String {
-    let s: Vec<char> = number.chars().collect();
-    if s.len() <= 8 {
+    let chars: Vec<char> = number.chars().collect();
+    if chars.len() <= 6 {
         return number.to_string();
     }
-    let head: String = s[..5].iter().collect();
-    let tail: String = s[s.len() - 3..].iter().collect();
-    format!("{head}••••{tail}")
+    let hidden = if chars.len() >= 9 { 4 } else { 3 };
+    let visible = chars.len() - hidden;
+    let head_len = visible.div_ceil(2);
+    let tail_len = visible - head_len;
+    let head: String = chars[..head_len].iter().collect();
+    let tail: String = chars[chars.len() - tail_len..].iter().collect();
+    format!("{head}{}{}", "•".repeat(hidden), tail)
 }
 
 pub fn number_prefix(number: &str) -> String {
