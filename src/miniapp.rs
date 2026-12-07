@@ -312,10 +312,7 @@ fn body_json(body: &Bytes) -> Option<Value> {
 }
 
 /// List only the caller's customer-owned bots. Bot tokens are never serialized.
-async fn tenant_bots(
-    State(app): State<SharedApp>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
     let session = match telegram_user(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
@@ -487,19 +484,18 @@ async fn connect_tenant_channel(
             }),
         );
     }
-    let (telegram_bot_id, encrypted) =
-        match app
-            .db
-            .tenant_bot_secret_for_owner(session.row.id, bot_record_id)
-        {
-            Some(record) => record,
-            None => {
-                return json_response(
-                    StatusCode::NOT_FOUND,
-                    json!({"ok": false, "error": "Bot not found in your account."}),
-                )
-            }
-        };
+    let (telegram_bot_id, encrypted) = match app
+        .db
+        .tenant_bot_secret_for_owner(session.row.id, bot_record_id)
+    {
+        Some(record) => record,
+        None => {
+            return json_response(
+                StatusCode::NOT_FOUND,
+                json!({"ok": false, "error": "Bot not found in your account."}),
+            )
+        }
+    };
     let token = match crate::secrets::decrypt_bot_token(
         &app.settings.bot_token_encryption_key,
         &encrypted,
@@ -515,12 +511,8 @@ async fn connect_tenant_channel(
             )
         }
     };
-    let bot = match crate::api::Tg::new_with_base(
-        token,
-        app.settings.telegram_api_base.clone(),
-    )
-    .await
-    {
+    let bot =
+        match crate::api::Tg::new_with_base(token, app.settings.telegram_api_base.clone()).await {
         Ok(bot) if bot.id == telegram_bot_id => bot,
         _ => {
             return json_response(
@@ -567,10 +559,7 @@ async fn connect_tenant_channel(
             )
         }
     };
-    let member_status = member
-        .get("status")
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
+    let member_status = member.get("status").and_then(|v| v.as_str()).unwrap_or("");
     let can_post = member_status == "creator"
         || (member_status == "administrator"
             && member
@@ -611,10 +600,7 @@ async fn connect_tenant_channel(
 }
 
 /// Platform-owner inventory across all tenants; credential fields are excluded.
-async fn admin_tenant_bots(
-    State(app): State<SharedApp>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+async fn admin_tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
     let session = match telegram_user(&app, &headers).await {
         Ok(s) => s,
         Err(error) => return error,
@@ -1571,22 +1557,23 @@ async fn ksi_webhook(
         };
         let tenant_bot = match app.tenant_bot_client(route.telegram_bot_id) {
             Some(bot) => bot,
-            None => match crate::api::Tg::new_with_base(
-                token,
-                app.settings.telegram_api_base.clone(),
-            )
-            .await
-            {
-                Ok(bot) if bot.id == route.telegram_bot_id => bot,
-                _ => {
-                    log::error!("Customer bot identity could not be verified for OTP delivery.");
-                    app.db.remove_otp_once(&dedupe);
-                    return json_response(
-                        StatusCode::BAD_GATEWAY,
-                        json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
-                    );
+            None => {
+                match crate::api::Tg::new_with_base(token, app.settings.telegram_api_base.clone())
+                    .await
+                {
+                    Ok(bot) if bot.id == route.telegram_bot_id => bot,
+                    _ => {
+                        log::error!(
+                            "Customer bot identity could not be verified for OTP delivery."
+                        );
+                        app.db.remove_otp_once(&dedupe);
+                        return json_response(
+                            StatusCode::BAD_GATEWAY,
+                            json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
+                        );
+                    }
                 }
-            },
+            }
         };
         let code = extract_code(&message).unwrap_or_else(|| "not detected".into());
         let masked_number = crate::ui::mask_number(&route.number);
