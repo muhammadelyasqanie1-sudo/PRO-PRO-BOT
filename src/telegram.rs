@@ -416,11 +416,8 @@ async fn handle_callback(ctx: &Ctx) {
         user::on_close(ctx).await;
     } else {
         let lang = ctx.app.lang_of(ctx.user_id);
-        ctx.answer(
-            Some(&t(lang.as_deref(), "callback_unavailable")),
-            true,
-        )
-        .await;
+        ctx.answer(Some(&t(lang.as_deref(), "callback_unavailable")), true)
+            .await;
     }
 }
 
