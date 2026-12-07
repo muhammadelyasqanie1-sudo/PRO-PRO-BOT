@@ -126,10 +126,25 @@ fn otp_dedupe_marker_can_be_retried_after_delivery_failure() {
     let dir = tempfile::tempdir().expect("temporary directory");
     let db = Db::open(&dir.path().join("otp-retry.sqlite")).expect("database opens");
 
-    assert!(db.save_otp_once("provider-event-1", "+12025550123", "Code 123456", "2026-12-07T00:00:00Z"));
-    assert!(!db.save_otp_once("provider-event-1", "+12025550123", "Code 123456", "2026-12-07T00:00:00Z"));
+    assert!(db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
+    assert!(!db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
 
     // Failed delivery clears the marker so the same provider event can retry.
     db.remove_otp_once("provider-event-1");
-    assert!(db.save_otp_once("provider-event-1", "+12025550123", "Code 123456", "2026-12-07T00:00:00Z"));
+    assert!(db.save_otp_once(
+        "provider-event-1",
+        "+12025550123",
+        "Code 123456",
+        "2026-12-07T00:00:00Z"
+    ));
 }
