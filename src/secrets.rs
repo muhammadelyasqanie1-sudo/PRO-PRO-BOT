@@ -42,8 +42,8 @@ pub fn decrypt_bot_token(key_hex: &str, envelope_hex: &str) -> Result<String, St
     }
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes.copy_from_slice(&envelope[..12]);
-    let unbound =
-        UnboundKey::new(&AES_256_GCM, &key_bytes).map_err(|_| "Invalid encryption key.".to_string())?;
+    let unbound = UnboundKey::new(&AES_256_GCM, &key_bytes)
+        .map_err(|_| "Invalid encryption key.".to_string())?;
     let key = LessSafeKey::new(unbound);
     let plaintext = key
         .open_in_place(
