@@ -768,7 +768,8 @@ fn concurrent_workers_cannot_claim_the_same_background_job() {
     }
     let claimed = workers
         .into_iter()
-        .filter(|worker| worker.join().expect("worker"))
+        .map(|worker| worker.join().expect("worker"))
+        .filter(|claimed| *claimed)
         .count();
     assert_eq!(claimed, 1);
 }
