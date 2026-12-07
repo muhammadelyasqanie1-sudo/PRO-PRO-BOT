@@ -99,6 +99,14 @@ const CALLBACK_LIMIT: u32 = 20;
 /// Administrators legitimately walk many screens quickly, so they get a much
 /// higher ceiling that still stops a runaway or automated flood.
 const CALLBACK_LIMIT_ADMIN: u32 = 300;
+/// Ordinary users may send this many text messages or commands per window;
+/// past it the bot stops replying so it cannot be flooded with /start or free
+/// text.
+const MESSAGE_WINDOW: Duration = Duration::from_secs(10);
+const MESSAGE_LIMIT: u32 = 20;
+/// Administrators drive the bot through commands during bulk work, so they
+/// keep a much higher ceiling.
+const MESSAGE_LIMIT_ADMIN: u32 = 300;
 
 fn get_i64(value: &Value, key: &str) -> i64 {
     value.get(key).and_then(|v| v.as_i64()).unwrap_or(0)
@@ -232,6 +240,19 @@ pub async fn handle_update(app: SharedApp, update: Value) {
         callback_id: None,
         data: None,
     };
+    let limit = if app.is_admin(ctx.user_id) {
+        MESSAGE_LIMIT_ADMIN
+    } else {
+        MESSAGE_LIMIT
+    };
+    let (allowed, first_refusal) = app.message_rate_ok(ctx.user_id, MESSAGE_WINDOW, limit);
+    if !allowed {
+        if first_refusal {
+            let lang = app.lang_of(ctx.user_id);
+            ctx.reply(&t(lang.as_deref(), "message_rate_limited")).await;
+        }
+        return;
+    }
     if !guard(&ctx).await {
         return;
     }

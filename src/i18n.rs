@@ -178,6 +178,11 @@ const STRINGS: &[Entry] = &[
         "⏳ کلیک‌های زیاد. لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.",
     ),
     (
+        "message_rate_limited",
+        "⏳ Too many messages. Please wait a few seconds and try again.",
+        "⏳ پیام‌های زیاد. لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.",
+    ),
+    (
         "maintenance",
         "🛠 The bot is under maintenance. Please try again later.",
         "🛠 ربات در حال بروزرسانی است. لطفاً بعداً دوباره تلاش کنید.",

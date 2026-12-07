@@ -111,6 +111,8 @@ pub struct App {
     pub api_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     /// Sliding-window counter for inline callback presses per Telegram user.
     pub callback_hits: Mutex<HashMap<i64, (Instant, u32)>>,
+    /// Sliding-window counter for ordinary text messages and commands per user.
+    pub message_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
 }
@@ -130,6 +132,7 @@ impl App {
             request_times: Mutex::new(HashMap::new()),
             api_hits: Mutex::new(HashMap::new()),
             callback_hits: Mutex::new(HashMap::new()),
+            message_hits: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
         }
@@ -235,6 +238,20 @@ impl App {
         limit: u32,
     ) -> (bool, bool) {
         window_hit(&self.callback_hits, user_id, window, limit)
+    }
+
+    /// Per-user limit for ordinary messages and commands, so a user cannot
+    /// flood the bot by sending text or commands one after another. Returns
+    /// whether the message is allowed and whether it is the first refusal in
+    /// this window (so the caller can warn once instead of replying to every
+    /// dropped message).
+    pub fn message_rate_ok(
+        &self,
+        user_id: i64,
+        window: std::time::Duration,
+        limit: u32,
+    ) -> (bool, bool) {
+        window_hit(&self.message_hits, user_id, window, limit)
     }
 
     pub fn clear_join_cache(&self) {
