@@ -1112,6 +1112,12 @@ async fn admin_broadcast(State(app): State<SharedApp>, headers: HeaderMap) -> im
     if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }
+    let queue = app
+        .db
+        .latest_background_job("broadcast", "running")
+        .or_else(|| app.db.latest_background_job("broadcast", "queued"))
+        .or_else(|| app.db.latest_background_job("broadcast", "paused"))
+        .or_else(|| app.db.latest_background_job("broadcast", "failed"));
     match app.db.broadcast_job() {
         Some(job) => json_response(
             StatusCode::OK,
@@ -1123,6 +1129,15 @@ async fn admin_broadcast(State(app): State<SharedApp>, headers: HeaderMap) -> im
                     "blocked": job.blocked,
                     "failed": job.failed,
                     "remaining": app.db.broadcast_targets_after(job.cursor).len(),
+                    "queue": queue.map(|queued| json!({
+                        "status": queued.status,
+                        "attempts": queued.attempts,
+                        "max_attempts": queued.max_attempts,
+                        "progress_current": queued.progress_current,
+                        "progress_total": queued.progress_total,
+                        "progress_message": queued.progress_message,
+                        "last_error": queued.last_error
+                    }))
                 }
             }),
         ),
