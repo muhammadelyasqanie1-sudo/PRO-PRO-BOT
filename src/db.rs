@@ -1771,6 +1771,21 @@ impl Db {
             Ok(tx) => tx,
             Err(_) => return false,
         };
+        let tenant_active = tx
+            .query_row(
+                "SELECT 1 FROM tenants t JOIN tenant_bots b ON b.tenant_id=t.id \\
+                 WHERE t.id=? AND t.status='active' AND b.status NOT IN ('disabled','revoked')",
+                params![tenant_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .is_some();
+        if !tenant_active {
+            let _ = tx.rollback();
+            return false;
+        }
         let changed = tx
             .execute(
                 "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? \
