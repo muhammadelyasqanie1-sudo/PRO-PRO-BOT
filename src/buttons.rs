@@ -1585,6 +1585,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
             let target = (
                 button.action.clone(),
                 button.value.clone(),
+                button.enabled,
                 button.admin_only,
                 button.owner_only,
             );
@@ -1747,6 +1748,11 @@ fn visible(button: &Button, admin: bool, owner: bool) -> bool {
         && !placeholder(button)
         && (!button.admin_only || admin)
         && (!button.owner_only || owner)
+}
+
+/// Whether a callback-triggered text action may execute for this caller.
+pub fn actionable(button: &Button, admin: bool, owner: bool) -> bool {
+    visible(button, admin, owner)
 }
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
