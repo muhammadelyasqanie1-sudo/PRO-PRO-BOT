@@ -1677,6 +1677,13 @@ pub async fn run_broadcast(app: SharedApp, mut job: BroadcastJob, queue_job_id: 
     let delay = Duration::from_secs_f64(1.0 / app.settings.broadcast_rate.max(1.0));
     let targets = app.db.broadcast_targets_after(job.cursor);
     let total = job.sent + job.blocked + job.failed + targets.len() as i64;
+    let initial_progress = job.sent + job.blocked + job.failed;
+    app.db.update_background_job_progress(
+        queue_job_id,
+        initial_progress,
+        total,
+        "Broadcast worker started",
+    );
     let mut paused = false;
     for uid in targets {
         if app.broadcast_pause_requested() {
