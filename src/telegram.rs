@@ -405,6 +405,12 @@ async fn handle_callback(ctx: &Ctx) {
             admin::on_callback(ctx, &action, &arg).await;
         }
     } else if let Some(rest) = data.strip_prefix("number:") {
+        // Most number-picker callbacks only edit the existing message; answer
+        // the Telegram query first so the client spinner never stays active.
+        // Release has its own success/failure alert in the handler.
+        if !rest.starts_with("release:") {
+            ctx.answer(None, false).await;
+        }
         user::on_number_request(ctx, rest).await;
     } else if data == "ui:close" {
         user::on_close(ctx).await;
