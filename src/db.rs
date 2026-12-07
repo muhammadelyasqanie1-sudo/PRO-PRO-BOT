@@ -1780,8 +1780,7 @@ impl Db {
         };
         let tenant_active = tx
             .query_row(
-                "SELECT 1 FROM tenants t JOIN tenant_bots b ON b.tenant_id=t.id \\
-                 WHERE t.id=? AND t.status='active' AND b.status NOT IN ('disabled','revoked')",
+                "SELECT 1 FROM tenants t JOIN tenant_bots b ON b.tenant_id=t.id WHERE t.id=? AND t.status='active' AND b.status NOT IN ('disabled','revoked')",
                 params![tenant_id],
                 |r| r.get::<_, i64>(0),
             )
