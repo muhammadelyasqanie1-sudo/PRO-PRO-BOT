@@ -416,7 +416,7 @@ async fn connect_tenant_bot(
                 "id": record_id,
                 "telegram_bot_id": bot.id,
                 "username": bot.username,
-                "status": "runtime_running"
+                "status": "runtime_starting"
             },
             "next_step": "Create a channel, add this bot as administrator with post permission, then connect the channel."
         }),
