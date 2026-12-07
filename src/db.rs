@@ -1252,6 +1252,20 @@ impl Db {
             )
             .map_err(|e| e.to_string())?;
 
+        let tenant_existing_bot: Option<i64> = tx
+            .query_row(
+                "SELECT telegram_bot_id FROM tenant_bots WHERE tenant_id=?",
+                params![tenant_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some(existing_bot_id) = tenant_existing_bot {
+            if existing_bot_id != telegram_bot_id {
+                return Err("Each customer account can connect one Telegram bot.".into());
+            }
+        }
+
         let existing: Option<(i64, i64)> = tx
             .query_row(
                 "SELECT id,tenant_id FROM tenant_bots WHERE telegram_bot_id=?",
