@@ -175,7 +175,7 @@ async fn handle_update(
         .trim();
     let command = text.split_whitespace().next().unwrap_or("");
     match command.split('@').next().unwrap_or(command) {
-        "/start" | "/help" => send_welcome(bot, chat_id).await,
+        "/start" | "/help" => send_welcome(app, bot, bot_record_id, chat_id).await,
         "/number" => send_services(app, bot, chat_id).await,
         _ => {
             let _ = bot
@@ -191,16 +191,24 @@ async fn handle_update(
     let _ = bot_record_id;
 }
 
-async fn send_welcome(bot: &Tg, chat_id: i64) {
+async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i64) {
+    let menu = app.db.tenant_menu_for_bot(bot_record_id);
+    let welcome = menu.get("welcome_text").and_then(Value::as_str)
+        .unwrap_or("Welcome! Choose an option below to continue.");
+    let get_number_label = menu.get("get_number_label").and_then(Value::as_str)
+        .unwrap_or("📱 Get a number");
+    let help_label = menu.get("help_label").and_then(Value::as_str)
+        .unwrap_or("❓ Help");
     let markup = json!({
-        "inline_keyboard": [[
-            {"text": "📱 Get a number", "callback_data": "tn:get"}
-        ]]
+        "inline_keyboard": [
+            [{"text": get_number_label, "callback_data": "tn:get"}],
+            [{"text": help_label, "callback_data": "tn:help"}]
+        ]
     });
     let _ = bot
         .send_message(
             &json!(chat_id),
-            "Welcome! This bot has its own customer account and OTP channel, while number stock is shared with the central PRO PRO BOT platform.\n\nUse the button below or send /number.",
+            &html_escape(welcome),
             Some(&markup),
         )
         .await;
@@ -247,6 +255,14 @@ async fn handle_callback(
 ) {
     if data == "tn:get" {
         send_services(app, bot, chat_id).await;
+        return;
+    }
+    if data == "tn:help" {
+        let _ = bot.send_message(
+            &json!(chat_id),
+            "Use /number to choose an available service and country. Your OTP is delivered privately by this bot. The linked channel receives masked-number notifications only.",
+            None,
+        ).await;
         return;
     }
 
