@@ -564,7 +564,6 @@ fn text_actions_must_resolve_to_a_real_handler_or_menu() {
         .expect("main menu");
     main["buttons"][0]["value"] = serde_json::json!("not_a_registered_action");
 
-    let error = buttons::replace_layout(&db, &layout)
-        .expect_err("unknown action must be rejected");
+    let error = buttons::replace_layout(&db, &layout).expect_err("unknown action must be rejected");
     assert!(error.contains("has no registered text action"), "{error}");
 }
