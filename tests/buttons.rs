@@ -283,3 +283,51 @@ fn layout_edits_persist_and_custom_menus_render() {
     assert!(text.contains("bm:open:main"));
     assert!(buttons::menu_view("sub", Some("en"), false, false).is_some());
 }
+
+/// The admin editor must draw the menu the way the bot does: full-width
+/// buttons alone on their row, the others two per row, each one opening its
+/// own `bm:btn` editor callback.
+#[test]
+fn editor_preview_uses_the_real_keyboard_layout() {
+    fn sample(key: &str, en: &str, full: bool, enabled: bool) -> Button {
+        Button {
+            key: key.into(),
+            en: en.into(),
+            dr: en.into(),
+            emoji: String::new(),
+            emoji_id: String::new(),
+            style: String::new(),
+            action: "callback".into(),
+            value: "adm:home".into(),
+            enabled,
+            admin_only: false,
+            owner_only: false,
+            full,
+            custom: false,
+        }
+    }
+    let menu = Menu {
+        id: "preview".into(),
+        en: "Preview".into(),
+        dr: "پیش‌نمایش".into(),
+        kind: "inline".into(),
+        parent: String::new(),
+        builtin: false,
+        buttons: vec![
+            sample("one", "FIRST", true, true),
+            sample("two", "SECOND", false, true),
+            sample("three", "THIRD", false, false),
+            sample("four", "FOURTH", false, true),
+        ],
+    };
+    let rows = buttons::editor_preview_rows(&menu, Some("en"));
+    assert_eq!(rows.len(), 3, "full row, a pair, then the last one");
+    assert_eq!(rows[0].len(), 1);
+    assert_eq!(rows[1].len(), 2);
+    assert_eq!(rows[2].len(), 1);
+    assert!(rows[0][0]["text"].as_str().unwrap().contains("1. FIRST"));
+    assert_eq!(rows[1][0]["callback_data"], "bm:btn:preview:1");
+    assert_eq!(rows[1][1]["callback_data"], "bm:btn:preview:2");
+    assert!(rows[1][1]["text"].as_str().unwrap().contains('⚪'));
+    assert_eq!(rows[2][0]["callback_data"], "bm:btn:preview:3");
+}

@@ -1589,6 +1589,33 @@ pub fn inline_rows(
     Some(rows)
 }
 
+/// Inline rows for the admin button editor. The menu's buttons are laid out
+/// exactly like they render in the bot (full-width buttons on their own row,
+/// the rest two per row), and every button opens its editor with `bm:btn`.
+pub fn editor_preview_rows(menu: &Menu, lang: Option<&str>) -> Vec<Vec<Value>> {
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    let mut row: Vec<Value> = Vec::new();
+    for (index, button) in menu.buttons.iter().enumerate() {
+        let text = format!(
+            "{}{}. {}",
+            if button.enabled { "🟢 " } else { "⚪ " },
+            index + 1,
+            label(button, lang)
+        );
+        row.push(json!({
+            "text": text,
+            "callback_data": format!("bm:btn:{}:{}", menu.id, index),
+        }));
+        if button.full || row.len() >= 2 {
+            rows.push(std::mem::take(&mut row));
+        }
+    }
+    if !row.is_empty() {
+        rows.push(row);
+    }
+    rows
+}
+
 pub fn render_inline(
     id: &str,
     lang: Option<&str>,

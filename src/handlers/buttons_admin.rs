@@ -108,7 +108,7 @@ async fn show_menu(ctx: &Ctx, id: &str) {
             menu.parent.as_str()
         }
     );
-    let mut rows: Vec<Vec<Value>> = Vec::new();
+    let mut rows = buttons::editor_preview_rows(&menu, Some("en"));
     for (index, button) in menu.buttons.iter().enumerate() {
         text.push_str(&format!(
             "{}. {} {}  ·  {} → {}\n",
@@ -118,21 +118,13 @@ async fn show_menu(ctx: &Ctx, id: &str) {
             button.action,
             button.value
         ));
-        rows.push(vec![row(
-            &format!(
-                "{}{}. {}",
-                if button.enabled { "🟢 " } else { "⚪ " },
-                index + 1,
-                buttons::label(button, Some("en"))
-            ),
-            &format!("bm:btn:{}:{}", menu.id, index),
-        )]);
     }
     if menu.buttons.is_empty() {
         text.push_str("<i>No buttons yet.</i>\n");
     }
     text.push_str(
-        "\nTo link a button to a menu, set its action to <b>callback</b> and value to <code>menu:MENU_ID</code> (inline) or <b>text</b> + <code>menu:MENU_ID</code> (reply).",
+        "\nThe buttons below are the real keyboard of this menu: full-width rows stay alone and the others sit two per row. Tap any button to edit it.\n\
+To link a button to a menu, set its action to <b>callback</b> and value to <code>menu:MENU_ID</code> (inline) or <b>text</b> + <code>menu:MENU_ID</code> (reply).",
     );
     rows.push(vec![
         row("➕ Add button", &format!("bm:add:{}", menu.id)),
