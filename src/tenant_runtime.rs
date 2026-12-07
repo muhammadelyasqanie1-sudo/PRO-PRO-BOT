@@ -316,9 +316,7 @@ async fn send_tenant_orders(
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let _ = bot
-        .send_message(&json!(chat_id), &reply, None)
-        .await;
+    let _ = bot.send_message(&json!(chat_id), &reply, None).await;
 }
 
 async fn send_services(app: &SharedApp, bot: &Tg, chat_id: i64) {
