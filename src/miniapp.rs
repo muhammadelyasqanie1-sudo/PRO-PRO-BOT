@@ -1383,6 +1383,15 @@ async fn ksi_webhook(
         return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
     }
 
+    if app.db.has_tenant_number_assignment(&number)
+        && app.db.tenant_otp_route(&number).is_none()
+    {
+        return json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "error": "The assigned customer bot route is not currently available."}),
+        );
+    }
+
     // Resolve tenant-owned reservations first so a customer OTP is delivered
     // through that customer's bot and never crosses into another tenant.
     if let Some(route) = app.db.tenant_otp_route(&number) {
@@ -1399,20 +1408,23 @@ async fn ksi_webhook(
                 );
             }
         };
-        let tenant_bot = match crate::api::Tg::new_with_base(
-            token,
-            app.settings.telegram_api_base.clone(),
-        )
-        .await
-        {
-            Ok(bot) if bot.id == route.telegram_bot_id => bot,
-            _ => {
-                log::error!("Customer bot identity could not be verified for OTP delivery.");
-                return json_response(
-                    StatusCode::BAD_GATEWAY,
-                    json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
-                );
-            }
+        let tenant_bot = match app.tenant_bot_client(route.telegram_bot_id) {
+            Some(bot) => bot,
+            None => match crate::api::Tg::new_with_base(
+                token,
+                app.settings.telegram_api_base.clone(),
+            )
+            .await
+            {
+                Ok(bot) if bot.id == route.telegram_bot_id => bot,
+                _ => {
+                    log::error!("Customer bot identity could not be verified for OTP delivery.");
+                    return json_response(
+                        StatusCode::BAD_GATEWAY,
+                        json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
+                    );
+                }
+            },
         };
         let code = extract_code(&message).unwrap_or_else(|| "not detected".into());
         let masked_number = crate::ui::mask_number(&route.number);
