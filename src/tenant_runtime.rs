@@ -148,7 +148,17 @@ async fn handle_update(
         app.db
             .touch_tenant_user(tenant_id, user_id, first_name, username);
         let _ = bot.answer_callback(callback_id, None, false).await;
-        handle_callback(app, bot, bot_record_id, tenant_id, user_id, chat_id, update_id, data).await;
+        handle_callback(
+            app,
+            bot,
+            bot_record_id,
+            tenant_id,
+            user_id,
+            chat_id,
+            update_id,
+            data,
+        )
+        .await;
         return;
     }
 
