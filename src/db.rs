@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS phone_numbers (
     number TEXT NOT NULL UNIQUE,
     status TEXT NOT NULL DEFAULT 'available',
     assigned_user_id INTEGER,
+    assigned_tenant_id INTEGER,
     assigned_at TEXT,
     created_at TEXT NOT NULL
 );
@@ -96,6 +97,72 @@ CREATE TABLE IF NOT EXISTS pending_provider_numbers (
     reviewed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_pending_provider_status ON pending_provider_numbers(status, id DESC);
+-- Customer-owned bot identities are stored separately from shared inventory.
+-- Bot tokens are encrypted by src/secrets.rs before they reach this table.
+CREATE TABLE IF NOT EXISTS tenants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_user_id INTEGER NOT NULL UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tenants_status ON tenants(status, id);
+
+CREATE TABLE IF NOT EXISTS tenant_bots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id INTEGER NOT NULL UNIQUE REFERENCES tenants(id) ON DELETE CASCADE,
+    telegram_bot_id INTEGER NOT NULL UNIQUE,
+    username TEXT NOT NULL,
+    encrypted_token TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'connected_pending_runtime',
+    created_at TEXT NOT NULL,
+    last_verified_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_bots_tenant ON tenant_bots(tenant_id, id);
+
+CREATE TABLE IF NOT EXISTS tenant_channels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_bot_id INTEGER NOT NULL UNIQUE REFERENCES tenant_bots(id) ON DELETE CASCADE,
+    chat_id INTEGER NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    invite_link TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'verified',
+    verified_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tenant_bot_runtime (
+    tenant_bot_id INTEGER PRIMARY KEY REFERENCES tenant_bots(id) ON DELETE CASCADE,
+    update_offset INTEGER NOT NULL DEFAULT 0,
+    last_seen_at TEXT,
+    last_error TEXT
+);
+
+-- Tenant user and order ownership is explicit even though phone inventory is shared.
+CREATE TABLE IF NOT EXISTS tenant_users (
+    tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    telegram_user_id INTEGER NOT NULL,
+    first_name TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    is_banned INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    PRIMARY KEY(tenant_id, telegram_user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tenant_users_user ON tenant_users(telegram_user_id);
+
+CREATE TABLE IF NOT EXISTS tenant_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id INTEGER NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+    telegram_user_id INTEGER NOT NULL,
+    phone_number_id INTEGER NOT NULL REFERENCES phone_numbers(id),
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL,
+    completed_at TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tenant_orders_active_number ON tenant_orders(phone_number_id) WHERE status='active';
+CREATE INDEX IF NOT EXISTS idx_tenant_orders_tenant ON tenant_orders(tenant_id, status, id DESC);
+
 CREATE TABLE IF NOT EXISTS otp_messages (
     provider_key TEXT PRIMARY KEY,
     number TEXT NOT NULL,
@@ -275,6 +342,25 @@ impl BroadcastJob {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct TenantBotRuntimeRecord {
+    pub bot_record_id: i64,
+    pub tenant_id: i64,
+    pub telegram_bot_id: i64,
+    pub encrypted_token: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TenantOtpRoute {
+    pub telegram_user_id: i64,
+    pub telegram_bot_id: i64,
+    pub encrypted_token: String,
+    pub channel_id: Option<i64>,
+    pub service: String,
+    pub country: String,
+    pub number: String,
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct OtpMessage {
     pub number: String,
     pub message: String,
@@ -325,6 +411,17 @@ impl Db {
                 [],
             );
         }
+        // Migration: retain legacy stock while tracking tenant-owned assignments.
+        if !column_exists(&conn, "phone_numbers", "assigned_tenant_id") {
+            let _ = conn.execute(
+                "ALTER TABLE phone_numbers ADD COLUMN assigned_tenant_id INTEGER",
+                [],
+            );
+        }
+        let _ = conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_phone_numbers_tenant_assignment ON phone_numbers(assigned_tenant_id, status)",
+            [],
+        );
         // Migration for databases created before assigned numbers expired.
         if !column_exists(&conn, "phone_numbers", "assigned_at") {
             let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", []);
@@ -818,22 +915,55 @@ impl Db {
     /// Give one of a user's numbers back to stock. Numbers owned by somebody
     /// else (or already released) are left alone.
     pub fn release_number(&self, number_id: i64, user_id: i64) -> bool {
-        self.exec(
-            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
-             WHERE id=? AND status='assigned' AND assigned_user_id=?",
-            params![number_id, user_id],
-        ) == 1
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return false,
+        };
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
+                 WHERE id=? AND status='assigned' AND assigned_user_id=?",
+                params![number_id, user_id],
+            )
+            .unwrap_or(0);
+        if changed != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+        let _ = tx.execute(
+            "UPDATE tenant_orders SET status='released',completed_at=? WHERE phone_number_id=? AND telegram_user_id=? AND status='active'",
+            params![now_iso(), number_id, user_id],
+        );
+        tx.commit().is_ok()
     }
 
-    /// Release every number assigned before `cutoff` (RFC 3339).
+    /// Release every number assigned before the supplied RFC 3339 cutoff.
     pub fn release_assigned_before(&self, cutoff: &str) -> usize {
-        self.exec(
-            "UPDATE phone_numbers SET status='available', assigned_user_id=NULL, assigned_at=NULL \
-             WHERE status='assigned' AND COALESCE(assigned_at, created_at) < ?",
-            params![cutoff],
-        )
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return 0,
+        };
+        let now = now_iso();
+        let _ = tx.execute(
+            "UPDATE tenant_orders SET status='expired',completed_at=? WHERE status='active' AND phone_number_id IN \
+             (SELECT id FROM phone_numbers WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?)",
+            params![now, cutoff],
+        );
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
+                 WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?",
+                params![cutoff],
+            )
+            .unwrap_or(0);
+        if tx.commit().is_ok() {
+            changed
+        } else {
+            0
+        }
     }
-
     /// Release assignments older than `ttl_minutes`. `0` disables expiry.
     pub fn release_expired_numbers(&self, ttl_minutes: i64) -> usize {
         if ttl_minutes <= 0 {
@@ -1086,6 +1216,401 @@ impl Db {
                     received_at: r.get(2)?,
                 })
             },
+        )
+    }
+
+    // ---------- multi-tenant bot platform ----------
+    /// Create one tenant for a Telegram owner if it does not exist yet.
+    pub fn ensure_tenant(&self, owner_user_id: i64, display_name: &str) -> Result<i64, String> {
+        let now = now_iso();
+        let name: String = display_name.trim().chars().take(100).collect();
+        let conn = self.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO tenants(owner_user_id,display_name,status,created_at) VALUES(?,?,'active',?)",
+            params![owner_user_id, name, now],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
+            params![owner_user_id],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    /// Register a bot only after Telegram getMe has validated its token.
+    /// A Telegram bot ID can belong to exactly one tenant.
+    pub fn register_tenant_bot(
+        &self,
+        owner_user_id: i64,
+        display_name: &str,
+        telegram_bot_id: i64,
+        username: &str,
+        encrypted_token: &str,
+    ) -> Result<i64, String> {
+        let now = now_iso();
+        let name: String = display_name.trim().chars().take(100).collect();
+        let username: String = username
+            .trim()
+            .trim_start_matches('@')
+            .chars()
+            .take(64)
+            .collect();
+        if owner_user_id <= 0
+            || telegram_bot_id <= 0
+            || username.is_empty()
+            || encrypted_token.is_empty()
+        {
+            return Err("Invalid bot registration data.".into());
+        }
+
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT OR IGNORE INTO tenants(owner_user_id,display_name,status,created_at) VALUES(?,?,'active',?)",
+            params![owner_user_id, name, now],
+        )
+        .map_err(|e| e.to_string())?;
+        let tenant_id: i64 = tx
+            .query_row(
+                "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
+                params![owner_user_id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+
+        let tenant_existing_bot: Option<i64> = tx
+            .query_row(
+                "SELECT telegram_bot_id FROM tenant_bots WHERE tenant_id=?",
+                params![tenant_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some(existing_bot_id) = tenant_existing_bot {
+            if existing_bot_id != telegram_bot_id {
+                return Err("Each customer account can connect one Telegram bot.".into());
+            }
+        }
+
+        let existing: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT id,tenant_id FROM tenant_bots WHERE telegram_bot_id=?",
+                params![telegram_bot_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+
+        let bot_id = match existing {
+            Some((id, existing_tenant)) if existing_tenant == tenant_id => {
+                tx.execute(
+                    "UPDATE tenant_bots SET username=?,encrypted_token=?,status='connected_pending_runtime',last_verified_at=? WHERE id=?",
+                    params![username, encrypted_token, now, id],
+                )
+                .map_err(|e| e.to_string())?;
+                id
+            }
+            Some(_) => {
+                return Err("This Telegram bot is already connected to another customer.".into())
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO tenant_bots(tenant_id,telegram_bot_id,username,encrypted_token,status,created_at,last_verified_at) VALUES(?,?,?,?,'connected_pending_runtime',?,?)",
+                    params![tenant_id, telegram_bot_id, username, encrypted_token, now, now],
+                )
+                .map_err(|e| e.to_string())?;
+                tx.last_insert_rowid()
+            }
+        };
+        tx.execute(
+            "INSERT OR IGNORE INTO tenant_bot_runtime(tenant_bot_id,update_offset) VALUES(?,0)",
+            params![bot_id],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(bot_id)
+    }
+
+    /// List only public bot metadata for a tenant; credential material is excluded.
+    /// Credentials required to restore customer bot polling after a process restart.
+    /// This method is backend-only; callers must decrypt tokens in memory and never log them.
+    pub fn tenant_bot_runtime_records(&self) -> Vec<TenantBotRuntimeRecord> {
+        self.all(
+            "SELECT id,tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE status!='disabled' ORDER BY id",
+            [],
+            |r| {
+                Ok(TenantBotRuntimeRecord {
+                    bot_record_id: r.get(0)?,
+                    tenant_id: r.get(1)?,
+                    telegram_bot_id: r.get(2)?,
+                    encrypted_token: r.get(3)?,
+                })
+            },
+        )
+    }
+
+    pub fn tenant_bot_update_offset(&self, bot_record_id: i64) -> i64 {
+        self.one(
+            "SELECT update_offset FROM tenant_bot_runtime WHERE tenant_bot_id=?",
+            params![bot_record_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    pub fn save_tenant_bot_update_offset(&self, bot_record_id: i64, offset: i64) {
+        self.exec(
+            "INSERT INTO tenant_bot_runtime(tenant_bot_id,update_offset,last_seen_at) VALUES(?,?,?) \
+             ON CONFLICT(tenant_bot_id) DO UPDATE SET update_offset=excluded.update_offset,last_seen_at=excluded.last_seen_at,last_error=NULL",
+            params![bot_record_id, offset.max(0), now_iso()],
+        );
+    }
+
+    pub fn touch_tenant_user(
+        &self,
+        tenant_id: i64,
+        user_id: i64,
+        first_name: &str,
+        username: &str,
+    ) -> bool {
+        if tenant_id <= 0 || user_id <= 0 {
+            return false;
+        }
+        let now = now_iso();
+        let first_name: String = first_name.chars().take(128).collect();
+        let username: String = username.trim_start_matches('@').chars().take(64).collect();
+        self.exec(
+            "INSERT INTO tenant_users(tenant_id,telegram_user_id,first_name,username,created_at,last_seen) VALUES(?,?,?,?,?,?) \
+             ON CONFLICT(tenant_id,telegram_user_id) DO UPDATE SET first_name=excluded.first_name,username=excluded.username,last_seen=excluded.last_seen",
+            params![tenant_id, user_id, first_name, username, now, now],
+        ) == 1 || self.one(
+            "SELECT 1 FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
+            params![tenant_id, user_id],
+            |r| r.get::<_, i64>(0),
+        ).is_some()
+    }
+
+    pub fn tenant_user_info(&self, tenant_id: i64, user_id: i64) -> Option<Value> {
+        self.one(
+            "SELECT first_name,username,is_banned FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
+            params![tenant_id, user_id],
+            |r| {
+                Ok(json!({
+                    "first_name": r.get::<_, String>(0)?,
+                    "username": r.get::<_, String>(1)?,
+                    "is_banned": r.get::<_, i64>(2)? != 0
+                }))
+            },
+        )
+    }
+
+    pub fn tenant_active_order_count(&self, tenant_id: i64, user_id: i64) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM tenant_orders WHERE tenant_id=? AND telegram_user_id=? AND status='active'",
+            params![tenant_id, user_id],
+            |r| r.get(0),
+        )
+        .unwrap_or(0)
+    }
+
+    pub fn has_tenant_number_assignment(&self, raw_number: &str) -> bool {
+        let number = normalize_phone_number(raw_number);
+        if number.is_empty() {
+            return false;
+        }
+        self.one(
+            "SELECT 1 FROM phone_numbers WHERE number=? AND status='assigned' AND assigned_tenant_id IS NOT NULL",
+            params![number],
+            |r| r.get::<_, i64>(0),
+        )
+        .is_some()
+    }
+
+    /// Resolve an active shared-number reservation to its one customer bot and channel.
+    pub fn tenant_otp_route(&self, raw_number: &str) -> Option<TenantOtpRoute> {
+        let number = normalize_phone_number(raw_number);
+        if number.is_empty() {
+            return None;
+        }
+        self.one(
+            "SELECT o.telegram_user_id,b.telegram_bot_id,b.encrypted_token,c.chat_id,p.service,p.country,p.number \
+             FROM phone_numbers p \
+             JOIN tenant_orders o ON o.phone_number_id=p.id AND o.tenant_id=p.assigned_tenant_id \
+             JOIN tenant_bots b ON b.tenant_id=o.tenant_id \
+             LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id AND c.status='verified' \
+             WHERE p.number=? AND p.status='assigned' AND o.status='active' AND b.status!='disabled' \
+             ORDER BY o.id DESC LIMIT 1",
+            params![number],
+            |r| {
+                Ok(TenantOtpRoute {
+                    telegram_user_id: r.get(0)?,
+                    telegram_bot_id: r.get(1)?,
+                    encrypted_token: r.get(2)?,
+                    channel_id: r.get(3)?,
+                    service: r.get(4)?,
+                    country: r.get(5)?,
+                    number: r.get(6)?,
+                })
+            },
+        )
+    }
+
+    pub fn tenant_bots_for_owner(&self, owner_user_id: i64) -> Vec<Value> {
+        self.all(
+            "SELECT b.id,b.telegram_bot_id,b.username,b.status,b.created_at,c.chat_id,c.title,c.status \
+             FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
+             LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id \
+             WHERE t.owner_user_id=? ORDER BY b.id DESC",
+            params![owner_user_id],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "telegram_bot_id": r.get::<_, i64>(1)?,
+                    "username": r.get::<_, String>(2)?,
+                    "status": r.get::<_, String>(3)?,
+                    "created_at": r.get::<_, String>(4)?,
+                    "channel_id": r.get::<_, Option<i64>>(5)?,
+                    "channel_title": r.get::<_, Option<String>>(6)?,
+                    "channel_status": r.get::<_, Option<String>>(7)?
+                }))
+            },
+        )
+    }
+
+    /// Platform-owner list; tokens and encrypted credentials are never selected.
+    pub fn all_tenant_bots(&self) -> Vec<Value> {
+        self.all(
+            "SELECT b.id,b.telegram_bot_id,b.username,b.status,b.created_at,t.owner_user_id,c.chat_id,c.title,c.status \
+             FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
+             LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id ORDER BY b.id DESC",
+            [],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "telegram_bot_id": r.get::<_, i64>(1)?,
+                    "username": r.get::<_, String>(2)?,
+                    "status": r.get::<_, String>(3)?,
+                    "created_at": r.get::<_, String>(4)?,
+                    "owner_user_id": r.get::<_, i64>(5)?,
+                    "channel_id": r.get::<_, Option<i64>>(6)?,
+                    "channel_title": r.get::<_, Option<String>>(7)?,
+                    "channel_status": r.get::<_, Option<String>>(8)?
+                }))
+            },
+        )
+    }
+
+    /// Credential retrieval is restricted to backend code; never serialize this row.
+    pub fn tenant_bot_secret_for_owner(
+        &self,
+        owner_user_id: i64,
+        bot_record_id: i64,
+    ) -> Option<(i64, String)> {
+        self.one(
+            "SELECT b.telegram_bot_id,b.encrypted_token FROM tenant_bots b \
+             JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.id=?",
+            params![owner_user_id, bot_record_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+    }
+
+    pub fn save_tenant_channel(
+        &self,
+        owner_user_id: i64,
+        bot_record_id: i64,
+        chat_id: i64,
+        title: &str,
+        invite_link: &str,
+    ) -> Result<(), String> {
+        let now = now_iso();
+        let title: String = title.trim().chars().take(160).collect();
+        let invite_link: String = invite_link.trim().chars().take(300).collect();
+        let conn = self.lock();
+        let tenant_bot_id: Option<i64> = conn
+            .query_row(
+                "SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
+                 WHERE t.owner_user_id=? AND b.id=? AND b.status!='disabled'",
+                params![owner_user_id, bot_record_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if tenant_bot_id.is_none() {
+            return Err("Bot not found for this customer.".into());
+        }
+        conn.execute(
+            "INSERT INTO tenant_channels(tenant_bot_id,chat_id,title,invite_link,status,verified_at,created_at) \
+             VALUES(?,?,?,?,'verified',?,?) \
+             ON CONFLICT(tenant_bot_id) DO UPDATE SET chat_id=excluded.chat_id,title=excluded.title,invite_link=excluded.invite_link,status='verified',verified_at=excluded.verified_at",
+            params![bot_record_id, chat_id, title, invite_link, now, now],
+        )
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE") {
+                "This channel is already connected to another bot.".to_string()
+            } else {
+                e.to_string()
+            }
+        })?;
+        Ok(())
+    }
+
+    pub fn set_tenant_bot_status(&self, bot_record_id: i64, status: &str) {
+        let status = if matches!(
+            status,
+            "connected_pending_runtime" | "runtime_starting" | "runtime_running" | "disabled" | "error"
+        ) {
+            status
+        } else {
+            "error"
+        };
+        self.exec(
+            "UPDATE tenant_bots SET status=? WHERE id=?",
+            params![status, bot_record_id],
+        );
+    }
+
+    /// Assign from the shared pool while tagging the customer tenant atomically.
+    pub fn assign_phone_number_for_tenant(
+        &self,
+        number_id: i64,
+        user_id: i64,
+        tenant_id: i64,
+    ) -> bool {
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return false,
+        };
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? \
+                 WHERE id=? AND status='available'",
+                params![user_id, tenant_id, now_iso(), number_id],
+            )
+            .unwrap_or(0);
+        if changed != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+        let inserted = tx
+            .execute(
+                "INSERT INTO tenant_orders(tenant_id,telegram_user_id,phone_number_id,status,created_at) VALUES(?,?,?,'active',?)",
+                params![tenant_id, user_id, number_id, now_iso()],
+            )
+            .unwrap_or(0);
+        if inserted != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+        tx.commit().is_ok()
+    }
+
+    pub fn tenant_id_for_owner(&self, owner_user_id: i64) -> Option<i64> {
+        self.one(
+            "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
+            params![owner_user_id],
+            |r| r.get(0),
         )
     }
 
@@ -1470,6 +1995,11 @@ impl Db {
                 | "audit_log"
                 | "points_ledger"
                 | "user_sessions"
+                | "tenants"
+                | "tenant_bots"
+                | "tenant_channels"
+                | "tenant_users"
+                | "tenant_orders"
         ) {
             return 0;
         }
