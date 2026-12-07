@@ -342,7 +342,10 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
         .expect("create legacy schema and deliberate migration failure");
     }
 
-    let error = Db::open(&path).expect_err("migration must fail closed");
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("migration must fail closed"),
+    };
     assert!(error.contains("normalize legacy service names"), "{error}");
 
     let conn = rusqlite::Connection::open(&path).expect("reopen unchanged legacy database");
