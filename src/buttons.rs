@@ -1436,6 +1436,12 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
         }
         let mut keys: std::collections::HashSet<String> = std::collections::HashSet::new();
         for button in menu.buttons.iter_mut() {
+            if menu.kind == "reply" && button.action.trim() != "text" {
+                return Err(format!(
+                    "Reply menu {} can only contain text/menu actions; button {} uses {}.",
+                    menu.id, button.key, button.action
+                ));
+            }
             button.key = clip(&button.key, 40);
             if button.key.is_empty() {
                 return Err("Every button needs a key.".into());
@@ -1527,6 +1533,74 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
             return Err(format!("Duplicate menu id {}.", menu.id));
         }
     }
+
+    // Text actions are dispatched by their menu key. Reject unknown targets
+    // so an admin cannot save a button that renders but has no handler.
+    const TEXT_ACTIONS: &[&str] = &[
+        "menu_profile",
+        "menu_invite",
+        "menu_refer",
+        "menu_traffic",
+        "menu_app",
+        "menu_support",
+        "menu_about",
+        "menu_points",
+        "menu_wallet_back",
+        "menu_daily_points",
+        "menu_send_points",
+        "menu_numbers",
+        "menu_sessions",
+        "menu_search",
+        "menu_language",
+        "menu_admin",
+        "menu_2fa",
+        "menu_withdraw",
+    ];
+    for menu in &layout.menus {
+        for button in &menu.buttons {
+            if button.action == "text" {
+                if let Some(target) = button.value.strip_prefix("menu:") {
+                    if !ids.contains(target) {
+                        return Err(format!(
+                            "Button {} points to missing menu {}.",
+                            button.key, target
+                        ));
+                    }
+                } else if !TEXT_ACTIONS.contains(&button.value.as_str()) {
+                    return Err(format!(
+                        "Button {} has no registered text action: {}.",
+                        button.key, button.value
+                    ));
+                }
+            }
+        }
+    }
+
+    // bm:text callbacks resolve a button by its key. Repeated keys are only
+    // safe when they describe the same action and target in every menu.
+    let mut key_targets: std::collections::HashMap<String, (String, String, bool, bool)> =
+        std::collections::HashMap::new();
+    for menu in &layout.menus {
+        for button in &menu.buttons {
+            let target = (
+                button.action.clone(),
+                button.value.clone(),
+                button.admin_only,
+                button.owner_only,
+            );
+            if let Some(previous_target) = key_targets.get(&button.key) {
+                if previous_target != &target {
+                    return Err(format!(
+                        "Button key {} is reused for different actions.",
+                        button.key
+                    ));
+                }
+            } else {
+                key_targets.insert(button.key.clone(), target);
+            }
+        }
+    }
+
     for menu in &layout.menus {
         if menu.parent.is_empty() {
             continue;
@@ -1563,12 +1637,22 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
     Ok(count)
 }
 
+/// Apply an editor change only after the same validation used by the
+/// Mini App API succeeds. The persisted and in-memory layouts stay unchanged
+/// when the candidate contains an invalid action, menu target or keyboard kind.
+pub fn try_mutate(db: &Db, edit: impl FnOnce(&mut Layout)) -> Result<usize, String> {
+    let mut candidate = snapshot();
+    edit(&mut candidate);
+    let value = serde_json::to_value(&candidate).map_err(|error| error.to_string())?;
+    replace_layout(db, &value)
+}
+
+/// Backward-compatible helper for callers that do not render validation
+/// errors. Invalid edits are rejected and written only to the service log.
 pub fn mutate(db: &Db, edit: impl FnOnce(&mut Layout)) {
-    {
-        let mut layout = LAYOUT.write().unwrap_or_else(|e| e.into_inner());
-        edit(&mut layout);
+    if let Err(error) = try_mutate(db, edit) {
+        log::warn!("Rejected invalid button layout edit: {error}");
     }
-    save(db);
 }
 
 pub fn find_menu(id: &str) -> Option<Menu> {
