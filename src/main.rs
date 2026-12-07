@@ -135,32 +135,94 @@ async fn main() {
         }
     }
 
-    // A broadcast that was mid-send when the process stopped continues from the
-    // last delivered user id; a paused one waits for the admin to resume it.
-    if let Some(mut job) = app.db.broadcast_job() {
+    // Recover a legacy in-flight broadcast into the durable queue if it has
+    // no queue record yet. Paused jobs remain paused until an admin resumes them.
+    if let Some(job) = app.db.broadcast_job() {
         if job.paused() {
             log::info!(
                 "Paused broadcast waiting at user {} ({} sent); resume it from Admin → Broadcast",
                 job.cursor,
                 job.sent
             );
-        } else if let Some(guard) = app.try_begin_broadcast() {
-            job.status = Db::BROADCAST_RUNNING.to_string();
-            app.db.save_broadcast_job(&job);
-            log::info!(
-                "Resuming interrupted broadcast after user {} ({} sent, {} blocked, {} failed)",
-                job.cursor,
-                job.sent,
-                job.blocked,
-                job.failed
-            );
-            let resume_app = app.clone();
-            tokio::spawn(async move {
-                let _guard = guard;
-                proprob::handlers::admin::run_broadcast(resume_app, job).await;
-            });
+        } else if !app.db.has_open_background_job("broadcast")
+            && app.db.latest_background_job("broadcast", "failed").is_none()
+        {
+            let nonce = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let key = format!("broadcast-recovery:{nonce}");
+            if let Err(error) = app.db.enqueue_background_job("broadcast", &key, "{}", 5) {
+                log::error!("Could not recover interrupted broadcast into queue: {error}");
+            } else {
+                log::info!(
+                    "Recovered interrupted broadcast after user {} ({} sent)",
+                    job.cursor,
+                    job.sent
+                );
+            }
         }
     }
+
+    // One durable worker claims queued jobs, renews their lease as progress is
+    // recorded, and retries panics/transient worker failures with backoff.
+    let queue_app = app.clone();
+    tokio::spawn(async move {
+        loop {
+            match queue_app
+                .db
+                .claim_next_background_job("primary-worker", 60)
+            {
+                Ok(Some(queued)) => {
+                    if queued.kind != "broadcast" {
+                        let message = format!("Unsupported background job kind: {}", queued.kind);
+                        if let Err(error) = queue_app.db.retry_background_job(queued.id, &message) {
+                            log::error!("Could not retry background job {}: {error}", queued.id);
+                        }
+                        continue;
+                    }
+                    let Some(broadcast) = queue_app.db.broadcast_job() else {
+                        queue_app.db.complete_background_job(queued.id);
+                        continue;
+                    };
+                    let Some(guard) = queue_app.try_begin_broadcast() else {
+                        if let Err(error) = queue_app
+                            .db
+                            .retry_background_job(queued.id, "Broadcast worker is already busy")
+                        {
+                            log::error!("Could not defer broadcast job {}: {error}", queued.id);
+                        }
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        continue;
+                    };
+                    let result = std::panic::AssertUnwindSafe(
+                        proprob::handlers::admin::run_broadcast(
+                            queue_app.clone(),
+                            broadcast,
+                            queued.id,
+                        ),
+                    )
+                    .catch_unwind()
+                    .await;
+                    drop(guard);
+                    if result.is_err() {
+                        log::error!("Background broadcast job {} panicked", queued.id);
+                        if let Err(error) = queue_app
+                            .db
+                            .retry_background_job(queued.id, "Broadcast worker panicked")
+                        {
+                            log::error!("Could not retry broadcast job {}: {error}", queued.id);
+                        }
+                    }
+                }
+                Ok(None) => tokio::time::sleep(Duration::from_secs(1)).await,
+                Err(error) => {
+                    log::error!("Background job queue claim failed: {error}");
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                }
+            }
+        }
+    });
 
     let web_app = app.clone();
     tokio::spawn(async move {
