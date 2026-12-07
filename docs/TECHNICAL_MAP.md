@@ -100,3 +100,11 @@
 
 ## تست
 شاخهٔ ترکیبی فعلی روی Commit کد `cc436fd1` با 75 تست، rustfmt، clippy، build و release build موفق شده است (CI run `47883407952`). Security شامل gitleaks و cargo audit نیز موفق است (run `47883407905`). main مبنا روی 62 تست موفق بوده است؛ queue worker و queue API نیز در آن موجود است. تست واقعی Telegram Android/Desktop و provider/Production هنوز انجام نشده است. جزئیات در `docs/TEST_REPORT.md` ثبت است.
+
+
+## Durable job queue (main baseline ee3ffa32)
+- `src/queue.rs` runs as a worker inside the existing Tokio process; no second worker service is required.
+- `background_jobs` persists status, attempts, `next_run_at`, lease and progress.
+- Claims are atomic; expired leases can be recovered after restart; retry budget and backoff bound repeated attempts.
+- Broadcast state and its queue record are inserted atomically. Admin/Mini App surfaces expose job progress.
+- Schema version on the current main baseline is 6.

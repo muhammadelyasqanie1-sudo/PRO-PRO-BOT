@@ -35,3 +35,9 @@
 
 ## بازیابی
 Snapshotها در `<db dir>/backups` روی همان Volume ذخیره می‌شوند. این روش برای snapshotهای دیتابیس مفید است اما در حذف کل Volume محافظت خارج‌از‌سایت نیست. بازیابی واقعی باید ابتدا روی محیط آزمایشی انجام شود.
+
+
+## Latest repository baseline and isolated hardening branch — 2026-12-07
+- Latest main: `ee3ffa320761beb1d750274d1b4484e58643fb2e`; CI `47882449538` passed with 62 tests and release build; Security `47882449490` passed.
+- Working branch `work/phase2-3-hardening-20261207`: code commit `cc436fd1`; CI `47883407952` passed with 75 tests and release build; Security `47883407905` passed.
+- The branch includes the durable queue from latest main. It has not been merged or deployed. No Railway environment variables, production database or user data were changed.

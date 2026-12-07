@@ -66,3 +66,6 @@
 - هیچ Production یا دیتابیس زنده تغییر نکرده است.
 - شاخهٔ کاری فعلی از آخرین `main` ساخته شده؛ Merge به `main` تا تکمیل CI و تأیید مالک انجام نمی‌شود.
 - PASS فقط برای تستی صادر شده که در CI واقعاً اجرا و ثبت شده است.
+
+- Latest main durable queue preserved: `background_jobs` + in-process worker, atomic broadcast enqueue, lease recovery, bounded retry/backoff and progress.
+- Latest hardening code CI: 75 tests and release build PASS (`47883407952`); Security PASS (`47883407905`).

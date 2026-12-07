@@ -35,3 +35,10 @@
 - GitHub Actions CI: شاخهٔ ترکیبی فعلی 75 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47883407952`؛ کد `cc436fd1`). main مبنا 62 تست موفق داشته است.
 - GitHub Actions Security: gitleaks و cargo audit روی شاخهٔ ترکیبی فعلی موفق (run `47883407905`).
 - تست زنده Telegram Android/Desktop، provider OTP و Production در این مرحله انجام نشده است.
+
+
+### Durable background queue (preserved from latest main)
+- `background_jobs` and the in-process `src/queue.rs` worker provide atomic claim, lease recovery, retry budget, backoff and progress.
+- Broadcast and queue records are created in one transaction; jobs survive process restart.
+- Queue tests cover concurrent claims, lease recovery and retry behavior.
+- Combined hardening branch: 75 tests and release build passed in CI run `47883407952`; Security passed in `47883407905`.

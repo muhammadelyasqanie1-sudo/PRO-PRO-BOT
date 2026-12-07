@@ -119,3 +119,7 @@ flowchart TD
 - OTP tenant به نشست اصلی یا تاریخچهٔ مالک ربات نشت نکند.
 - PASS فقط برای تست اجراشده و دارای شاهد CI صادر شود.
 - انتشار Production و Merge به `main` نیازمند تأیید جداگانه است.
+
+
+## Durable job processing
+The latest main baseline includes `src/queue.rs` running in the existing Tokio process. `background_jobs` persists work state, attempt count, scheduled retry, lease and progress. The worker atomically claims jobs, recovers expired leases after restart and applies bounded retry/backoff. Broadcast creation and queue insertion are atomic, avoiding a broadcast record without a corresponding durable job. This worker is not a separate service.
