@@ -661,11 +661,17 @@ fn failed_layout_database_write_does_not_update_memory() {
     let before_db = db.get_setting(buttons::SETTING_KEY, "");
     let before_layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
     db.raw_exec(
-        "CREATE TRIGGER reject_button_layout_update
+        "CREATE TRIGGER reject_button_layout_insert
+         BEFORE INSERT ON settings
+         WHEN NEW.key='button_layout_v1'
+         BEGIN
+             SELECT RAISE(ABORT, 'forced layout insert failure');
+         END;
+         CREATE TRIGGER reject_button_layout_update
          BEFORE UPDATE ON settings
          WHEN OLD.key='button_layout_v1'
          BEGIN
-             SELECT RAISE(ABORT, 'forced layout persistence failure');
+             SELECT RAISE(ABORT, 'forced layout update failure');
          END;",
     );
 
