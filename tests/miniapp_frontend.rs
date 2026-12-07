@@ -50,7 +50,6 @@ fn mini_app_ships_the_button_and_menu_editor() {
     }
 }
 
-
 #[test]
 fn mini_app_has_desktop_layout_and_keyboard_accessibility_styles() {
     assert!(HTML.contains("@media (min-width:760px)"));

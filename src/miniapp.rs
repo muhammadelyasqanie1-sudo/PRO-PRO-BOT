@@ -377,7 +377,7 @@ async fn save_tenant_menu(
                 StatusCode::BAD_REQUEST
             };
             json_response(status, json!({"ok": false, "error": error}))
-        },
+        }
     }
 }
 
@@ -798,8 +798,11 @@ async fn admin_tenant_bot_action(
             ) {
                 Ok(value) => value,
                 Err(_) => {
-                    if let Err(status_error) = app.db.set_tenant_bot_status_checked(bot_id, "error") {
-                        log::error!("Could not mark customer bot {bot_id} as error: {status_error}");
+                    if let Err(status_error) = app.db.set_tenant_bot_status_checked(bot_id, "error")
+                    {
+                        log::error!(
+                            "Could not mark customer bot {bot_id} as error: {status_error}"
+                        );
                     }
                     return json_response(
                         StatusCode::SERVICE_UNAVAILABLE,
