@@ -1501,10 +1501,10 @@ impl Db {
     /// OTP message contents are deliberately excluded from this owner-facing view.
     pub fn tenant_orders_for_owner(&self, owner_user_id: i64, limit: i64) -> Vec<Value> {
         self.all(
-            "SELECT o.id,o.telegram_user_id,o.status,o.created_at,o.completed_at,p.service,p.country,p.number \\
-             FROM tenant_orders o \\
-             JOIN tenants t ON t.id=o.tenant_id \\
-             JOIN phone_numbers p ON p.id=o.phone_number_id \\
+            "SELECT o.id,o.telegram_user_id,o.status,o.created_at,o.completed_at,p.service,p.country,p.number \
+             FROM tenant_orders o \
+             JOIN tenants t ON t.id=o.tenant_id \
+             JOIN phone_numbers p ON p.id=o.phone_number_id \
              WHERE t.owner_user_id=? ORDER BY o.id DESC LIMIT ?",
             params![owner_user_id, limit.clamp(1, 200)],
             |r| {
