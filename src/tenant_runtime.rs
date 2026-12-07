@@ -206,29 +206,64 @@ async fn handle_update(
     let _ = bot_record_id;
 }
 
+fn tenant_menu_markup(menu: &Value, menu_id: &str) -> Value {
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    if let Some(buttons) = menu.get("buttons").and_then(Value::as_array) {
+        for (index, button) in buttons.iter().enumerate() {
+            if !button.get("enabled").and_then(Value::as_bool).unwrap_or(true) {
+                continue;
+            }
+            let label = button.get("label_en").and_then(Value::as_str)
+                .filter(|value| !value.is_empty())
+                .or_else(|| button.get("label_dr").and_then(Value::as_str))
+                .unwrap_or("Open");
+            let action = button.get("action").and_then(Value::as_str).unwrap_or("");
+            let value = button.get("value").and_then(Value::as_str).unwrap_or("");
+            let item = match action {
+                "url" => json!({"text": label, "url": value}),
+                "get_numbers" => json!({"text": label, "callback_data": "tn:get"}),
+                "help" => json!({"text": label, "callback_data": "tn:help"}),
+                "orders" => json!({"text": label, "callback_data": "tn:orders"}),
+                "submenu" => json!({"text": label, "callback_data": format!("tn:m:{value}")}),
+                "text" => json!({"text": label, "callback_data": format!("tn:t:{menu_id}:{index}")}),
+                _ => continue,
+            };
+            rows.push(vec![item]);
+        }
+    }
+    json!({"inline_keyboard": rows})
+}
+
+async fn send_tenant_menu(
+    app: &SharedApp,
+    bot: &Tg,
+    bot_record_id: i64,
+    chat_id: i64,
+    menu_id: &str,
+    welcome: bool,
+) {
+    let config = app.db.tenant_menu_for_bot(bot_record_id);
+    let menus = config.get("menus").and_then(Value::as_array);
+    let Some(menu) = menus.and_then(|items| items.iter().find(|item| {
+        item.get("id").and_then(Value::as_str) == Some(menu_id)
+    })) else {
+        let _ = bot.send_message(&json!(chat_id), "This menu is no longer available.", None).await;
+        return;
+    };
+    let text = if welcome {
+        config.get("welcome_text").and_then(Value::as_str).unwrap_or("Welcome!")
+    } else {
+        menu.get("title_en").and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .or_else(|| menu.get("title_dr").and_then(Value::as_str))
+            .unwrap_or("Choose an option:")
+    };
+    let markup = tenant_menu_markup(menu, menu_id);
+    let _ = bot.send_message(&json!(chat_id), &html_escape(text), Some(&markup)).await;
+}
+
 async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i64) {
-    let menu = app.db.tenant_menu_for_bot(bot_record_id);
-    let welcome = menu
-        .get("welcome_text")
-        .and_then(Value::as_str)
-        .unwrap_or("Welcome! Choose an option below to continue.");
-    let get_number_label = menu
-        .get("get_number_label")
-        .and_then(Value::as_str)
-        .unwrap_or("📱 Get a number");
-    let help_label = menu
-        .get("help_label")
-        .and_then(Value::as_str)
-        .unwrap_or("❓ Help");
-    let markup = json!({
-        "inline_keyboard": [
-            [{"text": get_number_label, "callback_data": "tn:get"}],
-            [{"text": help_label, "callback_data": "tn:help"}]
-        ]
-    });
-    let _ = bot
-        .send_message(&json!(chat_id), &html_escape(welcome), Some(&markup))
-        .await;
+    send_tenant_menu(app, bot, bot_record_id, chat_id, "main", true).await;
 }
 
 async fn send_services(app: &SharedApp, bot: &Tg, chat_id: i64) {
@@ -282,6 +317,54 @@ async fn handle_callback(
                 None,
             )
             .await;
+        return;
+    }
+
+    if data == "tn:orders" {
+        let orders = app.db.tenant_orders_for_user(tenant_id, user_id, 10);
+        if orders.is_empty() {
+            let _ = bot.send_message(&json!(chat_id), "You have no recent number requests.", None).await;
+        } else {
+            let lines = orders.iter().map(|order| {
+                let service = order.get("service").and_then(Value::as_str).unwrap_or("Service");
+                let country = order.get("country").and_then(Value::as_str).unwrap_or("");
+                let number = order.get("number").and_then(Value::as_str).unwrap_or("");
+                let status = order.get("status").and_then(Value::as_str).unwrap_or("");
+                format!("• {} · {} · {} · {}", html_escape(service), html_escape(country), html_escape(number), html_escape(status))
+            }).collect::<Vec<_>>().join("\n");
+            let _ = bot.send_message(&json!(chat_id), &lines, None).await;
+        }
+        return;
+    }
+
+    if let Some(menu_id) = data.strip_prefix("tn:m:") {
+        if menu_id.len() <= 24 && menu_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            send_tenant_menu(app, bot, _bot_record_id, chat_id, menu_id, false).await;
+        }
+        return;
+    }
+
+    if let Some(rest) = data.strip_prefix("tn:t:") {
+        let mut parts = rest.split(':');
+        let menu_id = parts.next().unwrap_or("");
+        let index = parts.next().and_then(|value| value.parse::<usize>().ok());
+        if let Some(index) = index {
+            let config = app.db.tenant_menu_for_bot(_bot_record_id);
+            if let Some(button) = config.get("menus").and_then(Value::as_array)
+                .and_then(|menus| menus.iter().find(|menu| menu["id"] == menu_id))
+                .and_then(|menu| menu.get("buttons").and_then(Value::as_array))
+                .and_then(|buttons| buttons.get(index))
+            {
+                if button.get("enabled").and_then(Value::as_bool).unwrap_or(true)
+                    && button.get("action").and_then(Value::as_str) == Some("text")
+                {
+                    let reply = button.get("value").and_then(Value::as_str).unwrap_or("");
+                    if !reply.is_empty() {
+                        let _ = bot.send_message(&json!(chat_id), &html_escape(reply), None).await;
+                    }
+                }
+            }
+        }
         return;
     }
 
