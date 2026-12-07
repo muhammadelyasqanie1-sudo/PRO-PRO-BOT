@@ -392,8 +392,16 @@ async fn connect_tenant_bot(
             return json_response(status, json!({"ok": false, "error": message}));
         }
     };
+    let Some(tenant_id) = app.db.tenant_id_for_owner(session.row.id) else {
+        return json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"ok": false, "error": "Customer account could not be initialized."}),
+        );
+    };
+    crate::tenant_runtime::start(app.clone(), record_id, tenant_id, bot.clone());
+
     let instructions = format!(
-        "Your bot @{username} has been validated and registered.\n\nNext: create an OTP channel, add @{username} as an administrator, and grant permission to post messages. Then connect the channel in the Mini App.\n\nThe token is stored encrypted. Runtime activation is pending the multi-bot message-routing stage.",
+        "Your bot @{username} has been validated and its basic runtime is starting.\n\nNext: create an OTP channel, add @{username} as an administrator, and grant permission to post messages. Then connect the channel in the Mini App.\n\nNumber requests are handled by this bot. OTP messages are delivered privately to the order owner; the channel receives only a masked-number notification.",
         username = bot.username
     );
     let _ = app
@@ -408,7 +416,7 @@ async fn connect_tenant_bot(
                 "id": record_id,
                 "telegram_bot_id": bot.id,
                 "username": bot.username,
-                "status": "connected_pending_runtime"
+                "status": "runtime_running"
             },
             "next_step": "Create a channel, add this bot as administrator with post permission, then connect the channel."
         }),
