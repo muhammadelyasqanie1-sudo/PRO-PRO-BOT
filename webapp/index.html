@@ -919,7 +919,8 @@ select.input{
     }
     box.innerHTML = bots.map(function (bot) {
       var channel = bot.channel_title ? esc(bot.channel_title) : "No channel connected";
-      var status = bot.status === "connected_pending_runtime" ? "Pending runtime" : esc(bot.status);
+      var status = bot.status === "runtime_running" ? "Basic runtime running" :
+        (bot.status === "connected_pending_runtime" ? "Pending runtime" : esc(bot.status));
       return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">Owner ' + num(bot.owner_user_id) + ' · Channel: ' + channel + '</div></div><span class="chip gold">' + status + '</span></div>';
     }).join("");
   }
@@ -1157,7 +1158,9 @@ select.input{
 
   /* ---------------- customer multi-bot workspace ---------------- */
   function tenantBotStatus(bot) {
-    return bot.channel_id ? '<span class="chip mint">Channel verified</span>' : '<span class="chip gold">Channel setup needed</span>';
+    var runtime = bot.status === "runtime_running" ? "Basic runtime running" : esc(bot.status || "Unknown");
+    var channel = bot.channel_id ? "Channel verified" : "Channel setup needed";
+    return '<span class="chip mint">' + runtime + '</span> <span class="chip gold">' + channel + '</span>';
   }
   function renderTenantBotCards() {
     var host = document.getElementById("tenantBotList");
