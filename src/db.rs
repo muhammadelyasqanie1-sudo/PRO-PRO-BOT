@@ -1771,7 +1771,12 @@ impl Db {
     ) -> Result<(), String> {
         let status = if matches!(
             status,
-            "connected_pending_runtime" | "runtime_starting" | "runtime_running" | "disabled" | "revoked" | "error"
+            "connected_pending_runtime"
+                | "runtime_starting"
+                | "runtime_running"
+                | "disabled"
+                | "revoked"
+                | "error"
         ) {
             status
         } else {
