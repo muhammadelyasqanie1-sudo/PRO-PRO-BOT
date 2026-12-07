@@ -111,6 +111,8 @@ pub struct App {
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
     /// Bot IDs whose tenant polling tasks are already running in this process.
     pub tenant_bots_running: Mutex<HashSet<i64>>,
+    /// Reusable authenticated Bot API clients for connected customer bots.
+    pub tenant_bot_clients: Mutex<HashMap<i64, Tg>>,
 }
 
 pub type SharedApp = Arc<App>;
@@ -129,7 +131,16 @@ impl App {
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
             tenant_bots_running: Mutex::new(HashSet::new()),
+            tenant_bot_clients: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn tenant_bot_client(&self, telegram_bot_id: i64) -> Option<Tg> {
+        self.tenant_bot_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .get(&telegram_bot_id)
+            .cloned()
     }
 
     /// Take the broadcast slot for the returned guard's lifetime.
