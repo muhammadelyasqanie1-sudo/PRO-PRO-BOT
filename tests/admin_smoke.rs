@@ -663,6 +663,37 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
         "clearing a session left it in the database"
     );
 
+    // A regular user cannot spam inline callbacks: presses past the per-user
+    // window cap are dropped, with one alert asking them to slow down instead
+    // of an answer for every refused tap.
+    let spammer = 4242;
+    db.touch_user(spammer, "Spam", "spam", None);
+    db.set_lang(spammer, "en");
+    let before = fake.len();
+    for _ in 0..40 {
+        telegram::handle_update(app.clone(), callback_update(spammer, "bm:open:main")).await;
+    }
+    let spam = fake.since(before);
+    let edits = spam
+        .iter()
+        .filter(|c| c.method == "editMessageText")
+        .count();
+    let alerts = spam
+        .iter()
+        .filter(|c| {
+            c.method == "answerCallbackQuery"
+                && c.params.get("show_alert").and_then(|v| v.as_bool()) == Some(true)
+        })
+        .count();
+    assert!(
+        edits <= 20,
+        "callback spam was not rate limited to the window cap: {edits} edits"
+    );
+    assert_eq!(
+        alerts, 1,
+        "spam was refused with {alerts} alerts instead of exactly one"
+    );
+
     println!(
         "replayed {} admin callbacks against the fake Telegram API ({} calls)",
         callbacks.len(),

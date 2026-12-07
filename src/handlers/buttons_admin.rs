@@ -847,6 +847,5 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         } else {
             open_root(ctx).await;
         }
-        return;
     }
 }

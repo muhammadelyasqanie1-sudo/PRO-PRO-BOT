@@ -159,29 +159,30 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
             .await;
         }
         "pe_list" => {
-            let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
-            let body = if registry.map.is_empty() {
-                "Nothing saved yet.".to_string()
-            } else {
-                registry
-                    .map
-                    .iter()
-                    .take(80)
-                    .map(|(k, v)| {
-                        let tail: String = v
-                            .chars()
-                            .rev()
-                            .take(6)
-                            .collect::<Vec<_>>()
-                            .into_iter()
-                            .rev()
-                            .collect();
-                        format!("{k}→<code>{tail}</code>")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("  ")
+            let body = {
+                let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+                if registry.map.is_empty() {
+                    "Nothing saved yet.".to_string()
+                } else {
+                    registry
+                        .map
+                        .iter()
+                        .take(80)
+                        .map(|(k, v)| {
+                            let tail: String = v
+                                .chars()
+                                .rev()
+                                .take(6)
+                                .collect::<Vec<_>>()
+                                .into_iter()
+                                .rev()
+                                .collect();
+                            format!("{k}→<code>{tail}</code>")
+                        })
+                        .collect::<Vec<_>>()
+                        .join("  ")
+                }
             };
-            drop(registry);
             edit(
                 ctx,
                 &format!("📋 <b>Saved emoji</b> (plain → id tail)\n\n{body}"),
@@ -190,15 +191,16 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
             .await;
         }
         "pe_preview" => {
-            let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
-            let sample: String = registry
-                .map
-                .keys()
-                .take(40)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(" ");
-            drop(registry);
+            let sample: String = {
+                let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
+                registry
+                    .map
+                    .keys()
+                    .take(40)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
             if sample.is_empty() {
                 edit(
                     ctx,

@@ -72,8 +72,8 @@ pub async fn autoseed(app: &SharedApp) -> usize {
             let emoji = sticker.get("emoji").and_then(|v| v.as_str()).unwrap_or("");
             if !id.is_empty() && !emoji.is_empty() {
                 let key = norm(emoji);
-                if !registry.map.contains_key(&key) {
-                    registry.map.insert(key, id.to_string());
+                if let std::collections::hash_map::Entry::Vacant(slot) = registry.map.entry(key) {
+                    slot.insert(id.to_string());
                     added += 1;
                 }
             }

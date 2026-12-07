@@ -482,9 +482,8 @@ pub fn number_choice_keyboard(
                 break;
             }
             let item = shown[index + offset];
-            let label;
             let style;
-            if prefix == "service" {
+            let label = if prefix == "service" {
                 let lower = item.to_lowercase();
                 let icon = [
                     ("whatsapp", "🟢"),
@@ -507,7 +506,7 @@ pub fn number_choice_keyboard(
                     "primary"
                 };
                 let truncated: String = item.chars().take(24).collect();
-                label = format!("{icon} {}", truncated.to_uppercase());
+                format!("{icon} {}", truncated.to_uppercase())
             } else {
                 style = "success";
                 let stock = counts
@@ -516,8 +515,8 @@ pub fn number_choice_keyboard(
                     .map(|n| format!(" · x{n}"))
                     .unwrap_or_default();
                 let truncated: String = item.chars().take(22).collect();
-                label = format!("{} {}{}", crate::ui::country_flag(item), truncated, stock);
-            }
+                format!("{} {}{}", crate::ui::country_flag(item), truncated, stock)
+            };
             let label: String = label.chars().take(60).collect();
             row.push(ib(
                 &label,
@@ -531,7 +530,7 @@ pub fn number_choice_keyboard(
         rows.push(row);
         index += 2;
     }
-    let pages = (items.len() + page_size - 1) / page_size;
+    let pages = items.len().div_ceil(page_size);
     let pages = pages.max(1);
     if pages > 1 {
         let nav_menu = crate::buttons::find_menu("number_nav");

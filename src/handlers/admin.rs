@@ -536,10 +536,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(ctx, &text, Some(&json!({"inline_keyboard": rows}))).await;
         }
         "provider_approve" => {
-            let (raw_id, service_index) = match arg.split_once(':') {
-                Some(pair) => pair,
-                None => ("", ""),
-            };
+            let (raw_id, service_index) = arg.split_once(':').unwrap_or_default();
             let active = db.list_active_services();
             let id: i64 = raw_id.parse().unwrap_or(0);
             let index: usize = service_index.parse().unwrap_or(usize::MAX);
@@ -1481,14 +1478,12 @@ async fn add_channel(ctx: &Ctx, text: &str) -> (bool, String) {
     let mut parts = text.splitn(2, '|').map(|p| p.trim().to_string());
     let reference = parts.next().unwrap_or_default();
     let link = parts.next().unwrap_or_default();
-    let target = if reference
-        .trim_start_matches('-')
-        .chars()
-        .all(|c| c.is_ascii_digit())
-        && !reference.is_empty()
-    {
-        reference.clone()
-    } else if reference.starts_with('@') {
+    let is_numeric_id = !reference.is_empty()
+        && reference
+            .trim_start_matches('-')
+            .chars()
+            .all(|c| c.is_ascii_digit());
+    let target = if is_numeric_id || reference.starts_with('@') {
         reference.clone()
     } else {
         format!("@{reference}")

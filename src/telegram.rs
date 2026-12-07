@@ -1,4 +1,6 @@
 //! Update dispatch: guard (registration, bans, maintenance, force-join) then handlers.
+use std::time::Duration;
+
 use serde_json::{json, Value};
 
 use crate::app::SharedApp;
@@ -90,6 +92,14 @@ impl Ctx {
     }
 }
 
+/// Ordinary users may press this many inline buttons per window. Rapid tapping
+/// otherwise costs a database write, a screen edit and Bot API calls per press.
+const CALLBACK_WINDOW: Duration = Duration::from_secs(5);
+const CALLBACK_LIMIT: u32 = 20;
+/// Administrators legitimately walk many screens quickly, so they get a much
+/// higher ceiling that still stops a runaway or automated flood.
+const CALLBACK_LIMIT_ADMIN: u32 = 300;
+
 fn get_i64(value: &Value, key: &str) -> i64 {
     value.get(key).and_then(|v| v.as_i64()).unwrap_or(0)
 }
@@ -135,6 +145,22 @@ pub async fn handle_update(app: SharedApp, update: Value) {
             callback_id: query.get("id").and_then(|v| v.as_str()).map(String::from),
             data: query.get("data").and_then(|v| v.as_str()).map(String::from),
         };
+        let limit = if app.is_admin(ctx.user_id) {
+            CALLBACK_LIMIT_ADMIN
+        } else {
+            CALLBACK_LIMIT
+        };
+        let (allowed, first_refusal) = app.callback_rate_ok(ctx.user_id, CALLBACK_WINDOW, limit);
+        if !allowed {
+            // Warn once per window: answering every dropped tap would itself be
+            // the flood this guard exists to stop.
+            if first_refusal {
+                let lang = app.lang_of(ctx.user_id);
+                ctx.answer(Some(&t(lang.as_deref(), "callback_rate_limited")), true)
+                    .await;
+            }
+            return;
+        }
         if !guard(&ctx).await {
             return;
         }
@@ -317,7 +343,11 @@ async fn handle_callback(ctx: &Ctx) {
     if data == "verify_join" {
         user::on_verify(ctx).await;
     } else if data.starts_with("setlang:") || data.starts_with("lang:") {
-        let code = data.splitn(2, ':').nth(1).unwrap_or("").to_string();
+        let code = data
+            .split_once(':')
+            .map(|(_, code)| code)
+            .unwrap_or("")
+            .to_string();
         user::on_set_language(ctx, &code).await;
     } else if let Some(rest) = data.strip_prefix("bm:") {
         buttons_admin::on_callback(ctx, rest).await;
@@ -330,10 +360,14 @@ async fn handle_callback(ctx: &Ctx) {
             emoji_admin::on_callback(ctx, &action, &arg).await;
         } else if matches!(
             action.as_str(),
-            "api_keys" | "api_add" | "api_toggle" | "api_del" | "points_add" | "points_sub"
+            "api_keys"
+                | "api_add"
+                | "api_toggle"
+                | "api_del"
+                | "points"
+                | "points_add"
+                | "points_sub"
         ) {
-            admin::extra_callback(ctx, &action, &arg).await;
-        } else if action == "points" {
             admin::extra_callback(ctx, &action, &arg).await;
         } else {
             admin::on_callback(ctx, &action, &arg).await;

@@ -109,6 +109,8 @@ pub struct App {
     pub request_times: Mutex<HashMap<i64, Instant>>,
     /// Sliding-window counter for Mini App API calls per Telegram user.
     pub api_hits: Mutex<HashMap<i64, (Instant, u32)>>,
+    /// Sliding-window counter for inline callback presses per Telegram user.
+    pub callback_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
 }
@@ -127,6 +129,7 @@ impl App {
             broadcast_pause: Arc::new(AtomicBool::new(false)),
             request_times: Mutex::new(HashMap::new()),
             api_hits: Mutex::new(HashMap::new()),
+            callback_hits: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
         }
@@ -218,16 +221,20 @@ impl App {
     /// Coarse per-user limit for the Mini App API. Returns false when the user
     /// already spent `limit` requests inside `window`.
     pub fn api_rate_ok(&self, user_id: i64, window: std::time::Duration, limit: u32) -> bool {
-        let mut hits = self.api_hits.lock().unwrap_or_else(|e| e.into_inner());
-        if hits.len() > 10_000 {
-            hits.clear();
-        }
-        let entry = hits.entry(user_id).or_insert_with(|| (Instant::now(), 0));
-        if entry.0.elapsed() >= window {
-            *entry = (Instant::now(), 0);
-        }
-        entry.1 += 1;
-        entry.1 <= limit
+        window_hit(&self.api_hits, user_id, window, limit).0
+    }
+
+    /// Per-user limit for inline callback presses, so holding a button down
+    /// cannot flood the bot with screens and Bot API calls. Returns whether the
+    /// press is allowed, and whether it is the first refusal in this window (so
+    /// the caller can warn the user once instead of answering every tap).
+    pub fn callback_rate_ok(
+        &self,
+        user_id: i64,
+        window: std::time::Duration,
+        limit: u32,
+    ) -> (bool, bool) {
+        window_hit(&self.callback_hits, user_id, window, limit)
     }
 
     pub fn clear_join_cache(&self) {
@@ -236,6 +243,27 @@ impl App {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
     }
+}
+
+/// Count one hit for `user_id` in a sliding window and report whether it stays
+/// inside `limit`. The map is reset wholesale if it grows unreasonably, since
+/// this is only a spam guard and never authoritative state.
+fn window_hit(
+    hits: &Mutex<HashMap<i64, (Instant, u32)>>,
+    user_id: i64,
+    window: std::time::Duration,
+    limit: u32,
+) -> (bool, bool) {
+    let mut hits = hits.lock().unwrap_or_else(|e| e.into_inner());
+    if hits.len() > 10_000 {
+        hits.clear();
+    }
+    let entry = hits.entry(user_id).or_insert_with(|| (Instant::now(), 0));
+    if entry.0.elapsed() >= window {
+        *entry = (Instant::now(), 0);
+    }
+    entry.1 += 1;
+    (entry.1 <= limit, entry.1 == limit + 1)
 }
 
 pub fn valid_url(value: &str) -> bool {
@@ -262,5 +290,18 @@ mod tests {
         drop(guard);
         assert!(!flag.load(Ordering::SeqCst), "dropping the guard kept it");
         assert!(BroadcastGuard::acquire(flag).is_some());
+    }
+
+    #[test]
+    fn the_window_counter_refuses_only_after_the_limit() {
+        let hits = Mutex::new(HashMap::new());
+        let window = std::time::Duration::from_secs(60);
+        for _ in 0..3 {
+            assert_eq!(window_hit(&hits, 7, window, 3), (true, false));
+        }
+        assert_eq!(window_hit(&hits, 7, window, 3), (false, true));
+        assert_eq!(window_hit(&hits, 7, window, 3), (false, false));
+        // Another user keeps their own budget.
+        assert_eq!(window_hit(&hits, 8, window, 3), (true, false));
     }
 }

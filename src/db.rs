@@ -416,7 +416,7 @@ impl Db {
         self.one(
             "SELECT * FROM users WHERE username = ? COLLATE NOCASE",
             params![q.trim_start_matches('@')],
-            |r| user_from_row(r),
+            user_from_row,
         )
     }
 
@@ -761,14 +761,14 @@ impl Db {
             args.push(c.to_string());
         }
         sql.push_str(" ORDER BY id DESC");
-        self.all(&sql, params_from_iter(args.iter()), |r| phone_from_row(r))
+        self.all(&sql, params_from_iter(args.iter()), phone_from_row)
     }
 
     pub fn get_phone_number(&self, number_id: i64) -> Option<PhoneNumber> {
         self.one(
             "SELECT * FROM phone_numbers WHERE id=?",
             params![number_id],
-            |r| phone_from_row(r),
+            phone_from_row,
         )
     }
 
@@ -1063,7 +1063,7 @@ impl Db {
             "SELECT * FROM phone_numbers \
              WHERE assigned_user_id=? AND status='assigned' ORDER BY id DESC LIMIT ?",
             params![user_id, limit],
-            |r| phone_from_row(r),
+            phone_from_row,
         )
     }
 
@@ -1255,8 +1255,7 @@ impl Db {
                 now
             ],
         );
-        let ok = tx.commit().is_ok();
-        ok
+        tx.commit().is_ok()
     }
 
     pub fn points_history(&self, user_id: i64, limit: i64) -> Vec<LedgerEntry> {

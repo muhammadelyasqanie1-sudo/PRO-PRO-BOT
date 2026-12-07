@@ -173,6 +173,11 @@ const STRINGS: &[Entry] = &[
         "🚫 شما اجازهٔ استفاده از این ربات را ندارید.",
     ),
     (
+        "callback_rate_limited",
+        "⏳ Too many taps. Please wait a few seconds and try again.",
+        "⏳ کلیک‌های زیاد. لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید.",
+    ),
+    (
         "maintenance",
         "🛠 The bot is under maintenance. Please try again later.",
         "🛠 ربات در حال بروزرسانی است. لطفاً بعداً دوباره تلاش کنید.",
