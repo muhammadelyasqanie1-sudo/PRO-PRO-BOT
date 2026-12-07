@@ -2,7 +2,7 @@
 
 ## Implemented on the feature branch
 
-Branch: `feature/multitenant-bot-platform`
+Branch: `feature/multitenant-platform-rebased` (rebased from the latest `main`)
 
 - Tenant records are keyed by the owning Telegram user.
 - Customer bot identities are unique across the platform.
@@ -14,7 +14,10 @@ Branch: `feature/multitenant-bot-platform`
 - A per-bot polling runtime handles private `/start`, `/help`, and `/number` interactions; update offsets persist across restarts.
 - Customer users and orders are stored per tenant. Shared phone inventory is reserved atomically with tenant-specific order history, preventing cross-tenant double assignment.
 - Provider OTPs are routed to the bot owning the active order. The code is delivered privately to the order owner; the channel receives only a masked-number alert.
-- The existing Mini App now has a customer workspace for adding a bot and verifying its OTP channel.
+- The existing Mini App now has a dedicated My Bots tab while retaining the current catalog, inventory and sessions views.
+- The platform owner has a tenant-bot overview on the existing admin dashboard.
+- The customer bot polling runtime restores after process restarts using encrypted credentials and per-bot update offsets.
+- The legacy main-bot OTP channel, when configured, receives a masked-number alert only; actual OTP values are not posted to the channel.
 - Existing administrator APIs remain protected by the platform administrator check.
 - A migration keeps old inventory records and leaves their tenant assignment unset.
 
