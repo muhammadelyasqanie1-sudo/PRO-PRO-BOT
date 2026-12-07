@@ -215,10 +215,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
 }
 
 
-async fn admin_metrics(
-    State(app): State<SharedApp>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
+async fn admin_metrics(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
     if let Err(error) = require_admin(&app, &headers).await {
         return error;
     }

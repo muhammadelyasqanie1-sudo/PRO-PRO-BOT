@@ -22,31 +22,47 @@ pub async fn track_request(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
     let request_id = format!(
         "req-{}-{}",
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis(),
         SEQUENCE.fetch_add(1, Ordering::Relaxed)
     );
     let started = std::time::Instant::now();
     let mut response = next.run(request).await;
     let elapsed = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
     let status = response.status().as_u16();
+
     REQUESTS.fetch_add(1, Ordering::Relaxed);
     DURATION_MS.fetch_add(elapsed, Ordering::Relaxed);
-    if status >= 500 { ERRORS.fetch_add(1, Ordering::Relaxed); }
-    if status == 429 { RATE_LIMITED.fetch_add(1, Ordering::Relaxed); }
+    if status >= 500 {
+        ERRORS.fetch_add(1, Ordering::Relaxed);
+    }
+    if status == 429 {
+        RATE_LIMITED.fetch_add(1, Ordering::Relaxed);
+    }
     if let Ok(value) = HeaderValue::from_str(&request_id) {
         response.headers_mut().insert("x-request-id", value);
     }
     log::info!(
         "http_request request_id={} method={} path={} status={} duration_ms={}",
-        request_id, method, path, status, elapsed
+        request_id,
+        method,
+        path,
+        status,
+        elapsed
     );
     response
 }
 
 pub fn record_rate_limited(user_id: i64) {
-    let mut users = ABUSERS.lock().unwrap_or_else(|e| e.into_inner());
+    let mut users = ABUSERS.lock().unwrap_or_else(|error| error.into_inner());
     if users.len() >= 10_000 && !users.contains_key(&user_id) {
-        if let Some(oldest) = users.iter().min_by_key(|(_, count)| *count).map(|(id, _)| *id) {
+        if let Some(oldest) = users
+            .iter()
+            .min_by_key(|(_, count)| *count)
+            .map(|(id, _)| *id)
+        {
             users.remove(&oldest);
         }
     }
@@ -54,10 +70,15 @@ pub fn record_rate_limited(user_id: i64) {
 }
 
 pub fn snapshot() -> Value {
-    let mut top: Vec<(i64, u64)> = ABUSERS.lock().unwrap_or_else(|e| e.into_inner())
-        .iter().map(|(id, count)| (*id, *count)).collect();
-    top.sort_by(|a, b| b.1.cmp(&a.1));
+    let mut top: Vec<(i64, u64)> = ABUSERS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .iter()
+        .map(|(id, count)| (*id, *count))
+        .collect();
+    top.sort_by(|left, right| right.1.cmp(&left.1));
     top.truncate(10);
+
     json!({
         "ok": true,
         "http": {
@@ -84,6 +105,11 @@ mod tests {
         record_rate_limited(9_876_543);
         let value = snapshot();
         assert!(value["ok"].as_bool().unwrap_or(false));
-        assert!(value["rate_limit_abuse"]["tracked_users"].as_u64().unwrap_or(0) >= 1);
+        assert!(
+            value["rate_limit_abuse"]["tracked_users"]
+                .as_u64()
+                .unwrap_or(0)
+                >= 1
+        );
     }
 }
