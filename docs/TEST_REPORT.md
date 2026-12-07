@@ -31,7 +31,7 @@
 | `/health` و `/ready` | PASS | HTTP 200 |
 | ادامهٔ offset آپدیت‌ها پس از ری‌استارت | PASS | لاگ `Resuming Telegram updates from offset …` |
 | بکاپ خودکار | PASS | لاگ `Database backup written to /data/backups/…` |
-| Restore Drill روی دیتابیس موقت | ADDED — CI pending | تست جدید snapshot را به فایل دیتابیس مستقل کپی می‌کند، integrity و داده‌های نمونه را می‌سنجد و مستقل‌بودن staging را بررسی می‌کند |
+| Restore Drill روی دیتابیس موقت | PASS — CI 47863047286 (cargo test) | | تست جدید snapshot را به فایل دیتابیس مستقل کپی می‌کند، integrity و داده‌های نمونه را می‌سنجد و مستقل‌بودن staging را بررسی می‌کند |
 | Restore واقعی در Railway staging | BLOCKED / NOT RUN | پروژه فعلاً فقط environment به نام `production` دارد؛ برای جلوگیری از هرگونه ریسک روی داده‌های زنده، restore روی volume تولیدی اجرا نشده است |
 | `/start`, دکمه‌ها, Callbackها در تلگرام واقعی | BLOCKED | اکانت ادمین/چت واقعی در این محیط نیست |
 | باز شدن Mini App داخل تلگرام و نمایش روی گوشی | BLOCKED | نیاز به کلاینت تلگرام واقعی |
