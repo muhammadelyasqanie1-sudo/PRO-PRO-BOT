@@ -384,76 +384,90 @@ pub struct Db {
 
 pub type SharedDb = Arc<Db>;
 
-/// True when `table` already has `column`. A failed probe assumes the column
-/// exists so a migration never tries to add it twice.
-fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
-    conn.prepare(&format!("PRAGMA table_info({table})"))
-        .and_then(|mut st| {
-            let cols = st.query_map([], |r| r.get::<_, String>(1))?;
-            for c in cols {
-                if c? == column {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        })
-        .unwrap_or(true)
+/// Check whether a legacy table already contains a column. Introspection
+/// failures must abort startup rather than silently skip a required migration.
+fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let mut statement = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))?;
+    let columns = statement
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))?;
+    for result in columns {
+        if result.map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let conn = Connection::open(path).map_err(|e| e.to_string())?;
+        let mut conn = Connection::open(path).map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
-        // Migration for databases created before Buy Coin existed.
-        if !column_exists(&conn, "users", "points") {
-            let _ = conn.execute(
+
+        // All in-place upgrades and the version stamp are one transaction.
+        // If any probe or statement fails, SQLite rolls the migration back and
+        // the caller refuses to start against a partially upgraded database.
+        let tx = conn.transaction().map_err(|e| format!("Cannot begin database migration: {e}"))?;
+
+        if !column_exists(&tx, "users", "points")? {
+            tx.execute(
                 "ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0",
                 [],
-            );
+            )
+            .map_err(|e| format!("Cannot migrate users.points: {e}"))?;
         }
-        // Migration: retain legacy stock while tracking tenant-owned assignments.
-        if !column_exists(&conn, "phone_numbers", "assigned_tenant_id") {
-            let _ = conn.execute(
+        if !column_exists(&tx, "phone_numbers", "assigned_tenant_id")? {
+            tx.execute(
                 "ALTER TABLE phone_numbers ADD COLUMN assigned_tenant_id INTEGER",
                 [],
-            );
+            )
+            .map_err(|e| format!("Cannot migrate phone_numbers.assigned_tenant_id: {e}"))?;
         }
-        let _ = conn.execute(
+        tx.execute(
             "CREATE INDEX IF NOT EXISTS idx_phone_numbers_tenant_assignment ON phone_numbers(assigned_tenant_id, status)",
             [],
-        );
-        // Migration for databases created before assigned numbers expired.
-        if !column_exists(&conn, "phone_numbers", "assigned_at") {
-            let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", []);
+        )
+        .map_err(|e| format!("Cannot create tenant assignment index: {e}"))?;
+
+        if !column_exists(&tx, "phone_numbers", "assigned_at")? {
+            tx.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", [])
+                .map_err(|e| format!("Cannot migrate phone_numbers.assigned_at: {e}"))?;
         }
-        let _ = conn.execute(
+        tx.execute(
             "CREATE INDEX IF NOT EXISTS idx_phone_numbers_assigned \
              ON phone_numbers(status, assigned_at)",
             [],
-        );
-        let _ = conn.execute(
+        )
+        .map_err(|e| format!("Cannot create assignment timestamp index: {e}"))?;
+        tx.execute(
             "UPDATE phone_numbers SET service='Other Services' WHERE lower(service)='any service'",
             [],
-        );
-        // Record the schema level this build expects. Older databases are
-        // upgraded in place above and then stamped with the current version.
-        let version = conn
+        )
+        .map_err(|e| format!("Cannot normalize legacy service names: {e}"))?;
+
+        let version: i64 = tx
             .query_row(
                 "SELECT COALESCE(MAX(version), 0) FROM schema_version",
                 [],
-                |r| r.get::<_, i64>(0),
+                |row| row.get::<_, i64>(0),
             )
-            .unwrap_or(0);
+            .map_err(|e| format!("Cannot read database schema version: {e}"))?;
         if version < Db::SCHEMA_VERSION {
-            let _ = conn.execute(
+            tx.execute(
                 "INSERT OR REPLACE INTO schema_version(version, applied_at) VALUES(?, ?)",
                 params![Db::SCHEMA_VERSION, now_iso()],
-            );
+            )
+            .map_err(|e| format!("Cannot record database schema version: {e}"))?;
             log::info!(
                 "Database schema upgraded {version} -> {}",
                 Db::SCHEMA_VERSION
             );
         }
+
+        tx.commit()
+            .map_err(|e| format!("Cannot commit database migration: {e}"))?;
         Ok(Db {
             conn: Mutex::new(conn),
         })
