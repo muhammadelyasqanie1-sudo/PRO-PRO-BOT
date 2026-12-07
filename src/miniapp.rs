@@ -708,7 +708,7 @@ async fn request_number(
         }
     }
     app.request_times.lock().unwrap_or_else(|e| e.into_inner()).insert(uid, Instant::now());
-    let assigned = match app.db.assign_phone_numbers_idempotent(uid, &canonical_service, &country, key, &request_hash, 2) {
+    let assigned = match app.db.assign_phone_numbers_idempotent(uid, "miniapp_number", &canonical_service, &country, key, &request_hash, 2) {
         Ok(rows) => rows,
         Err(error) => return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error})),
     };
