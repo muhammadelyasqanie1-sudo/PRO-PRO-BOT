@@ -40,11 +40,18 @@ async fn main() {
         }
     };
     match db.integrity_check() {
-        Ok(verdict) => log::info!(
+        Ok(verdict) if verdict.trim().eq_ignore_ascii_case("ok") => log::info!(
             "Database integrity check: {verdict} (schema v{})",
             db.schema_version()
         ),
-        Err(error) => log::error!("Database integrity check failed: {error}"),
+        Ok(verdict) => {
+            log::error!("Database integrity check returned a failure: {verdict}");
+            std::process::exit(1);
+        }
+        Err(error) => {
+            log::error!("Database integrity check failed: {error}");
+            std::process::exit(1);
+        }
     }
     log::info!(
         "Database rows: users={} numbers={} otp={} settings={} admins={} audit={} sessions={}",
