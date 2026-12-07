@@ -213,7 +213,9 @@ fn tenant_menu_markup(menu: &Value, menu_id: &str) -> Value {
             if !button.get("enabled").and_then(Value::as_bool).unwrap_or(true) {
                 continue;
             }
-            let label = button.get("label_en").and_then(Value::as_str)
+            let label = button
+                .get("label_en")
+                .and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
                 .or_else(|| button.get("label_dr").and_then(Value::as_str))
                 .unwrap_or("Open");
@@ -224,8 +226,12 @@ fn tenant_menu_markup(menu: &Value, menu_id: &str) -> Value {
                 "get_numbers" => json!({"text": label, "callback_data": "tn:get"}),
                 "help" => json!({"text": label, "callback_data": "tn:help"}),
                 "orders" => json!({"text": label, "callback_data": "tn:orders"}),
-                "submenu" => json!({"text": label, "callback_data": format!("tn:m:{value}")}),
-                "text" => json!({"text": label, "callback_data": format!("tn:t:{menu_id}:{index}")}),
+                "submenu" => {
+                    json!({"text": label, "callback_data": format!("tn:m:{value}")})
+                }
+                "text" => {
+                    json!({"text": label, "callback_data": format!("tn:t:{menu_id}:{index}")})
+                }
                 _ => continue,
             };
             rows.push(vec![item]);
@@ -244,9 +250,11 @@ async fn send_tenant_menu(
 ) {
     let config = app.db.tenant_menu_for_bot(bot_record_id);
     let menus = config.get("menus").and_then(Value::as_array);
-    let Some(menu) = menus.and_then(|items| items.iter().find(|item| {
-        item.get("id").and_then(Value::as_str) == Some(menu_id)
-    })) else {
+    let Some(menu) = menus.and_then(|items| {
+        items
+            .iter()
+            .find(|item| item.get("id").and_then(Value::as_str) == Some(menu_id))
+    }) else {
         let _ = bot
             .send_message(&json!(chat_id), "This menu is no longer available.", None)
             .await;
