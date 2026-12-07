@@ -15,8 +15,9 @@ This runbook is for a dedicated test tenant only. Do not use a personal number, 
 1. Connect the test bot through Mini App → My bots.
 2. Create a private test channel and add that bot as an administrator with post permission.
 3. Connect the channel in Mini App.
-4. Send /start to the customer bot and confirm its welcome text and both configured buttons.
-5. Change the welcome text and button labels in the Mini App, save, then send /start again. Confirm the new labels appear and the callbacks still invoke the fixed server-side actions.
+4. Send /start to the customer bot and confirm its welcome text and configured main menu.
+5. In Mini App → My bots, add and edit menus/submenus; add, remove, reorder, enable/disable buttons; set English/Dari labels; and test the safe actions (get numbers, help, orders, submenu, custom text, HTTPS link).
+6. Save, send /start again, and confirm the customer bot renders the saved menu tree and each action works. Confirm /orders only shows the requesting user's own tenant orders.
 6. Confirm a second tenant cannot see or edit this tenant's bot or menu.
 
 ## B. Number reservation and concurrency
