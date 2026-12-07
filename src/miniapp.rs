@@ -197,13 +197,10 @@ async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
 }
 
 async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
-    match telegram_user(&app, &headers).await {
+    match telegram_identity(&app, &headers).await {
         Ok(session) => {
             let mut user = session_json(&session.row);
-            user["is_admin"] = json!(
-                session.auth.get("id").and_then(|v| v.as_i64()) == Some(app.settings.owner_id)
-                    || app.is_admin(session.row.id)
-            );
+            user["is_admin"] = json!(app.is_admin(session.row.id));
             json_response(StatusCode::OK, json!({"ok": true, "user": user}))
         }
         Err(error) => error,
