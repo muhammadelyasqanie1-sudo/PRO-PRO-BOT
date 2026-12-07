@@ -11,6 +11,10 @@ use crate::ui::html_escape;
 const MAX_ACTIVE_ORDERS_PER_USER: i64 = 2;
 
 pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
+    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+        return;
+    }
+    let telegram_bot_id = bot.id;
     let inserted = app
         .tenant_bots_running
         .lock()
@@ -49,14 +53,23 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .remove(&bot_record_id);
-        app.db.set_tenant_bot_status(bot_record_id, "error");
+        app.tenant_bot_clients
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&telegram_bot_id);
+        if !matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+            app.db.set_tenant_bot_status(bot_record_id, "error");
+        }
     });
 }
 
 async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     let mut offset = app.db.tenant_bot_update_offset(bot_record_id);
     let mut runtime_confirmed = false;
-    loop {
+    'polling: loop {
+        if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+            break;
+        }
         match bot.get_updates(offset).await {
             Ok(updates) => {
                 if !runtime_confirmed {
@@ -65,6 +78,9 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                     runtime_confirmed = true;
                 }
                 for update in updates {
+                    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+                        break 'polling;
+                    }
                     if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
                         offset = update_id.saturating_add(1);
                     }
@@ -91,6 +107,9 @@ async fn handle_update(
     tenant_id: i64,
     update: Value,
 ) {
+    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+        return;
+    }
     if let Some(query) = update.get("callback_query") {
         let Some(from) = query.get("from") else {
             return;
