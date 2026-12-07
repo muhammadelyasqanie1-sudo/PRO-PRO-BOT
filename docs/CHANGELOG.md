@@ -1,52 +1,44 @@
 # CHANGELOG — PRO PRO BOT
 
-## Unreleased
+## Unreleased — 2026-12-07
 
-### Mini App برای کاربران (نه فقط ادمین)
-- احراز هویت به دو لایه تقسیم شد: `telegram_user` (هویت + مسدودی + تعمیر) و `require_admin` (نقش). همهٔ `/api/admin/*` فقط از مسیر دوم عبور می‌کنند.
-- کاربر عادی حالا `GET /api/me`, `GET /api/catalog`, `GET /api/sessions`, `POST /api/number` را دارد.
-- `POST /api/number/release` اضافه شد تا کاربر شمارهٔ خودش را آزاد کند.
-- در رابط وب: انتخاب کشور از فهرست برای دریافت شماره، دکمهٔ آزادسازی روی هر شماره، مخفی شدن تب «نمای کلی» برای غیرادمین و شروع از «موجودی».
-- دکمهٔ «📱 MINI APP» به منوی اصلی ربات اضافه شد (با ارتقای چیدمان ذخیره‌شدهٔ نصب‌های موجود).
-- `/app` دیگر فقط برای ادمین نیست.
+### معماری و سخت‌سازی پایه
+- افزودن `docs/ARCHITECTURE.md` و همسان‌سازی نقشه فنی/وضعیت پروژه با معماری واقعی Rust، Axum، Telegram polling و SQLite مشترک.
+- Migrationهای ستونی و ثبت schema version در یک transaction واحد اجرا می‌شوند؛ خطاهای introspection/DDL/update دیگر نادیده گرفته نمی‌شوند و migration ناقص rollback می‌شود.
+- DB با schema version جدیدتر از binary رد می‌شود؛ SQLite quick_check غیر از `ok` باعث توقف fail-closed سرویس می‌شود.
+- حفظ اجباری منوهای built-in در `buttons::replace_layout`؛ payloadی که یک منوی داخلی را حذف کند قبل از تغییر DB یا state حافظه رد می‌شود.
+- اعتبارسنجی HMAC مربوط به Telegram Mini App از `Mac::verify_slice` برای مقایسهٔ constant-time استفاده می‌کند.
+- callback targetهای دکمه در برابر registry واقعی ربات اعتبارسنجی می‌شوند؛ callback ناشناخته ذخیره نمی‌شود.
+- تغییر نقش owner/admin از Mini App و ویرایشگر تلگرام فقط برای مالک مجاز است.
+- تست‌های regression برای rollback migration، نسخهٔ دیتابیس آینده، جلوگیری از حذف منوی داخلی، callback نامعتبر، کنترل نقش و hash hex با حروف بزرگ افزوده شد.
 
-### ویرایشگر دکمه‌ها و منوها در Mini App
-- `GET|POST /api/admin/buttons`: خواندن و ذخیرهٔ کامل چیدمان `button_layout_v1` از Mini App.
-- تب «دکمه‌ها» برای ادمین: انتخاب منو، تغییر عنوان EN/دری، نوع کیبورد (inline/reply)، والد (زیرمنو)، افزودن/حذف منو، افزودن/حذف دکمه، تغییر عنوان‌ها، ایموجی، action و مقدار، جابه‌جایی بالا/پایین و فعال/غیرفعال کردن.
-- اعتبارسنجی سمت سرور در `buttons::replace_layout`: شناسهٔ منو و کلید یکتا، action مجاز (`callback|text|url|webapp|copy`)، callback بدون فاصله تا ۶۴ کاراکتر، لینک فقط https یا `{placeholder}`، جلوگیری از حلقهٔ والد و بازنویسی `builtin` توسط کلاینت؛ ذخیرهٔ نامعتبر چیزی را تغییر نمی‌دهد و در audit log ثبت می‌شود.
-- سقف بدنهٔ درخواست به ۲۵۶KB افزایش یافت تا کل چیدمان جا شود.
+### Idempotency و پردازش امن retry
+- افزودن جدول‌های `operation_idempotency` و `telegram_update_cursors`.
+- جلوگیری از تخصیص تکراری شماره، انتقال دوبارهٔ امتیاز و پردازش دوبارهٔ Telegram update پس از retry یا restart.
+- نتیجهٔ درخواست با همان idempotency key و hash بازگردانده می‌شود؛ استفاده از key برای payload متفاوت رد می‌شود.
 
-### کنترل ارسال همگانی از Mini App
-- `GET /api/admin/broadcast` وضعیت زنده (status، sent/blocked/failed، تعداد باقی‌مانده).
-- `POST /api/admin/broadcast` با `action`: `pause` | `resume` | `discard`؛ هر سه در audit log ثبت می‌شوند.
+### حفظ و همسان‌سازی تغییرات هم‌زمان main
+- حفظ ردیابی ساختاریافتهٔ Telegram update با `update_id` و نوع update، بدون ثبت payload خصوصی.
+- نشست‌های ربات مرکزی فقط تخصیص‌های غیر tenant را نمایش می‌دهند.
+- در شکست موقت مسیر OTP یک tenant، dedupe marker پاک و پاسخ 503 داده می‌شود تا provider بتواند رویداد را مجدداً ارسال کند.
+- API `GET /api/bots/orders` تاریخچهٔ سفارش‌ها را فقط برای مالک همان tenant فراهم می‌کند؛ شماره‌ها mask و متن/کد OTP حذف می‌شوند.
+- رابط Mini App دارای بخش اتصال ربات مشتری، اتصال کانال OTP و تاریخچهٔ سفارش مشتری شده است؛ اتصال کانال دسترسی bot و اجازهٔ post را بررسی می‌کند.
+- `tests/tenant_storage.rs` تست جداسازی سفارش‌ها و retry OTP را پوشش می‌دهد.
 
-### پاک‌سازی قابلیت‌های نمایشی
-- دکمه‌های `menu_2fa` (CHECKER) و `menu_withdraw` (WITHDRAW) دیگر رندر نمی‌شوند؛ در ویرایشگر دکمه ⚪ غیرفعال می‌مانند و کالبک قدیمی پیام صادقانه می‌دهد.
+### صف پایدار کارها و broadcast
+- افزودن/حفظ `background_jobs` و worker درون‌پردازشی با claim اتمیک، lease renewal، retry budget، backoff و progress.
+- ایجاد broadcast و queue record در یک transaction اتمیک انجام می‌شود؛ lease منقضی‌شده پس از restart قابل بازیابی است.
+- وضعیت صف و progress در پنل مدیریت و Mini App نمایش داده می‌شود.
+- تست‌های صف برای claim هم‌زمان، lease recovery، retry limit و atomic enqueue اضافه شده‌اند.
 
-### محدودیت نرخ پیام‌ها و دستورات
-- هر کاربر عادی حداکثر ۲۰ پیام/دستور در هر ۱۰ ثانیه: پیام‌های اضافی نادیده گرفته می‌شوند تا نتوان با ارسال پشت‌سرهم `/start` یا متن آزاد ربات را غرق کرد. ادمین‌ها سقف بالاتری (۳۰۰/۱۰s) دارند.
-- فقط یک هشدار «⏳ پیام‌های زیاد…» در هر پنجره فرستاده می‌شود، نه یک پاسخ برای هر پیام رد‌شده.
+### نتیجهٔ بررسی CI برای کد ادغام‌شده
+- GitHub Actions CI: شاخهٔ ترکیبی فعلی 75 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47883407952`؛ کد `cc436fd1`). main مبنا 62 تست موفق داشته است.
+- GitHub Actions Security: gitleaks و cargo audit روی شاخهٔ ترکیبی فعلی موفق (run `47883407905`).
+- تست زنده Telegram Android/Desktop، provider OTP و Production در این مرحله انجام نشده است.
 
-### محدودیت نرخ کالبک‌ها
-- هر کاربر عادی حداکثر ۲۰ کلیک inline در هر ۵ ثانیه: کلیک‌های اضافی نادیده گرفته می‌شوند تا نگه‌داشتن یک دکمه، ربات را با ویرایش پیام و درخواست‌های Bot API غرق نکند.
-- فقط یک هشدار (alert) در هر پنجره فرستاده می‌شود، نه یک پاسخ برای هر کلیک رد‌شده؛ ادمین‌ها سقف بالاتری (۳۰۰/۵s) دارند چون در پنل سریع بین صفحه‌ها جابه‌جا می‌شوند.
 
-### امنیت
-- `serde_json` از 1.0.154 به 1.0.157 ارتقا یافت تا دو advisory (RUSTSEC-2026-0649 و RUSTSEC-2026-0650) برطرف شوند؛ `cargo audit` حالا بدون vulnerability است.
-- سقف نرخ ۱۲۰ درخواست/۶۰ ثانیه برای هر کاربر روی Mini App API (پاسخ 429).
-- محدودیت ۶۴KB برای بدنهٔ درخواست‌های Mini App.
-
-### دیتابیس
-- جدول `schema_version` و مهر نسخه (`Db::SCHEMA_VERSION = 3`)، همراه تست ارتقای دیتابیس قدیمی.
-
-### مستندات
-- `docs/PROJECT_STATE.md`، `docs/TECHNICAL_MAP.md`، `docs/CHANGELOG.md`، `docs/TEST_REPORT.md`، `docs/DEPLOY_STATE.md`.
-- اصلاح drift README (اشاره به `ci.yml` به‌جای `tests.yml` ناموجود) و افزودن دسترسی Mini App برای کاربران.
-
-## قبلی (طبق تاریخچهٔ مخزن)
-- `5ca8a68` ارسال همگانی قابل توقف/ادامه با ادامه پس از ری‌استارت.
-- `13236d2` Audit log اقدامات مدیریتی.
-- `cf7ce07` بکاپ خودکار پایگاه‌داده و نگهداری نسخه‌ها.
-- `019b60f` پایداری نشست‌ها، اسلات ارسال همگانی و offset آپدیت‌ها.
-- `20aa859` حذف توکن ربات از پیام‌های خطا.
-- `db8d975` چرخهٔ عمر شماره (TTL، آزادسازی، شمارش اختصاص).
+### Durable background queue (preserved from latest main)
+- `background_jobs` and the in-process `src/main.rs` و `src/db.rs` worker provide atomic claim, lease recovery, retry budget, backoff and progress.
+- Broadcast and queue records are created in one transaction; jobs survive process restart.
+- Queue regression tests in `tests/db.rs` cover concurrent claims, lease recovery, atomic broadcast enqueue, pause/resume/cancel and retry behavior.
+- Combined hardening branch: 75 tests and release build passed in CI run `47883407952`; Security passed in `47883407905`.

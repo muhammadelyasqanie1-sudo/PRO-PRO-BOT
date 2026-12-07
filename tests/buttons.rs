@@ -476,3 +476,324 @@ fn mini_app_editor_saves_a_valid_layout_and_rejects_broken_ones() {
         "GET NUMBER"
     );
 }
+
+#[test]
+fn mini_app_editor_cannot_remove_a_builtin_menu() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("builtins.db")).expect("open db");
+    buttons::init(&db);
+
+    let before = db.get_setting(buttons::SETTING_KEY, "");
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    layout["menus"]
+        .as_array_mut()
+        .expect("menus")
+        .retain(|menu| menu["id"] != "admin_home");
+
+    let error =
+        buttons::replace_layout(&db, &layout).expect_err("built-in admin menu cannot be removed");
+    assert!(
+        error.contains("Built-in menu admin_home cannot be deleted."),
+        "{error}"
+    );
+    assert_eq!(
+        db.get_setting(buttons::SETTING_KEY, ""),
+        before,
+        "rejected layout must not change persisted settings"
+    );
+    assert!(
+        buttons::find_menu("admin_home").is_some(),
+        "rejected layout must not change the in-memory layout"
+    );
+}
+
+#[test]
+fn reply_menus_reject_non_text_actions_without_changing_the_layout() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("reply-actions.db")).expect("open db");
+    buttons::init(&db);
+
+    let before_db = db.get_setting(buttons::SETTING_KEY, "");
+    let before_layout = buttons::snapshot();
+
+    let error = buttons::try_mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        main.kind = "reply".into();
+        main.buttons[0].action = "callback".into();
+        main.buttons[0].value = "adm:home".into();
+    })
+    .expect_err("reply keyboard cannot execute callback actions");
+
+    assert!(
+        error.contains("Reply menu main can only contain text/menu actions"),
+        "{error}"
+    );
+    assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
+    let after_layout = buttons::snapshot();
+    let main = after_layout
+        .menus
+        .iter()
+        .find(|menu| menu.id == "main")
+        .expect("main menu remains");
+    assert_eq!(main.kind, "inline");
+    assert_eq!(
+        serde_json::to_value(after_layout).unwrap(),
+        serde_json::to_value(before_layout).unwrap()
+    );
+}
+
+#[test]
+fn text_actions_must_resolve_to_a_real_handler_or_menu() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("text-actions.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    let main = layout["menus"]
+        .as_array_mut()
+        .expect("menus")
+        .iter_mut()
+        .find(|menu| menu["id"] == "main")
+        .expect("main menu");
+    main["buttons"][0]["value"] = serde_json::json!("not_a_registered_action");
+
+    let error = buttons::replace_layout(&db, &layout).expect_err("unknown action must be rejected");
+    assert!(error.contains("has no registered text action"), "{error}");
+}
+
+#[test]
+fn callback_text_actions_respect_enabled_admin_and_owner_visibility() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("button-roles.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = buttons::snapshot();
+    let main = layout
+        .menus
+        .iter_mut()
+        .find(|menu| menu.id == "main")
+        .expect("main menu");
+    let button = main
+        .buttons
+        .iter_mut()
+        .find(|button| button.key == "menu_admin")
+        .expect("admin button");
+    assert!(!buttons::actionable(button, false, false));
+    assert!(buttons::actionable(button, true, false));
+
+    button.owner_only = true;
+    assert!(!buttons::actionable(button, true, false));
+    assert!(buttons::actionable(button, true, true));
+
+    button.enabled = false;
+    assert!(!buttons::actionable(button, true, true));
+}
+
+#[test]
+fn reply_text_resolution_respects_admin_and_owner_roles() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("reply-roles.db")).expect("open db");
+    buttons::init(&db);
+
+    buttons::mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        let admin_button = main
+            .buttons
+            .iter_mut()
+            .find(|button| button.key == "menu_admin")
+            .expect("admin button");
+        admin_button.owner_only = true;
+        admin_button.en = "OWNER ONLY TEST ACTION".into();
+        admin_button.dr = "اقدام آزمایشی مالک".into();
+    });
+
+    let admin_label = buttons::find_button("menu_admin")
+        .map(|button| buttons::label(&button, Some("en")))
+        .expect("admin button label");
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, false).is_none(),
+        "an admin without owner role must not resolve an owner-only reply action"
+    );
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, true).is_some(),
+        "the owner may resolve the owner-only reply action"
+    );
+
+    buttons::mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        let admin_button = main
+            .buttons
+            .iter_mut()
+            .find(|button| button.key == "menu_admin")
+            .expect("admin button");
+        admin_button.enabled = false;
+    });
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, true).is_none(),
+        "a disabled reply action must never resolve"
+    );
+}
+
+#[test]
+fn failed_layout_database_write_does_not_update_memory() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("layout-write-failure.db")).expect("open db");
+    buttons::init(&db);
+
+    let before_db = db.get_setting(buttons::SETTING_KEY, "");
+    let before_layout = serde_json::to_value(buttons::snapshot()).expect("layout json");
+    db.raw_exec(
+        "CREATE TRIGGER reject_button_layout_insert
+         BEFORE INSERT ON settings
+         WHEN NEW.key='button_layout_v1'
+         BEGIN
+             SELECT RAISE(ABORT, 'forced layout insert failure');
+         END;",
+    );
+    db.raw_exec(
+        "CREATE TRIGGER reject_button_layout_update
+         BEFORE UPDATE ON settings
+         WHEN OLD.key='button_layout_v1'
+         BEGIN
+             SELECT RAISE(ABORT, 'forced layout update failure');
+         END;",
+    );
+
+    let mut candidate = buttons::snapshot();
+    let main = candidate
+        .menus
+        .iter_mut()
+        .find(|menu| menu.id == "main")
+        .expect("main menu");
+    main.en = "A new title that must not become visible".into();
+    let value = serde_json::to_value(candidate).expect("candidate json");
+
+    let error = buttons::replace_layout(&db, &value)
+        .expect_err("failed durable write must reject layout replacement");
+    assert!(
+        error.contains("Cannot persist setting button_layout_v1"),
+        "{error}"
+    );
+    assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
+    assert_eq!(
+        serde_json::to_value(buttons::snapshot()).expect("layout json after failure"),
+        before_layout,
+        "memory must not change when persistent storage rejects the write"
+    );
+}
+
+#[test]
+fn default_callback_targets_are_registered_and_unknown_targets_are_rejected() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("callback-targets.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("serialize layout");
+    buttons::replace_layout(&db, &layout).expect("all built-in callback targets are registered");
+
+    let menus = layout["menus"].as_array_mut().expect("menus");
+    let main = menus
+        .iter_mut()
+        .find(|menu| menu["id"] == "main")
+        .expect("main menu");
+    main["buttons"]
+        .as_array_mut()
+        .expect("buttons")
+        .push(serde_json::json!({
+            "key": "unknown_callback",
+            "en": "Unknown callback",
+            "dr": "کال‌بک نامعلوم",
+            "action": "callback",
+            "value": "adm:not_a_real_action",
+            "enabled": true,
+            "admin_only": false,
+            "owner_only": false,
+            "full": true
+        }));
+    let error =
+        buttons::replace_layout(&db, &layout).expect_err("unknown callback must be rejected");
+    assert!(error.contains("no registered callback target"), "{error}");
+}
+
+#[test]
+fn non_owner_cannot_change_button_access_roles_through_layout_api() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("button-role-policy.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = serde_json::to_value(buttons::snapshot()).expect("serialize layout");
+    let mut changed = false;
+    for menu in layout["menus"].as_array_mut().expect("menus") {
+        if let Some(buttons) = menu["buttons"].as_array_mut() {
+            if let Some(button) = buttons
+                .iter_mut()
+                .find(|button| button["key"] == "adm_api_keys")
+            {
+                button["owner_only"] = serde_json::json!(false);
+                changed = true;
+                break;
+            }
+        }
+    }
+    assert!(changed, "owner-only API key button must exist");
+
+    let error = buttons::replace_layout_with_role_policy(&db, &layout, false)
+        .expect_err("non-owner must not weaken owner-only role");
+    assert!(error.contains("Only the platform owner"), "{error}");
+    assert!(
+        buttons::find_button("adm_api_keys")
+            .expect("button")
+            .owner_only,
+        "rejected role changes must not alter in-memory layout"
+    );
+
+    buttons::replace_layout_with_role_policy(&db, &layout, true)
+        .expect("owner can change button roles");
+    assert!(
+        !buttons::find_button("adm_api_keys")
+            .expect("button")
+            .owner_only,
+        "owner role change should persist"
+    );
+}
+
+#[test]
+fn non_admin_cannot_open_admin_menus_through_menu_callbacks() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("admin-menu-guard.db")).expect("open db");
+    buttons::init(&db);
+
+    assert!(
+        buttons::menu_view("admin_home", Some("en"), false, false).is_none(),
+        "non-admin users must not open admin menus through bm:open callbacks"
+    );
+    assert!(
+        buttons::menu_view("admin_home", Some("en"), true, false).is_some(),
+        "admins must retain access to the admin menu"
+    );
+    assert!(
+        buttons::menu_view("main", Some("en"), false, false).is_some(),
+        "normal user menus must remain accessible"
+    );
+}

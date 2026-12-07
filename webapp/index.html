@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070a14">
 <meta name="color-scheme" content="dark light">
-<title>NUM BOT · Control</title>
+<title>PRO PRO BOT · Control</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{
@@ -358,6 +358,42 @@ select.input{
 [dir="rtl"] .switch::after{left:auto;right:3px}
 [dir="rtl"] .switch.on::after{transform:translateX(-19px)}
 [dir="rtl"] .hero .value{letter-spacing:0}
+
+/* ---------- desktop layout and keyboard accessibility ---------- */
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+@media (min-width:760px){
+  #app{max-width:960px;padding:24px 28px 18px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .hero{padding:26px 28px}
+  .hero .value{font-size:50px}
+  .section{margin-top:30px}
+  .tabbar{
+    left:50%;right:auto;transform:translateX(-50%);width:calc(100% - 64px);
+    max-width:920px;margin:0;padding:8px;gap:8px
+  }
+  .tab{
+    flex-direction:row;justify-content:center;min-height:48px;
+    padding:10px 14px;gap:8px;font-size:12px
+  }
+}
+@media (min-width:1100px){
+  #app{max-width:1120px}
+  .tabbar{max-width:1080px}
+}
+@media (max-width:380px){
+  #app{padding:12px 12px 10px}
+  .hero{padding:17px 16px}
+  .hero .value{font-size:36px}
+  .grid{gap:8px}
+  .metric{padding:12px}
+  .metric .v{font-size:24px}
+}
+@media (hover:hover) and (pointer:fine){
+  .card,.metric{transition:transform .18s var(--ease),border-color .18s var(--ease)}
+  .card:hover,.metric:hover{transform:translateY(-2px);border-color:var(--line-2)}
+  .btn:hover:not([disabled]){transform:translateY(-1px);filter:brightness(1.05)}
+}
 </style>
 </head>
 <body>
