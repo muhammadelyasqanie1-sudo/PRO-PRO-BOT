@@ -201,6 +201,7 @@ async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoRespon
         Ok(session) => {
             let mut user = session_json(&session.row);
             user["is_admin"] = json!(app.is_admin(session.row.id));
+            user["is_owner"] = json!(session.row.id == app.settings.owner_id);
             json_response(StatusCode::OK, json!({"ok": true, "user": user}))
         }
         Err(error) => error,
