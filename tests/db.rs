@@ -353,3 +353,55 @@ fn concurrent_duplicate_user_creation_rewards_referral_only_once() {
         1
     );
 }
+
+#[test]
+fn miniapp_number_allocation_replays_the_original_result() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111222"));
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111333"));
+
+    let first = db.assign_phone_numbers_idempotent(
+        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        "whatsapp|afghanistan|2", 2
+    ).expect("first allocation");
+    assert_eq!(first.len(), 2);
+    assert_eq!(db.assigned_count(), 2);
+
+    let replay = db.assign_phone_numbers_idempotent(
+        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        "whatsapp|afghanistan|2", 2
+    ).expect("idempotent replay");
+    assert_eq!(replay, first, "retry must return the exact original assignment");
+    assert_eq!(db.assigned_count(), 2, "retry must not allocate additional numbers");
+
+    assert!(db.assign_phone_numbers_idempotent(
+        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        "telegram|afghanistan|2", 2
+    ).is_err(), "reusing a key for a different payload must be rejected");
+}
+
+#[test]
+fn tenant_number_allocation_is_idempotent_per_bot_update() {
+    let (_dir, db) = temp_db();
+    db.touch_user(88, "Tenant owner", "owner", None);
+    let _bot = db.register_tenant_bot(88, "Tenant owner", 90001, "tenant_test_bot", "encrypted-token")
+        .expect("register tenant bot");
+    let tenant_id = db.tenant_id_for_owner(88).expect("tenant");
+
+    assert!(db.add_phone_number("Telegram", "Afghanistan", "+93700111444"));
+    let first = db.assign_tenant_number_idempotent(
+        99, tenant_id, "Telegram", "Afghanistan", "bot:90001:update:123",
+        "telegram|afghanistan"
+    ).expect("first tenant allocation").expect("number assigned");
+    let replay = db.assign_tenant_number_idempotent(
+        99, tenant_id, "Telegram", "Afghanistan", "bot:90001:update:123",
+        "telegram|afghanistan"
+    ).expect("tenant replay").expect("cached number");
+    assert_eq!(replay, first);
+    assert_eq!(db.assigned_count(), 1);
+    assert_eq!(db.tenant_active_order_count(tenant_id, 99), 1);
+    assert!(db.assign_tenant_number_idempotent(
+        99, tenant_id, "Other", "Afghanistan", "bot:90001:update:123",
+        "other|afghanistan"
+    ).is_err());
+}
