@@ -858,11 +858,19 @@ impl Db {
             .to_rfc3339_opts(SecondsFormat::Secs, false);
         let mut conn = self.lock();
         let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "UPDATE background_jobs
+             SET status='failed', last_error='Worker lease expired after maximum attempts',
+                 locked_at=NULL, worker_id=NULL, finished_at=?, updated_at=?
+             WHERE status='running' AND attempts>=max_attempts AND locked_at IS NOT NULL AND locked_at<=?",
+            params![now, now, stale_before],
+        )
+        .map_err(|e| e.to_string())?;
         let id: Option<i64> = tx
             .query_row(
                 "SELECT id FROM background_jobs
                  WHERE (status='queued' AND available_at<=?)
-                    OR (status='running' AND locked_at IS NOT NULL AND locked_at<=?)
+                    OR (status='running' AND attempts<max_attempts AND locked_at IS NOT NULL AND locked_at<=?)
                  ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END, id
                  LIMIT 1",
                 params![now, stale_before],
@@ -880,7 +888,7 @@ impl Db {
                  SET status='running', attempts=attempts+1, locked_at=?, worker_id=?, updated_at=?
                  WHERE id=? AND (
                     (status='queued' AND available_at<=?)
-                    OR (status='running' AND locked_at IS NOT NULL AND locked_at<=?)
+                    OR (status='running' AND attempts<max_attempts AND locked_at IS NOT NULL AND locked_at<=?)
                  )",
                 params![now, worker_id, now, id, now, stale_before],
             )
