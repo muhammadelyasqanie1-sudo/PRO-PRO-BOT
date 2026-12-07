@@ -628,6 +628,9 @@ fn background_jobs_are_idempotently_enqueued_and_claimed_once() {
         .enqueue_background_job("broadcast", "broadcast-key-0001", r#"{"src_chat":1}"#, 4)
         .expect("idempotent enqueue");
     assert_eq!(first, duplicate);
+    assert!(db
+        .enqueue_background_job("broadcast", "broadcast-key-0001", r#"{"src_chat":2}"#, 4)
+        .is_err());
 
     let claimed = db
         .claim_next_background_job("worker-a", 30)
