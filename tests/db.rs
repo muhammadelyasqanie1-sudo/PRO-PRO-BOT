@@ -372,3 +372,21 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
         .expect("legacy number must remain");
     assert_eq!(number, "+12025550123");
 }
+
+#[test]
+fn refuses_to_open_a_database_from_a_newer_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("future-schema.sqlite");
+    {
+        let db = Db::open(&path).expect("open current database");
+        db.raw_exec(
+            "INSERT OR REPLACE INTO schema_version(version,applied_at) VALUES(999,'future')",
+        );
+    }
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("older binary must not open a newer schema"),
+    };
+    assert!(error.contains("newer than this binary supports"), "{error}");
+}
+
