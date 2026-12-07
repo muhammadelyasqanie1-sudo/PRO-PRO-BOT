@@ -2018,12 +2018,7 @@ fn normalize(text: &str) -> String {
 }
 
 /// Resolve a reply-keyboard label to the button that owns it.
-pub fn resolve_text(
-    text: &str,
-    lang: Option<&str>,
-    admin: bool,
-    owner: bool,
-) -> Option<Button> {
+pub fn resolve_text(text: &str, lang: Option<&str>, admin: bool, owner: bool) -> Option<Button> {
     let needle = normalize(text);
     if needle.is_empty() {
         return None;
