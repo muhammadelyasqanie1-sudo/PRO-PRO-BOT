@@ -26,8 +26,8 @@ const STRINGS: &[Entry] = &[
     ("lang_changed", "✅ Language updated.", "✅ زبان تغییر کرد."),
     (
         "welcome",
-        "🛡  <b>WELCOME TO NUM BOT, {name}!</b>\n<i>Numbers &amp; OTP · delivered in seconds</i>\n━━━━━━━━━━━━━━━━━━\n⚡  Fast delivery\n🔒  Secure numbers\n🔄  Change anytime\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n💠  <i>Choose an option below to begin:</i>",
-        "🛡  <b>به نوم بات خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های امن\n🔄  تغییر در هر زمان\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n💠  <i>یک گزینه از منوی زیر انتخاب کنید:</i>",
+        "🛡  <b>WELCOME TO PRO PRO BOT, {name}!</b>\n<i>Numbers &amp; OTP · delivered in seconds</i>\n━━━━━━━━━━━━━━━━━━\n⚡  Fast delivery\n🔒  Secure numbers\n🔄  Change anytime\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n💠  <i>Choose an option below to begin:</i>",
+        "🛡  <b>به PRO PRO BOT خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های امن\n🔄  تغییر در هر زمان\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n💠  <i>یک گزینه از منوی زیر انتخاب کنید:</i>",
     ),
     ("menu_profile", "👤 PROFILE", "👤 پروفایل"),
     ("menu_invite", "🎁 Refer", "🎁 دعوت دوستان"),
