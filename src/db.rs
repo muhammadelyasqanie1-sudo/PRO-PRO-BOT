@@ -1745,6 +1745,7 @@ impl Db {
                 return Err(format!("Menu {id} can contain at most 20 buttons."));
             }
             let mut clean_buttons = Vec::new();
+            let mut button_ids = std::collections::HashSet::new();
             for button in buttons {
                 let button_id = button.get("id").and_then(Value::as_str).unwrap_or("");
                 let label_en = clean(button.get("label_en").and_then(Value::as_str).unwrap_or(""), 48);
@@ -1752,7 +1753,7 @@ impl Db {
                 let action = button.get("action").and_then(Value::as_str).unwrap_or("");
                 let value = clean(button.get("value").and_then(Value::as_str).unwrap_or(""), 400);
                 let enabled = button.get("enabled").and_then(Value::as_bool).unwrap_or(true);
-                if button_id.is_empty() || button_id.len() > 24 || !button_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+                if button_id.is_empty() || button_id.len() > 24 || !button_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') || !button_ids.insert(button_id.to_string()) {
                     return Err("Button IDs must use letters, numbers, _ or - (max 24 characters).".into());
                 }
                 if label_en.is_empty() && label_dr.is_empty() {
@@ -1764,7 +1765,7 @@ impl Db {
                 match action {
                     "submenu" if !ids.contains(&value) => return Err(format!("Button {button_id} points to a menu that does not exist.")),
                     "text" if value.is_empty() => return Err(format!("Button {button_id} needs reply text.")),
-                    "url" if !(value.starts_with("https://") || value.starts_with("http://")) || value.len() > 400 => return Err(format!("Button {button_id} needs a valid http(s) URL.")),
+                    "url" if !value.starts_with("https://") || value.len() > 400 => return Err(format!("Button {button_id} needs a secure https URL.")),
                     _ => {}
                 }
                 clean_buttons.push(json!({
