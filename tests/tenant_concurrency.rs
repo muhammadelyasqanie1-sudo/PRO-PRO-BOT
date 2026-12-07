@@ -123,11 +123,16 @@ fn customer_full_menu_tree_is_tenant_owned_and_persisted() {
             }
         ]
     });
-    let saved = db.save_tenant_menu(72001, &menu).expect("save complete menu tree");
+    let saved = db
+        .save_tenant_menu(72001, &menu)
+        .expect("save complete menu tree");
     assert_eq!(saved["welcome_text"], "Welcome to my service");
     assert_eq!(saved["menus"].as_array().unwrap().len(), 2);
     assert_eq!(saved["menus"][0]["buttons"][1]["action"], "submenu");
-    assert_eq!(saved["menus"][1]["buttons"][0]["value"], "Contact support for help");
+    assert_eq!(
+        saved["menus"][1]["buttons"][0]["value"],
+        "Contact support for help"
+    );
     assert_eq!(db.tenant_menu_for_owner(72001), saved);
     assert_eq!(db.tenant_menu_for_owner(72002)["menus"][0]["id"], "main");
 
