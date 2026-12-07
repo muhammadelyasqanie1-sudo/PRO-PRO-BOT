@@ -60,7 +60,8 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
         match bot.get_updates(offset).await {
             Ok(updates) => {
                 if !runtime_confirmed {
-                    app.db.set_tenant_bot_status(bot_record_id, "runtime_running");
+                    app.db
+                        .set_tenant_bot_status(bot_record_id, "runtime_running");
                     runtime_confirmed = true;
                 }
                 for update in updates {
@@ -68,8 +69,7 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                         offset = update_id.saturating_add(1);
                     }
                     handle_update(&app, &bot, bot_record_id, tenant_id, update).await;
-                    app.db
-                        .save_tenant_bot_update_offset(bot_record_id, offset);
+                    app.db.save_tenant_bot_update_offset(bot_record_id, offset);
                 }
             }
             Err(error) => {
@@ -231,10 +231,11 @@ async fn handle_callback(
         return;
     }
 
-    if let Some(number_id) = data.strip_prefix("tn:r:").and_then(|v| v.parse::<i64>().ok()) {
-        let released = app
-            .db
-            .release_tenant_number(number_id, user_id, tenant_id);
+    if let Some(number_id) = data
+        .strip_prefix("tn:r:")
+        .and_then(|v| v.parse::<i64>().ok())
+    {
+        let released = app.db.release_tenant_number(number_id, user_id, tenant_id);
         let reply = if released {
             "✅ Your number was released back to the shared stock."
         } else {
@@ -244,11 +245,18 @@ async fn handle_callback(
         return;
     }
 
-    if let Some(index) = data.strip_prefix("tn:s:").and_then(|v| v.parse::<usize>().ok()) {
+    if let Some(index) = data
+        .strip_prefix("tn:s:")
+        .and_then(|v| v.parse::<usize>().ok())
+    {
         let services = app.db.list_active_services();
         let Some(service) = services.get(index) else {
             let _ = bot
-                .send_message(&json!(chat_id), "That service is no longer available.", None)
+                .send_message(
+                    &json!(chat_id),
+                    "That service is no longer available.",
+                    None,
+                )
                 .await;
             return;
         };
@@ -273,7 +281,11 @@ async fn handle_callback(
         }
         if rows.is_empty() {
             let _ = bot
-                .send_message(&json!(chat_id), "No countries currently have stock for this service.", None)
+                .send_message(
+                    &json!(chat_id),
+                    "No countries currently have stock for this service.",
+                    None,
+                )
                 .await;
             return;
         }
