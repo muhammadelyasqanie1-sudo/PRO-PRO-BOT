@@ -437,11 +437,10 @@ fn available_prefix_counts_are_grouped_and_never_return_phone_numbers() {
 
     assert!(db.available_prefix_counts("12", &active).is_empty());
     assert!(db.available_prefix_counts("120", &[]).is_empty());
-    assert!(
-        db.available_prefix_counts("120", &["Inactive".to_string()])
-            .iter()
-            .all(|(service, _, _)| service == "Inactive")
-    );
+    assert!(db
+        .available_prefix_counts("120", &["Inactive".to_string()])
+        .iter()
+        .all(|(service, _, _)| service == "Inactive"));
 }
 
 #[test]
@@ -479,4 +478,3 @@ fn concurrent_daily_reward_claims_grant_exactly_one_reward() {
     assert!(!claimed);
     assert_eq!(balance, 15);
 }
-
