@@ -546,3 +546,28 @@ fn points_transfer_replay_never_moves_balance_twice() {
         .transfer_points_idempotent(501, 502, 25, "bot:1:update:900", "502:25")
         .is_err());
 }
+
+#[test]
+fn concurrent_daily_claims_award_points_only_once() {
+    let (_dir, db) = temp_db();
+    db.touch_user(700, "Daily user", "daily_user", None);
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..16 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || db.claim_daily_points(700, 15)));
+    }
+    let results: Vec<_> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("daily claim worker"))
+        .collect();
+    assert_eq!(results.iter().filter(|(claimed, _)| *claimed).count(), 1);
+    assert_eq!(db.get_user(700).unwrap().points, 15);
+    assert_eq!(
+        db.points_history(700, 30)
+            .iter()
+            .filter(|entry| entry.reason == "daily_bonus")
+            .count(),
+        1
+    );
+}
