@@ -9,8 +9,6 @@ use crate::api::Tg;
 use crate::app::SharedApp;
 use crate::ui::html_escape;
 
-const MAX_ACTIVE_ORDERS_PER_USER: i64 = 2;
-
 pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     let inserted = app
         .tenant_bots_running
