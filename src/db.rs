@@ -456,6 +456,12 @@ impl Db {
                 |row| row.get::<_, i64>(0),
             )
             .map_err(|e| format!("Cannot read database schema version: {e}"))?;
+        if version > Db::SCHEMA_VERSION {
+            return Err(format!(
+                "Database schema version {version} is newer than this binary supports ({}).",
+                Db::SCHEMA_VERSION
+            ));
+        }
         if version < Db::SCHEMA_VERSION {
             tx.execute(
                 "INSERT OR REPLACE INTO schema_version(version, applied_at) VALUES(?, ?)",
