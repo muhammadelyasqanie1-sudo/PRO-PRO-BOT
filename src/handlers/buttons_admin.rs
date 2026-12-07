@@ -806,7 +806,8 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         let value = ctx.text.trim().to_string();
         if value.is_empty() {
-            ctx.reply("The value cannot be empty. Send a valid value or /cancel.").await;
+            ctx.reply("The value cannot be empty. Send a valid value or /cancel.")
+                .await;
             return;
         }
         match buttons::try_mutate(db, |layout| {
@@ -823,7 +824,10 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             }
             Err(error) => {
                 ctx.reply_markup(
-                    &format!("The action was not saved: {}\nSend a corrected value or /cancel.", crate::ui::html_escape(&error)),
+                    &format!(
+                        "The action was not saved: {}\nSend a corrected value or /cancel.",
+                        crate::ui::html_escape(&error)
+                    ),
                     Some(&json!({"inline_keyboard": [[
                         row("⬅️ Back to button", &format!("bm:btn:{menu_id}:{index}"))
                     ]]})),
@@ -927,8 +931,11 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             }
         });
         if let Err(error) = result {
-            ctx.reply(&format!("Menu title was not saved: {}", crate::ui::html_escape(&error)))
-                .await;
+            ctx.reply(&format!(
+                "Menu title was not saved: {}",
+                crate::ui::html_escape(&error)
+            ))
+            .await;
             return;
         }
         clear_state(ctx);
