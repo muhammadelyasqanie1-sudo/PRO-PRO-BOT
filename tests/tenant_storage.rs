@@ -120,7 +120,6 @@ fn tenant_schema_migrates_existing_shared_inventory_without_losing_rows() {
     db.ping().expect("database remains usable after migration");
 }
 
-
 #[test]
 fn otp_dedupe_marker_can_be_retried_after_delivery_failure() {
     let dir = tempfile::tempdir().expect("temporary directory");
