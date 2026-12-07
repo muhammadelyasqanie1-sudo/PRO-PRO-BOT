@@ -1512,6 +1512,18 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
                 .unwrap_or(true);
         }
     }
+    // The editor submits the whole layout. Refuse a partial layout that
+    // drops any server-owned built-in menu; a malicious or stale client must
+    // not be able to remove core navigation by omitting an item.
+    for builtin in previous.menus.iter().filter(|menu| menu.builtin) {
+        if !layout.menus.iter().any(|menu| menu.id == builtin.id) {
+            return Err(format!(
+                "Built-in menu {} cannot be deleted.",
+                builtin.id
+            ));
+        }
+    }
+
     let mut ids: std::collections::HashSet<String> = std::collections::HashSet::new();
     for menu in &layout.menus {
         if !ids.insert(menu.id.clone()) {
