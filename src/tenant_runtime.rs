@@ -11,7 +11,10 @@ use crate::ui::html_escape;
 const MAX_ACTIVE_ORDERS_PER_USER: i64 = 2;
 
 pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
-    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+    if matches!(
+        app.db.tenant_bot_status(bot_record_id).as_deref(),
+        Some("disabled" | "revoked")
+    ) {
         return;
     }
     let telegram_bot_id = bot.id;
@@ -57,7 +60,10 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
             .lock()
             .unwrap_or_else(|error| error.into_inner())
             .remove(&telegram_bot_id);
-        if !matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+        if !matches!(
+            app.db.tenant_bot_status(bot_record_id).as_deref(),
+            Some("disabled" | "revoked")
+        ) {
             app.db.set_tenant_bot_status(bot_record_id, "error");
         }
     });
@@ -67,7 +73,10 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
     let mut offset = app.db.tenant_bot_update_offset(bot_record_id);
     let mut runtime_confirmed = false;
     'polling: loop {
-        if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+        if matches!(
+            app.db.tenant_bot_status(bot_record_id).as_deref(),
+            Some("disabled" | "revoked")
+        ) {
             break;
         }
         match bot.get_updates(offset).await {
@@ -78,7 +87,10 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                     runtime_confirmed = true;
                 }
                 for update in updates {
-                    if matches!(app.db.tenant_bot_status(bot_record_id).as_deref(), Some("disabled" | "revoked")) {
+                    if matches!(
+                        app.db.tenant_bot_status(bot_record_id).as_deref(),
+                        Some("disabled" | "revoked")
+                    ) {
                         break 'polling;
                     }
                     if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
@@ -193,11 +205,17 @@ async fn handle_update(
 
 async fn send_welcome(app: &SharedApp, bot: &Tg, bot_record_id: i64, chat_id: i64) {
     let menu = app.db.tenant_menu_for_bot(bot_record_id);
-    let welcome = menu.get("welcome_text").and_then(Value::as_str)
+    let welcome = menu
+        .get("welcome_text")
+        .and_then(Value::as_str)
         .unwrap_or("Welcome! Choose an option below to continue.");
-    let get_number_label = menu.get("get_number_label").and_then(Value::as_str)
+    let get_number_label = menu
+        .get("get_number_label")
+        .and_then(Value::as_str)
         .unwrap_or("📱 Get a number");
-    let help_label = menu.get("help_label").and_then(Value::as_str)
+    let help_label = menu
+        .get("help_label")
+        .and_then(Value::as_str)
         .unwrap_or("❓ Help");
     let markup = json!({
         "inline_keyboard": [
@@ -258,11 +276,13 @@ async fn handle_callback(
         return;
     }
     if data == "tn:help" {
-        let _ = bot.send_message(
-            &json!(chat_id),
-            "Use /number to choose an available service and country. Your OTP is delivered privately by this bot. The linked channel receives masked-number notifications only.",
-            None,
-        ).await;
+        let _ = bot
+            .send_message(
+                &json!(chat_id),
+                "Use /number to choose an available service and country. Your OTP is delivered privately by this bot. The linked channel receives masked-number notifications only.",
+                None,
+            )
+            .await;
         return;
     }
 
