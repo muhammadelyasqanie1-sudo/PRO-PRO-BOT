@@ -145,7 +145,10 @@ async fn main() {
                 job.sent
             );
         } else if !app.db.has_open_background_job("broadcast")
-            && app.db.latest_background_job("broadcast", "failed").is_none()
+            && app
+                .db
+                .latest_background_job("broadcast", "failed")
+                .is_none()
         {
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -169,10 +172,7 @@ async fn main() {
     let queue_app = app.clone();
     tokio::spawn(async move {
         loop {
-            match queue_app
-                .db
-                .claim_next_background_job("primary-worker", 60)
-            {
+            match queue_app.db.claim_next_background_job("primary-worker", 60) {
                 Ok(Some(queued)) => {
                     if queued.kind != "broadcast" {
                         let message = format!("Unsupported background job kind: {}", queued.kind);
@@ -195,15 +195,14 @@ async fn main() {
                         tokio::time::sleep(Duration::from_secs(1)).await;
                         continue;
                     };
-                    let result = std::panic::AssertUnwindSafe(
-                        proprob::handlers::admin::run_broadcast(
+                    let result =
+                        std::panic::AssertUnwindSafe(proprob::handlers::admin::run_broadcast(
                             queue_app.clone(),
                             broadcast,
                             queued.id,
-                        ),
-                    )
-                    .catch_unwind()
-                    .await;
+                        ))
+                        .catch_unwind()
+                        .await;
                     drop(guard);
                     if result.is_err() {
                         log::error!("Background broadcast job {} panicked", queued.id);
