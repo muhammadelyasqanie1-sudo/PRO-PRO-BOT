@@ -1654,6 +1654,11 @@ select.input{
     });
     document.getElementById("tenantMenuWorkspace").addEventListener("change", function (event) {
       var el = event.target;
+      if (el.hasAttribute("data-tenant-button-field") && el.getAttribute("data-tenant-button-field") !== "action") {
+        var menuIndex = Number(el.getAttribute("data-menu-index"));
+        var item = state.tenantMenu.menus[menuIndex] && state.tenantMenu.menus[menuIndex].buttons[Number(el.getAttribute("data-button-index"))];
+        if (item) { item[el.getAttribute("data-tenant-button-field")] = el.value; }
+      }
       if (el.hasAttribute("data-tenant-button-enabled")) {
         var menu = state.tenantMenu.menus[Number(el.getAttribute("data-menu-index"))];
         var item = menu && menu.buttons[Number(el.getAttribute("data-button-index"))];
