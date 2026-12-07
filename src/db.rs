@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS schema_version (
     version    INTEGER PRIMARY KEY,
     applied_at TEXT    NOT NULL
 );
+CREATE TABLE IF NOT EXISTS telegram_update_cursors (
+    bot_id         INTEGER PRIMARY KEY,
+    last_update_id INTEGER NOT NULL,
+    updated_at     TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS user_sessions (
     user_id    INTEGER PRIMARY KEY,
     data       TEXT NOT NULL,
@@ -528,37 +533,59 @@ impl Db {
     ) -> (Option<User>, bool, bool) {
         let now = now_iso();
         let name: String = first_name.chars().take(128).collect();
-        if self.get_user(id).is_some() {
-            self.exec(
-                "UPDATE users SET first_name = ?, username = ?, last_seen = ?, is_active = 1 WHERE id = ?",
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return (None, false, false),
+        };
+        let existing = tx
+            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |r| r.get::<_, i64>(0))
+            .optional()
+            .ok()
+            .flatten()
+            .is_some();
+        if existing {
+            let _ = tx.execute(
+                "UPDATE users SET first_name=?, username=?, last_seen=?, is_active=1 WHERE id=?",
                 params![name, username, now, id],
             );
+            if tx.commit().is_err() {
+                return (None, false, false);
+            }
+            drop(conn);
             return (self.get_user(id), false, false);
         }
-        let mut ref_id: Option<i64> = None;
-        if let Some(r) = referrer_id {
-            if r != id && self.get_user(r).is_some() {
-                ref_id = Some(r);
+
+        let ref_id = referrer_id.filter(|r| *r != id).filter(|r| {
+            tx.query_row("SELECT 1 FROM users WHERE id=?", params![r], |row| row.get::<_, i64>(0))
+                .optional()
+                .ok()
+                .flatten()
+                .is_some()
+        });
+        let inserted = tx.execute(
+            "INSERT OR IGNORE INTO users(id,first_name,username,referrer_id,joined_at,last_seen) VALUES(?,?,?,?,?,?)",
+            params![id, name, username, ref_id, now, now],
+        ).unwrap_or(0);
+        if inserted == 1 {
+            if let Some(referrer) = ref_id {
+                let rewarded = tx.execute(
+                    "UPDATE users SET referrals=referrals+1, points=points+10 WHERE id=?",
+                    params![referrer],
+                ).unwrap_or(0);
+                if rewarded == 1 {
+                    let _ = tx.execute(
+                        "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
+                        params![referrer, id, now],
+                    );
+                }
             }
         }
-        let conn = self.lock();
-        let _ = conn.execute(
-            "INSERT OR IGNORE INTO users (id, first_name, username, referrer_id, joined_at, last_seen) \
-             VALUES (?, ?, ?, ?, ?, ?)",
-            params![id, name, username, ref_id, now, now],
-        );
-        if let Some(r) = ref_id {
-            let _ = conn.execute(
-                "UPDATE users SET referrals = referrals + 1, points = points + 10 WHERE id = ?",
-                params![r],
-            );
-            let _ = conn.execute(
-                "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
-                params![r, id, now],
-            );
+        if tx.commit().is_err() {
+            return (None, false, false);
         }
         drop(conn);
-        (self.get_user(id), true, ref_id.is_some())
+        (self.get_user(id), inserted == 1, inserted == 1 && ref_id.is_some())
     }
 
     pub fn set_lang(&self, user_id: i64, lang: &str) {
@@ -1984,6 +2011,25 @@ impl Db {
         );
     }
 
+    /// Whether this bot has already completed the supplied Telegram update.
+    /// Telegram update IDs are ordered per bot, so one monotonic cursor is enough.
+    pub fn telegram_update_processed(&self, bot_id: i64, update_id: i64) -> bool {
+        self.one(
+            "SELECT 1 FROM telegram_update_cursors WHERE bot_id=? AND last_update_id>=?",
+            params![bot_id, update_id],
+            |r| r.get::<_, i64>(0),
+        ).is_some()
+    }
+
+    /// Persist a completed update. The bot ID keeps customer bots isolated.
+    pub fn mark_telegram_update_processed(&self, bot_id: i64, update_id: i64) -> bool {
+        self.exec(
+            "INSERT INTO telegram_update_cursors(bot_id,last_update_id,updated_at) VALUES(?,?,?) \
+             ON CONFLICT(bot_id) DO UPDATE SET last_update_id=MAX(last_update_id,excluded.last_update_id),updated_at=excluded.updated_at",
+            params![bot_id, update_id, now_iso()],
+        ) == 1
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) {
         self.exec(
             "INSERT INTO settings (key, value) VALUES (?, ?) \
@@ -2001,7 +2047,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 3;
+    pub const SCHEMA_VERSION: i64 = 4;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
