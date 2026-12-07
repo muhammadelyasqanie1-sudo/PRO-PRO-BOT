@@ -1530,6 +1530,26 @@ impl Db {
         )
     }
 
+    /// Recent orders belonging to one user inside one customer tenant.
+    pub fn tenant_orders_for_user(&self, tenant_id: i64, user_id: i64, limit: i64) -> Vec<Value> {
+        self.all(
+            "SELECT o.id,o.status,o.created_at,p.service,p.country,p.number \\
+             FROM tenant_orders o JOIN phone_numbers p ON p.id=o.phone_number_id \\
+             WHERE o.tenant_id=? AND o.telegram_user_id=? ORDER BY o.id DESC LIMIT ?",
+            params![tenant_id, user_id, limit.clamp(1, 20)],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "status": r.get::<_, String>(1)?,
+                    "created_at": r.get::<_, String>(2)?,
+                    "service": r.get::<_, String>(3)?,
+                    "country": r.get::<_, String>(4)?,
+                    "number": r.get::<_, String>(5)?
+                }))
+            },
+        )
+    }
+
     /// Platform-owner list; tokens and encrypted credentials are never selected.
     pub fn all_tenant_bots(&self) -> Vec<Value> {
         self.all(
@@ -1670,8 +1690,8 @@ impl Db {
         if menu.get("menus").and_then(Value::as_array).is_some() {
             return menu;
         }
-        let get_number = menu.get("get_number_label").and_then(Value::as_str).unwrap_or("📱 Get a number");
-        let help = menu.get("help_label").and_then(Value::as_str).unwrap_or("❓ Help");
+        let get_number = menu.get("get_number_label").and_then(Value::as_str).unwrap_or("📱 Get a number").to_string();
+        let help = menu.get("help_label").and_then(Value::as_str).unwrap_or("❓ Help").to_string();
         if let Some(object) = menu.as_object_mut() {
             object.remove("get_number_label");
             object.remove("help_label");
