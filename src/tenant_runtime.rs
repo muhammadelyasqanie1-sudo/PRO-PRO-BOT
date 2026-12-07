@@ -77,9 +77,13 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
 
                     // Only advance the durable offset after the customer update
                     // handler completes. A panic leaves it available for retry.
-                    let handled = std::panic::AssertUnwindSafe(
-                        handle_update(&app, &bot, bot_record_id, tenant_id, update),
-                    )
+                    let handled = std::panic::AssertUnwindSafe(handle_update(
+                        &app,
+                        &bot,
+                        bot_record_id,
+                        tenant_id,
+                        update,
+                    ))
                     .catch_unwind()
                     .await;
                     if handled.is_err() {
