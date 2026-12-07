@@ -1666,8 +1666,17 @@ impl Db {
         help_label: &str,
     ) -> bool {
         let clean = |value: &str, max: usize, fallback: &str| {
-            let value: String = value.trim().chars().filter(|c| !c.is_control()).take(max).collect();
-            if value.is_empty() { fallback.to_string() } else { value }
+            let value: String = value
+                .trim()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(max)
+                .collect();
+            if value.is_empty() {
+                fallback.to_string()
+            } else {
+                value
+            }
         };
         let menu = json!({
             "welcome_text": clean(welcome_text, 600, "Welcome! Choose an option below to continue."),
@@ -1709,28 +1718,35 @@ impl Db {
     pub fn revoke_tenant_bot(&self, bot_record_id: i64) -> Option<i64> {
         let mut conn = self.lock();
         let tx = conn.transaction().ok()?;
-        let (tenant_id, telegram_bot_id): (i64, i64) = tx.query_row(
-            "SELECT tenant_id,telegram_bot_id FROM tenant_bots WHERE id=? AND status!='revoked'",
-            params![bot_record_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        ).optional().ok()??;
+        let (tenant_id, telegram_bot_id): (i64, i64) = tx
+            .query_row(
+                "SELECT tenant_id,telegram_bot_id FROM tenant_bots WHERE id=? AND status!='revoked'",
+                params![bot_record_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .ok()??;
         let now = now_iso();
         tx.execute(
             "UPDATE tenant_orders SET status='cancelled',completed_at=? WHERE tenant_id=? AND status='active'",
             params![now, tenant_id],
-        ).ok()?;
+            )
+            .ok()?;
         tx.execute(
-            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL              WHERE assigned_tenant_id=? AND status='assigned'",
+            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL WHERE assigned_tenant_id=? AND status='assigned'",
             params![tenant_id],
-        ).ok()?;
+        )
+        .ok()?;
         tx.execute(
             "UPDATE tenant_channels SET status='revoked' WHERE tenant_bot_id=?",
             params![bot_record_id],
-        ).ok()?;
+        )
+        .ok()?;
         tx.execute(
             "UPDATE tenant_bots SET status='revoked',encrypted_token='' WHERE id=?",
             params![bot_record_id],
-        ).ok()?;
+        )
+        .ok()?;
         tx.commit().ok()?;
         Some(telegram_bot_id)
     }
