@@ -355,7 +355,12 @@ async fn handle_callback(
         let request_key = format!("bot:{}:update:{}", bot.id, update_id);
         let request_hash = format!("{}|{}", service.to_lowercase(), country.to_lowercase());
         let assigned = match app.db.assign_tenant_number_idempotent(
-            user_id, tenant_id, service, country, &request_key, &request_hash
+            user_id,
+            tenant_id,
+            service,
+            country,
+            &request_key,
+            &request_hash,
         ) {
             Ok(Some(number)) => number,
             Ok(None) => {
@@ -368,14 +373,30 @@ async fn handle_callback(
             }
             Err(error) => {
                 log::error!("Tenant number idempotency failed: {}", error);
-                let _ = bot.send_message(&json!(chat_id), "The request could not be safely completed. Please try again.", None).await;
+                let _ = bot
+                    .send_message(
+                        &json!(chat_id),
+                        "The request could not be safely completed. Please try again.",
+                        None,
+                    )
+                    .await;
                 return;
             }
         };
         let number_id = assigned.get("id").and_then(Value::as_i64).unwrap_or(0);
         let number = html_escape(assigned.get("number").and_then(Value::as_str).unwrap_or(""));
-        let assigned_service = html_escape(assigned.get("service").and_then(Value::as_str).unwrap_or(service));
-        let assigned_country = html_escape(assigned.get("country").and_then(Value::as_str).unwrap_or(country));
+        let assigned_service = html_escape(
+            assigned
+                .get("service")
+                .and_then(Value::as_str)
+                .unwrap_or(service),
+        );
+        let assigned_country = html_escape(
+            assigned
+                .get("country")
+                .and_then(Value::as_str)
+                .unwrap_or(country),
+        );
         let text = format!(
             "✅ <b>Number assigned</b>\n\nService: <b>{assigned_service}</b>\nCountry: <b>{assigned_country}</b>\nNumber: <code>{number}</code>\n\nOTP messages for this order will be sent privately by this bot. Its linked channel receives only a masked-number notification."
         );
@@ -384,6 +405,8 @@ async fn handle_callback(
                 {"text": "↩️ Release number", "callback_data": format!("tn:r:{number_id}")}
             ]]
         });
-        let _ = bot.send_message(&json!(chat_id), &text, Some(&markup)).await;
+        let _ = bot
+            .send_message(&json!(chat_id), &text, Some(&markup))
+            .await;
     }
 }
