@@ -567,3 +567,33 @@ fn text_actions_must_resolve_to_a_real_handler_or_menu() {
     let error = buttons::replace_layout(&db, &layout).expect_err("unknown action must be rejected");
     assert!(error.contains("has no registered text action"), "{error}");
 }
+
+#[test]
+fn callback_text_actions_respect_enabled_admin_and_owner_visibility() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("button-roles.db")).expect("open db");
+    buttons::init(&db);
+
+    let mut layout = buttons::snapshot();
+    let main = layout
+        .menus
+        .iter_mut()
+        .find(|menu| menu.id == "main")
+        .expect("main menu");
+    let button = main
+        .buttons
+        .iter_mut()
+        .find(|button| button.key == "menu_admin")
+        .expect("admin button");
+    assert!(!buttons::actionable(button, false, false));
+    assert!(buttons::actionable(button, true, false));
+
+    button.owner_only = true;
+    assert!(!buttons::actionable(button, true, false));
+    assert!(buttons::actionable(button, true, true));
+
+    button.enabled = false;
+    assert!(!buttons::actionable(button, true, true));
+}
+
