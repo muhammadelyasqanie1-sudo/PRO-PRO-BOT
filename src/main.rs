@@ -7,7 +7,7 @@ use serde_json::Value;
 use proprob::app::App;
 use proprob::config::Settings;
 use proprob::db::Db;
-use proprob::{api, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
+use proprob::{api, backup, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
 
 #[tokio::main]
 async fn main() {
@@ -111,6 +111,30 @@ async fn main() {
             if released > 0 {
                 log::info!("Released {released} expired number(s) back to stock (TTL {ttl}m)");
             }
+        }
+    });
+
+    // Consistent snapshots of the database, pruned to the newest few.
+    let backup_app = app.clone();
+    tokio::spawn(async move {
+        let dir = backup::backup_dir(&backup_app.settings.db_path);
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        loop {
+            let interval =
+                Duration::from_secs(backup::interval_hours(&backup_app.db) as u64 * 3600);
+            if backup::is_due(&dir, interval) {
+                match backup::create(&dir, &backup_app.db) {
+                    Ok(path) => {
+                        let removed = backup::rotate(&dir, backup::keep_count(&backup_app.db));
+                        log::info!(
+                            "Database backup written to {} ({removed} old backup(s) removed)",
+                            path.display()
+                        );
+                    }
+                    Err(err) => log::error!("Database backup failed: {err}"),
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(3600)).await;
         }
     });
 

@@ -1,5 +1,6 @@
 pub mod api;
 pub mod app;
+pub mod backup;
 pub mod buttons;
 pub mod config;
 pub mod db;

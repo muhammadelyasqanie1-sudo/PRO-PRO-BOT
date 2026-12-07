@@ -1191,6 +1191,16 @@ impl Db {
         .unwrap_or_else(|| default.to_string())
     }
 
+    /// Write a consistent snapshot of the live database to `path`. The target
+    /// must not exist yet, which is what `VACUUM INTO` requires.
+    pub fn backup_to(&self, path: &Path) -> Result<(), String> {
+        let target = path.to_string_lossy().to_string();
+        let conn = self.lock();
+        conn.execute("VACUUM INTO ?1", params![target])
+            .map(|_| ())
+            .map_err(|e| format!("VACUUM INTO {}: {e}", path.display()))
+    }
+
     // ---------- chat sessions ----------
     /// Wizard/flow state kept across restarts, stored as JSON.
     pub fn load_user_session(&self, user_id: i64) -> Option<String> {
