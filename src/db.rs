@@ -912,9 +912,23 @@ impl Db {
         .unwrap_or(0)
     }
 
-    /// Give one of a user's numbers back to stock. Numbers owned by somebody
-    /// else (or already released) are left alone.
+    /// Release a legacy/main-bot assignment only. A tenant-owned order cannot be
+    /// released through the main bot's user context.
     pub fn release_number(&self, number_id: i64, user_id: i64) -> bool {
+        self.exec(
+            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_at=NULL \
+             WHERE id=? AND status='assigned' AND assigned_user_id=? AND assigned_tenant_id IS NULL",
+            params![number_id, user_id],
+        ) == 1
+    }
+
+    /// Release a tenant-owned order only when the tenant, user and number all match.
+    pub fn release_tenant_number(
+        &self,
+        number_id: i64,
+        user_id: i64,
+        tenant_id: i64,
+    ) -> bool {
         let mut conn = self.lock();
         let tx = match conn.transaction() {
             Ok(tx) => tx,
@@ -923,8 +937,8 @@ impl Db {
         let changed = tx
             .execute(
                 "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
-                 WHERE id=? AND status='assigned' AND assigned_user_id=?",
-                params![number_id, user_id],
+                 WHERE id=? AND status='assigned' AND assigned_user_id=? AND assigned_tenant_id=?",
+                params![number_id, user_id, tenant_id],
             )
             .unwrap_or(0);
         if changed != 1 {
@@ -932,8 +946,9 @@ impl Db {
             return false;
         }
         let _ = tx.execute(
-            "UPDATE tenant_orders SET status='released',completed_at=? WHERE phone_number_id=? AND telegram_user_id=? AND status='active'",
-            params![now_iso(), number_id, user_id],
+            "UPDATE tenant_orders SET status='released',completed_at=? \
+             WHERE phone_number_id=? AND telegram_user_id=? AND tenant_id=? AND status='active'",
+            params![now_iso(), number_id, user_id, tenant_id],
         );
         tx.commit().is_ok()
     }
