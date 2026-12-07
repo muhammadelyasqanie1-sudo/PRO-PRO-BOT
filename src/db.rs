@@ -1387,6 +1387,19 @@ impl Db {
         .unwrap_or(0)
     }
 
+    pub fn has_tenant_number_assignment(&self, raw_number: &str) -> bool {
+        let number = normalize_phone_number(raw_number);
+        if number.is_empty() {
+            return false;
+        }
+        self.one(
+            "SELECT 1 FROM phone_numbers WHERE number=? AND status='assigned' AND assigned_tenant_id IS NOT NULL",
+            params![number],
+            |r| r.get::<_, i64>(0),
+        )
+        .is_some()
+    }
+
     /// Resolve an active shared-number reservation to its one customer bot and channel.
     pub fn tenant_otp_route(&self, raw_number: &str) -> Option<TenantOtpRoute> {
         let number = normalize_phone_number(raw_number);
