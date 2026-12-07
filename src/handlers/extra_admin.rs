@@ -247,10 +247,23 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         } else {
             -amount
         };
-        if !app
-            .db
-            .adjust_points(target_id, delta, "admin_adjustment", Some(ctx.user_id))
-        {
+        let request_key = format!("bot:{}:update:{}", app.tg.id, ctx.update_id);
+        let request_hash = format!("{target_id}:{delta}");
+        let adjusted = match app.db.adjust_points_idempotent(
+            ctx.user_id,
+            target_id,
+            delta,
+            "admin_adjustment",
+            &request_key,
+            &request_hash,
+        ) {
+            Ok(success) => success,
+            Err(error) => {
+                log::error!("Admin points adjustment idempotency failed: {}", error);
+                false
+            }
+        };
+        if !adjusted {
             ctx.reply("Could not apply the change. The user may not have enough Buy Coin.")
                 .await;
             return;
