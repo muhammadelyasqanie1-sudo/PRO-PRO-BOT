@@ -19,6 +19,10 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     if !inserted {
         return;
     }
+    app.tenant_bot_clients
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .insert(bot.id, bot.clone());
 
     app.db
         .set_tenant_bot_status(bot_record_id, "runtime_starting");
