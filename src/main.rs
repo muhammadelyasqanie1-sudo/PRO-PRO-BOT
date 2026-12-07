@@ -135,7 +135,6 @@ async fn main() {
         }
     }
 
-
     // A broadcast that was mid-send when the process stopped continues from the
     // last delivered user id; a paused one waits for the admin to resume it.
     if let Some(mut job) = app.db.broadcast_job() {
