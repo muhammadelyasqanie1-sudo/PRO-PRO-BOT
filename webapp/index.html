@@ -1267,7 +1267,7 @@ select.input{
   function refreshAll() {
     haptic("light");
     return loadMe().then(function () {
-      var jobs = [loadCatalog(), loadSessions()];
+      var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
@@ -1425,6 +1425,8 @@ select.input{
     if (state.catalog) { renderCatalog(); }
     if (state.sessions) { renderSessions(); }
     renderBroadcast();
+    if (state.bots) { renderBots(); }
+    if (state.tenantOrders) { renderTenantOrders(); }
   }
 
   function switchTab(name) {
