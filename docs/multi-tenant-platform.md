@@ -8,9 +8,12 @@ Branch: `feature/multitenant-bot-platform`
 - Customer bot identities are unique across the platform.
 - BotFather tokens are encrypted at rest with AES-256-GCM (via the already locked `ring` crate).
 - Customer bots can be listed without returning credential material.
-- A customer can attach one OTP channel to a bot.
+- Each customer account can connect exactly one customer-owned Telegram bot.
+- A customer can attach one OTP channel to that bot.
 - Channel connection validates that the selected chat is a Telegram channel and that the registered bot is an administrator with `can_post_messages`.
-- Shared phone inventory remains one global pool. A tenant assignment column and a tenant-order ledger are added for future tenant-scoped reservations.
+- A per-bot polling runtime handles private `/start`, `/help`, and `/number` interactions; update offsets persist across restarts.
+- Customer users and orders are stored per tenant. Shared phone inventory is reserved atomically with tenant-specific order history, preventing cross-tenant double assignment.
+- Provider OTPs are routed to the bot owning the active order. The code is delivered privately to the order owner; the channel receives only a masked-number alert.
 - The existing Mini App now has a customer workspace for adding a bot and verifying its OTP channel.
 - Existing administrator APIs remain protected by the platform administrator check.
 - A migration keeps old inventory records and leaves their tenant assignment unset.
@@ -38,13 +41,14 @@ The API never returns a plaintext or encrypted bot token.
 
 ## Important not-yet-complete runtime work
 
-A bot being registered and a channel being verified is **not** the same as the customer bot being online. The database currently marks these registrations `connected_pending_runtime`. The following stages still need implementation and independent tests:
+The current per-bot runtime supports private `/start`, `/help`, and `/number` commands, shared-stock reservation, tenant-scoped user/order records, and matching-tenant OTP delivery. A registered bot is marked `runtime_running` for this limited feature set; that does **not** mean full feature parity or production certification.
 
-1. Multi-bot update ingress (webhook routing per bot).
-2. Tenant-aware update context and user/session isolation in every bot handler.
-3. Tenant-scoped order creation and atomic reservations against the shared number pool.
-4. OTP correlation to the tenant order; only the matching bot's channel may receive a masked-number notification, while the actual authentication code stays with the authorized order user and is not broadcast to channel members.
-5. Super Admin controls for enabling/disabling customer bots and auditing access.
-6. Runtime health monitoring, webhook lifecycle, retry/idempotency, and load tests.
+The following stages still need implementation and independent tests:
 
-Do not change bot status to `online` until those runtime paths are actually working and verified. Existing main-bot behavior and existing data must remain intact during this migration.
+1. Full feature parity with the main bot (all menus, account tools, wallet/points, referrals, support, and customer-specific settings).
+2. A richer customer Mini App workspace for each customer's orders, history, and channel settings.
+3. Super Admin controls for enabling/disabling customer bots, revoking credentials, and auditing access.
+4. Runtime health monitoring, automatic recovery after unexpected task failure, and scale/load tests for many simultaneous bots.
+5. End-to-end tests using a real customer bot, a real Telegram channel, a test number, and a controlled provider webhook.
+
+The channel receives only a masked-number alert. Actual authentication codes must not be broadcast to channel subscribers. Existing main-bot behavior and existing data must remain intact during this migration.
