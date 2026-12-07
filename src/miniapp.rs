@@ -519,14 +519,14 @@ async fn connect_tenant_channel(
     };
     let bot =
         match crate::api::Tg::new_with_base(token, app.settings.telegram_api_base.clone()).await {
-        Ok(bot) if bot.id == telegram_bot_id => bot,
-        _ => {
-            return json_response(
-                StatusCode::BAD_GATEWAY,
-                json!({"ok": false, "error": "The connected bot token could not be verified."}),
-            )
-        }
-    };
+            Ok(bot) if bot.id == telegram_bot_id => bot,
+            _ => {
+                return json_response(
+                    StatusCode::BAD_GATEWAY,
+                    json!({"ok": false, "error": "The connected bot token could not be verified."}),
+                )
+            }
+        };
     let chat = match bot.get_chat(target).await {
         Ok(chat) => chat,
         Err(_) => {
