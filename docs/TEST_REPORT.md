@@ -10,6 +10,7 @@
 | `cargo clippy --all-targets` | PASS (بدون خطا؛ هشدارهای از پیش موجود در `telegram.rs`/`emoji.rs` دست‌نخورده ماندند) |
 | `cargo test` | PASS — ۳۲ تست |
 | `cargo build --release` | PASS (پیش از استقرار اجرا می‌شود) |
+| `cargo audit` | PASS — بدون vulnerability؛ فقط ۲ هشدار (chrono unmaintained/بدون نسخهٔ جایگزین، pin-project-lite yanked) |
 
 ### پوشش تست‌ها
 | فایل | چه چیزی |
