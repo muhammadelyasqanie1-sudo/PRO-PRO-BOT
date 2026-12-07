@@ -796,8 +796,7 @@ async fn admin_tenant_bot_action(
             ) {
                 Ok(value) => value,
                 Err(_) => {
-                    if let Err(status_error) =
-                        app.db.set_tenant_bot_status_checked(bot_id, "error")
+                    if let Err(status_error) = app.db.set_tenant_bot_status_checked(bot_id, "error")
                     {
                         log::error!(
                             "Could not mark customer bot {bot_id} as error: {status_error}"
