@@ -6,10 +6,9 @@ use chrono::{Duration, SecondsFormat, Utc};
 use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
 use serde_json::{json, Value};
 
-const SCHEMA: &str = r#"
-PRAGMA journal_mode=WAL;
-PRAGMA foreign_keys=ON;
+const OWNER_POINTS_GRANT_KEY: &str = concat!("owner_initial_points_granted", "_v3");
 
+const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS users (
     id          INTEGER PRIMARY KEY,
     first_name  TEXT    NOT NULL DEFAULT '',
@@ -447,81 +446,104 @@ pub type SharedDb = Arc<Db>;
 
 /// True when `table` already has `column`. A failed probe assumes the column
 /// exists so a migration never tries to add it twice.
-fn column_exists(conn: &Connection, table: &str, column: &str) -> bool {
-    conn.prepare(&format!("PRAGMA table_info({table})"))
-        .and_then(|mut st| {
-            let cols = st.query_map([], |r| r.get::<_, String>(1))?;
-            for c in cols {
-                if c? == column {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        })
-        .unwrap_or(true)
+fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool, String> {
+    let mut statement = conn
+        .prepare(&format!("PRAGMA table_info({table})"))
+        .map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))?;
+    let columns = statement
+        .query_map([], |row| row.get::<_, String>(1))
+        .map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))?;
+    for result in columns {
+        if result.map_err(|error| format!("Cannot inspect {table}.{column}: {error}"))? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let conn = Connection::open(path).map_err(|e| e.to_string())?;
-        conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
-        // Migration for databases created before Buy Coin existed.
-        if !column_exists(&conn, "users", "points") {
-            let _ = conn.execute(
+        let mut conn = Connection::open(path).map_err(|e| e.to_string())?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
+            .map_err(|e| format!("Cannot configure SQLite: {e}"))?;
+
+        // Keep schema creation, legacy migrations and version stamping atomic.
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Cannot begin database migration: {e}"))?;
+        tx.execute_batch(SCHEMA)
+            .map_err(|e| format!("Cannot create database schema: {e}"))?;
+
+        if !column_exists(&tx, "users", "points")? {
+            tx.execute(
                 "ALTER TABLE users ADD COLUMN points INTEGER NOT NULL DEFAULT 0",
                 [],
-            );
+            )
+            .map_err(|e| format!("Cannot migrate users.points: {e}"))?;
         }
-        // Customer bot menu configuration is added without rewriting existing tenant data.
-        if !column_exists(&conn, "tenant_bots", "menu_json") {
-            let _ = conn.execute(
+        if !column_exists(&tx, "tenant_bots", "menu_json")? {
+            tx.execute(
                 "ALTER TABLE tenant_bots ADD COLUMN menu_json TEXT NOT NULL DEFAULT '{}'",
                 [],
-            );
+            )
+            .map_err(|e| format!("Cannot migrate tenant_bots.menu_json: {e}"))?;
         }
-        // Migration: retain legacy stock while tracking tenant-owned assignments.
-        if !column_exists(&conn, "phone_numbers", "assigned_tenant_id") {
-            let _ = conn.execute(
+        if !column_exists(&tx, "phone_numbers", "assigned_tenant_id")? {
+            tx.execute(
                 "ALTER TABLE phone_numbers ADD COLUMN assigned_tenant_id INTEGER",
                 [],
-            );
+            )
+            .map_err(|e| format!("Cannot migrate phone_numbers.assigned_tenant_id: {e}"))?;
         }
-        let _ = conn.execute(
+        tx.execute(
             "CREATE INDEX IF NOT EXISTS idx_phone_numbers_tenant_assignment ON phone_numbers(assigned_tenant_id, status)",
             [],
-        );
-        // Migration for databases created before assigned numbers expired.
-        if !column_exists(&conn, "phone_numbers", "assigned_at") {
-            let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", []);
+        )
+        .map_err(|e| format!("Cannot create tenant assignment index: {e}"))?;
+
+        if !column_exists(&tx, "phone_numbers", "assigned_at")? {
+            tx.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", [])
+                .map_err(|e| format!("Cannot migrate phone_numbers.assigned_at: {e}"))?;
         }
-        let _ = conn.execute(
+        tx.execute(
             "CREATE INDEX IF NOT EXISTS idx_phone_numbers_assigned \
              ON phone_numbers(status, assigned_at)",
             [],
-        );
-        let _ = conn.execute(
+        )
+        .map_err(|e| format!("Cannot create assignment timestamp index: {e}"))?;
+        tx.execute(
             "UPDATE phone_numbers SET service='Other Services' WHERE lower(service)='any service'",
             [],
-        );
-        // Record the schema level this build expects. Older databases are
-        // upgraded in place above and then stamped with the current version.
-        let version = conn
+        )
+        .map_err(|e| format!("Cannot normalize legacy service names: {e}"))?;
+
+        let version: i64 = tx
             .query_row(
                 "SELECT COALESCE(MAX(version), 0) FROM schema_version",
                 [],
-                |r| r.get::<_, i64>(0),
+                |row| row.get::<_, i64>(0),
             )
-            .unwrap_or(0);
+            .map_err(|e| format!("Cannot read database schema version: {e}"))?;
+        if version > Db::SCHEMA_VERSION {
+            return Err(format!(
+                "Database schema version {version} is newer than this binary supports ({}).",
+                Db::SCHEMA_VERSION
+            ));
+        }
         if version < Db::SCHEMA_VERSION {
-            let _ = conn.execute(
+            tx.execute(
                 "INSERT OR REPLACE INTO schema_version(version, applied_at) VALUES(?, ?)",
                 params![Db::SCHEMA_VERSION, now_iso()],
-            );
+            )
+            .map_err(|e| format!("Cannot record database schema version: {e}"))?;
             log::info!(
                 "Database schema upgraded {version} -> {}",
                 Db::SCHEMA_VERSION
             );
         }
+
+        tx.commit()
+            .map_err(|e| format!("Cannot commit database migration: {e}"))?;
         Ok(Db {
             conn: Mutex::new(conn),
         })
@@ -2265,6 +2287,38 @@ impl Db {
         Ok(())
     }
 
+    pub fn set_tenant_bot_status_checked(
+        &self,
+        bot_record_id: i64,
+        status: &str,
+    ) -> Result<(), String> {
+        let status = if matches!(
+            status,
+            "connected_pending_runtime"
+                | "runtime_starting"
+                | "runtime_running"
+                | "disabled"
+                | "revoked"
+                | "error"
+        ) {
+            status
+        } else {
+            "error"
+        };
+        let conn = self.lock();
+        let changed = conn
+            .execute(
+                "UPDATE tenant_bots SET status=? WHERE id=?",
+                params![status, bot_record_id],
+            )
+            .map_err(|error| format!("Cannot save customer bot status: {error}"))?;
+        if changed == 1 {
+            Ok(())
+        } else {
+            Err("Customer bot record was not found.".into())
+        }
+    }
+
     pub fn set_tenant_bot_status(&self, bot_record_id: i64, status: &str) {
         let status = if matches!(
             status,
@@ -2636,7 +2690,7 @@ impl Db {
 
     // ---------- points / referrals ----------
     pub fn ensure_owner_points(&self, owner_id: i64, initial_points: i64) {
-        if self.get_setting("owner_initial_points_granted_v3", "") == "1" {
+        if self.get_setting(OWNER_POINTS_GRANT_KEY, "") == "1" {
             return;
         }
         let now = now_iso();
@@ -2664,9 +2718,9 @@ impl Db {
             );
         }
         let _ = conn.execute(
-            "INSERT INTO settings(key,value) VALUES('owner_initial_points_granted_v3','1') \
+            "INSERT INTO settings(key,value) VALUES(?, '1') \
              ON CONFLICT(key) DO UPDATE SET value='1'",
-            [],
+            params![OWNER_POINTS_GRANT_KEY],
         );
         drop(conn);
     }
@@ -3183,6 +3237,17 @@ impl Db {
              ON CONFLICT(bot_id) DO UPDATE SET last_update_id=MAX(last_update_id,excluded.last_update_id),updated_at=excluded.updated_at",
             params![bot_id, update_id, now_iso()],
         ) == 1
+    }
+
+    pub fn set_setting_checked(&self, key: &str, value: &str) -> Result<(), String> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) \
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )
+        .map(|_| ())
+        .map_err(|error| format!("Cannot persist setting {key}: {error}"))
     }
 
     pub fn set_setting(&self, key: &str, value: &str) {

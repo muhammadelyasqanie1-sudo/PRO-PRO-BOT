@@ -1,38 +1,37 @@
 # DEPLOY STATE — PRO PRO BOT
 
-## میزبان فعلی
-- پلتفرم: Railway (project `PRO-PRO-BOT`)
-- سرویس: `pro-pro-bot` (region: iad، ۱ replica)
-- دامنهٔ عمومی: `https://pro-pro-bot-production.up.railway.app`
-- بیلد: `Dockerfile` (مرحلهٔ build با `rust:1-slim`، اجرا با `debian:bookworm-slim`)
+## میزبان ثبت‌شده
+- پلتفرم مستندشده: Railway (project `PRO-PRO-BOT`)
+- سرویس مستندشده: `pro-pro-bot` (region: iad، ۱ replica)
+- دامنهٔ ثبت‌شده: `https://pro-pro-bot-production.up.railway.app`
+- بیلد: Dockerfile (Rust builder و Debian runtime)
 - Volume: `/data` → `DB_PATH=/data/bot.db`
-- Healthcheck: `GET /ready` (اجرای `SELECT 1`)، همچنین `GET /health`
-- سیاست ری‌استارت: `ON_FAILURE` با حداکثر ۱۰ تلاش
-- دیپلوی: خودکار از شاخهٔ `main`
+- Healthcheck ثبت‌شده: `GET /ready`، همچنین `GET /health`
+- سیاست ری‌استارت ثبت‌شده: `ON_FAILURE` با حداکثر ۱۰ تلاش
+- منبع deploy ثبت‌شده: شاخهٔ `main`
 
-## متغیرهای محیطی لازم (مقادیر در Railway → Variables، هرگز در Git)
-`BOT_TOKEN`, `OWNER_ID`, `DB_PATH=/data/bot.db`, `LOG_LEVEL`, `BROADCAST_RATE`, `MINI_APP_URL`, `PORT` (Railway)
-اختیاری: `AUGESTEL_API_BASE`, `AUGESTEL_API_KEY`, `AUGESTEL_MESSAGES_PATH`, `KSI_WEBHOOK_SECRET`, `OTP_CHANNEL_ID`, `BUTTON_STYLES`
+**محدودیت اعتبار:** موارد بالا از سابقهٔ مستند پروژه هستند و در این ممیزی به‌صورت زنده از Railway بازخوانی نشده‌اند. فعال بودن این سرویس/دامنه و deployment فعلی تأیید نشده است. تا بررسی read-only از Railway، این اطلاعات را نباید شاهد وضعیت کنونی Production دانست.
 
-قاعدهٔ امنیتی: `KSI_WEBHOOK_SECRET` خالی باشد، مسیر وبهوک ۵۰۳ می‌دهد؛ `AUGESTEL_API_KEY` خالی باشد همگام‌سازی غیرفعال است.
+## متغیرهای محیطی
+لازم: `BOT_TOKEN`, `OWNER_ID`, `DB_PATH=/data/bot.db`, `PORT` (Railway).
+بسته به قابلیت: `MINI_APP_URL`, `LOG_LEVEL`, `BROADCAST_RATE`, `AUGESTEL_API_BASE`, `AUGESTEL_API_KEY`, `AUGESTEL_MESSAGES_PATH`, `KSI_WEBHOOK_SECRET`, `OTP_CHANNEL_ID`.
+برای اتصال botهای مشتری: `BOT_TOKEN_ENCRYPTION_KEY` (کلید 32-byte hex؛ برای رمزگشایی داده‌های موجود باید ثابت بماند).
 
-## وضعیت آخرین دیپلوی
-- آخرین دیپلوی تأییدشده: کامیت `5ca8a68` — وضعیت **SUCCESS**، `/health` و `/ready` = ۲۰۰.
-- لاگ استارت: `Started as @MyNuMbErFinalBOT`، `Mini App web server listening on 0.0.0.0:8080`، `Resuming Telegram updates from offset …`.
+مقادیر واقعی Secrets در این فایل یا Git نوشته نمی‌شوند.
+
+## سابقهٔ آخرین deployment ثبت‌شده
+- مستندات قدیمی آخرین موفقیت را روی Commit `5ca8a68` ثبت کرده‌اند.
+- این سابقه، موفقیت deployment روی Commit فعلی `main` را اثبات نمی‌کند.
+- هیچ متغیر، دامنه، Volume یا deployment در این مرحله تغییر نکرده است.
 
 ## CI/CD
-- `.github/workflows/ci.yml`: `rustfmt` → `clippy` → `cargo build` + `cargo test` → release build.
-- `.github/workflows/security.yml`: gitleaks (اسکن secret) + `cargo audit` (در حال حاضر به‌دلیل advisoryهای وابستگی قرمز است و بیلد/دیپلوی را متوقف نمی‌کند).
-- `.github/workflows/release.yml`: ساخت artifact و GitHub Release برای تگ‌های `v*`.
+- `.github/workflows/ci.yml`: rustfmt، clippy، build، test و release build.
+- `.github/workflows/security.yml`: gitleaks و cargo audit.
+- `.github/workflows/release.yml`: release مبتنی بر tagهای `v*`.
+- CI روی Commit مبنای فعلی `75b6c8b598ba97f3952175ae6e81aa36464a9c74` با 55 تست موفق ثبت شده است (run `47877542773`). Security نیز موفق است (run `47877543229`). شاخهٔ کاری `work/phase2-3-hardening-20261207` روی کد Commit `f1ac5462`، CI شامل 66 تست و release build موفق دارد (run `47880828048`) و Security نیز موفق است (run `47881728912`). این تغییرات هنوز روی main یا Production منتشر نشده‌اند.
 
-## رویهٔ انتشار
-1. `cargo fmt --check && cargo clippy --all-targets && cargo test`.
-2. Commit کوچک و قابل بازبینی، سپس push به `main`.
-3. انتظار برای دیپلوی Railway و بررسی وضعیت `SUCCESS`.
-4. بررسی `/health` و `/ready` و لاگ استارت.
-5. در صورت خطا: Rollback از پنل Railway به دیپلوی سالم قبلی؛ دیتابیس روی Volume دست‌نخورده می‌ماند و از `/data/backups` قابل بازیابی است.
+## انتشار و Rollback
+هرگونه انتشار Production نیازمند تأیید جداگانه است. قبل از انتشار: تست CI، بررسی diff، تأیید backup و health/readiness لازم است. این شاخهٔ کاری از main جداست و خودکار به Production متصل نشده است، مگر اینکه Railway خارج از این ممیزی تنظیم متفاوتی داشته باشد.
 
-## بازیابی اضطراری
-1. دیپلوی سالم قبلی را در Railway → Deployments فعال کنید.
-2. فایل بکاپ را از `/data/backups/bot-*.db` بردارید.
-3. با `DB_PATH` به فایل بکاپ سرویس را موقتاً اجرا و صحت داده را بررسی کنید، سپس جایگزین `bot.db` کنید.
+## بازیابی
+Snapshotها در `<db dir>/backups` روی همان Volume ذخیره می‌شوند. این روش برای snapshotهای دیتابیس مفید است اما در حذف کل Volume محافظت خارج‌از‌سایت نیست. بازیابی واقعی باید ابتدا روی محیط آزمایشی انجام شود.

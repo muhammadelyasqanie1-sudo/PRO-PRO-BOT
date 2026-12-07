@@ -1184,7 +1184,7 @@ fn default_layout() -> Layout {
                     ),
                     b(
                         "num_bot_link_btn",
-                        "🤖 NUM BOT",
+                        "🤖 PRO PRO BOT",
                         "🤖 NUM BOT",
                         "primary",
                         "url",
@@ -1213,7 +1213,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "🚀 Open PRO PRO BOT Mini App / باز کردن مینی‌اپ",
                     "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
                     "success",
                     "webapp",
@@ -1401,7 +1401,132 @@ fn clip(text: &str, max: usize) -> String {
 /// an admin cannot save a button with no action, a duplicate key, a broken URL
 /// or a menu loop. Built-in flags stay server-owned and are never taken from
 /// the request.
+fn callback_target_is_registered(value: &str, layout: &Layout) -> bool {
+    if value == "verify_join" || value == "ui:close" {
+        return true;
+    }
+    for prefix in ["lang:", "setlang:"] {
+        if let Some(code) = value.strip_prefix(prefix) {
+            return matches!(code, "en" | "dr");
+        }
+    }
+    if let Some(target) = value.strip_prefix("menu:") {
+        return layout.menus.iter().any(|menu| menu.id == target);
+    }
+    if let Some(rest) = value.strip_prefix("bm:") {
+        let (action, arg) = rest.split_once(':').unwrap_or((rest, ""));
+        return match action {
+            "open" => layout.menus.iter().any(|menu| menu.id == arg),
+            "text" => layout
+                .menus
+                .iter()
+                .flat_map(|menu| menu.buttons.iter())
+                .any(|button| button.key == arg && button.action == "text"),
+            _ => false,
+        };
+    }
+    if let Some(rest) = value.strip_prefix("number:") {
+        let action = rest.split(':').next().unwrap_or("");
+        return matches!(
+            action,
+            "back"
+                | "service_page"
+                | "country_page"
+                | "service"
+                | "country"
+                | "get"
+                | "release"
+                | "claim"
+                | "operator"
+                | "operator_page"
+                | "{prefix}_page"
+        );
+    }
+    if let Some(rest) = value.strip_prefix("adm:") {
+        let action = rest.split(':').next().unwrap_or("");
+        return matches!(
+            action,
+            "buttons"
+                | "button_custom"
+                | "home"
+                | "close"
+                | "stats"
+                | "user_info"
+                | "ban"
+                | "unban"
+                | "ch_add"
+                | "support"
+                | "official"
+                | "broadcast"
+                | "otp_template"
+                | "otp_buttons"
+                | "otp_settings"
+                | "otp_copy_label"
+                | "otp_bot_label"
+                | "otp_bot_link"
+                | "countries"
+                | "country_info"
+                | "country_add"
+                | "services"
+                | "service_toggle"
+                | "service_add"
+                | "provider_sync"
+                | "provider_pending"
+                | "provider_review"
+                | "provider_approve"
+                | "provider_reject"
+                | "num_add"
+                | "num_service"
+                | "num_country"
+                | "num_stock"
+                | "num_ttl"
+                | "num_release"
+                | "num_del"
+                | "audit"
+                | "maint"
+                | "channels"
+                | "chdel"
+                | "admins"
+                | "ad_add"
+                | "ad_del"
+                | "bc_no"
+                | "bc_yes"
+                | "bc_pause"
+                | "bc_resume"
+                | "bc_discard"
+                | "api_keys"
+                | "api_add"
+                | "api_toggle"
+                | "api_del"
+                | "points"
+                | "points_add"
+                | "points_sub"
+                | "pe"
+                | "pe_auto"
+                | "pe_toggle"
+                | "pe_add"
+                | "pe_pack"
+                | "pe_list"
+                | "pe_preview"
+                | "pe_reset"
+                | "pe_reset_yes"
+        );
+    }
+    false
+}
+
 pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
+    replace_layout_with_role_policy(db, value, true)
+}
+
+/// Replace the complete layout while optionally restricting role changes to
+/// the platform owner. Existing server-owned role flags cannot be weakened by
+/// a regular administrator through the Mini App API.
+pub fn replace_layout_with_role_policy(
+    db: &Db,
+    value: &Value,
+    allow_role_changes: bool,
+) -> Result<usize, String> {
     let mut layout: Layout =
         serde_json::from_value(value.clone()).map_err(|e| format!("Invalid layout: {e}"))?;
     if layout.menus.is_empty() {
@@ -1436,6 +1561,12 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
         }
         let mut keys: std::collections::HashSet<String> = std::collections::HashSet::new();
         for button in menu.buttons.iter_mut() {
+            if menu.kind == "reply" && button.action.trim() != "text" {
+                return Err(format!(
+                    "Reply menu {} can only contain text/menu actions; button {} uses {}.",
+                    menu.id, button.key, button.action
+                ));
+            }
             button.key = clip(&button.key, 40);
             if button.key.is_empty() {
                 return Err("Every button needs a key.".into());
@@ -1502,22 +1633,115 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
                 }
             }
             button.action = button.action.trim().to_string();
-            button.custom = previous
+            let previous_button = previous
                 .menus
                 .iter()
                 .filter(|m| m.id == menu.id)
                 .flat_map(|m| m.buttons.iter())
-                .find(|b| b.key == button.key)
-                .map(|b| b.custom)
-                .unwrap_or(true);
+                .find(|b| b.key == button.key);
+            if !allow_role_changes {
+                let previous_admin_only = previous_button.map(|b| b.admin_only).unwrap_or(false);
+                let previous_owner_only = previous_button.map(|b| b.owner_only).unwrap_or(false);
+                if button.admin_only != previous_admin_only
+                    || button.owner_only != previous_owner_only
+                {
+                    return Err("Only the platform owner can change button access roles.".into());
+                }
+            }
+            button.custom = previous_button.map(|b| b.custom).unwrap_or(true);
         }
     }
+    // The editor submits the whole layout. Refuse a partial layout that
+    // drops any server-owned built-in menu; a malicious or stale client must
+    // not be able to remove core navigation by omitting an item.
+    for builtin in previous.menus.iter().filter(|menu| menu.builtin) {
+        if !layout.menus.iter().any(|menu| menu.id == builtin.id) {
+            return Err(format!("Built-in menu {} cannot be deleted.", builtin.id));
+        }
+    }
+
     let mut ids: std::collections::HashSet<String> = std::collections::HashSet::new();
     for menu in &layout.menus {
         if !ids.insert(menu.id.clone()) {
             return Err(format!("Duplicate menu id {}.", menu.id));
         }
     }
+
+    // Text actions are dispatched by their menu key. Reject unknown targets
+    // so an admin cannot save a button that renders but has no handler.
+    const TEXT_ACTIONS: &[&str] = &[
+        "menu_profile",
+        "menu_invite",
+        "menu_refer",
+        "menu_traffic",
+        "menu_app",
+        "menu_support",
+        "menu_about",
+        "menu_points",
+        "menu_wallet_back",
+        "menu_daily_points",
+        "menu_send_points",
+        "menu_numbers",
+        "menu_sessions",
+        "menu_search",
+        "menu_language",
+        "menu_admin",
+        "menu_2fa",
+        "menu_withdraw",
+    ];
+    for menu in &layout.menus {
+        for button in &menu.buttons {
+            if button.action == "text" {
+                if let Some(target) = button.value.strip_prefix("menu:") {
+                    if !ids.contains(target) {
+                        return Err(format!(
+                            "Button {} points to missing menu {}.",
+                            button.key, target
+                        ));
+                    }
+                } else if !TEXT_ACTIONS.contains(&button.value.as_str()) {
+                    return Err(format!(
+                        "Button {} has no registered text action: {}.",
+                        button.key, button.value
+                    ));
+                }
+            } else if button.action == "callback"
+                && !callback_target_is_registered(&button.value, &layout)
+            {
+                return Err(format!(
+                    "Button {} has no registered callback target: {}.",
+                    button.key, button.value
+                ));
+            }
+        }
+    }
+
+    // bm:text callbacks resolve a button by its key. Repeated keys are only
+    // safe when they describe the same action and target in every menu.
+    let mut key_targets: std::collections::HashMap<String, (String, String, bool, bool, bool)> =
+        std::collections::HashMap::new();
+    for menu in &layout.menus {
+        for button in &menu.buttons {
+            let target = (
+                button.action.clone(),
+                button.value.clone(),
+                button.enabled,
+                button.admin_only,
+                button.owner_only,
+            );
+            if let Some(previous_target) = key_targets.get(&button.key) {
+                if previous_target != &target {
+                    return Err(format!(
+                        "Button key {} is reused for different actions.",
+                        button.key
+                    ));
+                }
+            } else {
+                key_targets.insert(button.key.clone(), target);
+            }
+        }
+    }
+
     for menu in &layout.menus {
         if menu.parent.is_empty() {
             continue;
@@ -1549,17 +1773,27 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
     }
     let count: usize = layout.menus.iter().map(|m| m.buttons.len()).sum();
     let text = serde_json::to_string(&layout).map_err(|e| e.to_string())?;
-    db.set_setting(SETTING_KEY, &text);
+    db.set_setting_checked(SETTING_KEY, &text)?;
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
     Ok(count)
 }
 
+/// Apply an editor change only after the same validation used by the
+/// Mini App API succeeds. The persisted and in-memory layouts stay unchanged
+/// when the candidate contains an invalid action, menu target or keyboard kind.
+pub fn try_mutate(db: &Db, edit: impl FnOnce(&mut Layout)) -> Result<usize, String> {
+    let mut candidate = snapshot();
+    edit(&mut candidate);
+    let value = serde_json::to_value(&candidate).map_err(|error| error.to_string())?;
+    replace_layout(db, &value)
+}
+
+/// Backward-compatible helper for callers that do not render validation
+/// errors. Invalid edits are rejected and written only to the service log.
 pub fn mutate(db: &Db, edit: impl FnOnce(&mut Layout)) {
-    {
-        let mut layout = LAYOUT.write().unwrap_or_else(|e| e.into_inner());
-        edit(&mut layout);
+    if let Err(error) = try_mutate(db, edit) {
+        log::warn!("Rejected invalid button layout edit: {error}");
     }
-    save(db);
 }
 
 pub fn find_menu(id: &str) -> Option<Menu> {
@@ -1654,6 +1888,11 @@ fn visible(button: &Button, admin: bool, owner: bool) -> bool {
         && !placeholder(button)
         && (!button.admin_only || admin)
         && (!button.owner_only || owner)
+}
+
+/// Whether a callback-triggered text action may execute for this caller.
+pub fn actionable(button: &Button, admin: bool, owner: bool) -> bool {
+    visible(button, admin, owner)
 }
 
 fn fill(template: &str, vars: &[(&str, String)]) -> String {
@@ -1896,6 +2135,11 @@ pub fn menu_view(
     admin: bool,
     owner: bool,
 ) -> Option<(String, Value)> {
+    // Admin screens are reachable through callback data; never rely only on
+    // the visibility flags of individual buttons to protect the menu itself.
+    if id.starts_with("admin_") && !admin {
+        return None;
+    }
     let menu = find_menu(id)?;
     let title = menu_title(&menu, lang);
     let markup = if menu.kind == "reply" {
@@ -1919,7 +2163,7 @@ fn normalize(text: &str) -> String {
 }
 
 /// Resolve a reply-keyboard label to the button that owns it.
-pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
+pub fn resolve_text(text: &str, lang: Option<&str>, admin: bool, owner: bool) -> Option<Button> {
     let needle = normalize(text);
     if needle.is_empty() {
         return None;
@@ -1941,7 +2185,7 @@ pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
             ));
         }
         for button in &menu.buttons {
-            if !button.enabled || placeholder(button) {
+            if !visible(button, admin, owner) {
                 continue;
             }
             let candidates = [

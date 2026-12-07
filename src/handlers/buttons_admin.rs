@@ -43,15 +43,20 @@ fn parse_index(value: &str) -> Option<usize> {
 
 fn update_button(db: &Db, menu_id: &str, index: usize, edit: impl FnOnce(&mut Button)) -> bool {
     let mut found = false;
-    buttons::mutate(db, |layout| {
+    match buttons::try_mutate(db, |layout| {
         if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
             if let Some(button) = menu.buttons.get_mut(index) {
                 edit(button);
                 found = true;
             }
         }
-    });
-    found
+    }) {
+        Ok(_) => found,
+        Err(error) => {
+            log::warn!("Rejected button edit in menu {menu_id}: {error}");
+            false
+        }
+    }
 }
 
 pub async fn open_root(ctx: &Ctx) {
@@ -445,30 +450,49 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             return;
         }
         "text" => {
-            ctx.answer(None, false).await;
-            if let Some(button) = buttons::find_button(arg) {
-                if button.action == "text" && !button.value.is_empty() {
-                    if let Some(menu_id) = button.value.strip_prefix("menu:") {
-                        let lang = ctx.app.lang_of(ctx.user_id);
-                        if let Some((text, markup)) = buttons::menu_view(
-                            menu_id,
-                            lang.as_deref(),
-                            ctx.is_admin(),
-                            ctx.is_owner(),
-                        ) {
-                            ctx.reply_markup(&text, Some(&markup)).await;
-                            return;
-                        }
-                    }
-                    crate::handlers::user::run_menu_key(ctx, &button.value).await;
-                }
+            let Some(button) = buttons::find_button(arg) else {
+                ctx.answer(Some("This button is no longer available."), true)
+                    .await;
+                return;
+            };
+            if button.action != "text"
+                || button.value.is_empty()
+                || !buttons::actionable(&button, ctx.is_admin(), ctx.is_owner())
+            {
+                ctx.answer(
+                    Some("This button is disabled or unavailable for your account."),
+                    true,
+                )
+                .await;
+                return;
             }
+            ctx.answer(None, false).await;
+            if let Some(menu_id) = button.value.strip_prefix("menu:") {
+                let lang = ctx.app.lang_of(ctx.user_id);
+                if let Some((text, markup)) =
+                    buttons::menu_view(menu_id, lang.as_deref(), ctx.is_admin(), ctx.is_owner())
+                {
+                    ctx.reply_markup(&text, Some(&markup)).await;
+                    return;
+                }
+                ctx.reply("This submenu is no longer available.").await;
+                return;
+            }
+            crate::handlers::user::run_menu_key(ctx, &button.value).await;
             return;
         }
         _ => {}
     }
     if !ctx.is_admin() {
         ctx.answer(Some("Not authorized."), true).await;
+        return;
+    }
+    if action == "role" && !ctx.is_owner() {
+        ctx.answer(
+            Some("Only the platform owner can change button access roles."),
+            true,
+        )
+        .await;
         return;
     }
     ctx.answer(None, false).await;
@@ -584,10 +608,27 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             let values = parts(arg);
             if values.len() == 3 {
                 if let Some(index) = parse_index(values[1]) {
-                    update_button(db, values[0], index, |button| {
-                        button.action = values[2].to_string();
-                    });
-                    show_button(ctx, values[0], index).await;
+                    if !["text", "callback", "url", "webapp", "copy"].contains(&values[2]) {
+                        ctx.reply("Unsupported button action.").await;
+                        return;
+                    }
+                    let mut session = ctx.app.session(ctx.user_id);
+                    session.state = Some(format!("bma:{}:{}:{}", values[0], index, values[2]));
+                    ctx.app.save_session(ctx.user_id, session);
+                    let hint = match values[2] {
+                        "text" => "Send a registered menu action (for example <code>menu_profile</code>) or <code>menu:MENU_ID</code>.",
+                        "callback" => "Send callback data (maximum 64 characters, no spaces), for example <code>adm:home</code>.",
+                        "url" => "Send a complete HTTPS URL.",
+                        "webapp" => "Send a complete HTTPS Mini App URL.",
+                        _ => "Send the exact text that the button should copy.",
+                    };
+                    ctx.reply_markup(
+                        &format!("{}\n\n{}", hint, "Send /cancel to abort."),
+                        Some(&json!({"inline_keyboard": [[
+                            row("⬅️ Cancel", &format!("bm:btn:{}:{}", values[0], index))
+                        ]]})),
+                    )
+                    .await;
                 }
             }
         }
@@ -677,7 +718,7 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
             }
         }
         "kind" => {
-            buttons::mutate(db, |layout| {
+            if let Err(error) = buttons::try_mutate(db, |layout| {
                 if let Some(menu) = buttons::find_menu_mut(layout, arg) {
                     menu.kind = if menu.kind == "reply" {
                         "inline".into()
@@ -685,14 +726,20 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                         "reply".into()
                     };
                 }
-            });
+            }) {
+                ctx.reply(&format!(
+                    "Cannot change this keyboard type: {}. Convert its buttons to text/menu actions first.",
+                    crate::ui::html_escape(&error)
+                ))
+                .await;
+            }
             show_menu(ctx, arg).await;
         }
         "parent" => parent_picker(ctx, arg).await,
         "setparent" => {
             let values = parts(arg);
             if values.len() == 2 {
-                buttons::mutate(db, |layout| {
+                if let Err(error) = buttons::try_mutate(db, |layout| {
                     if let Some(menu) = buttons::find_menu_mut(layout, values[0]) {
                         menu.parent = if values[1] == "none" {
                             String::new()
@@ -700,7 +747,13 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             values[1].to_string()
                         };
                     }
-                });
+                }) {
+                    ctx.reply(&format!(
+                        "Parent was not changed: {}",
+                        crate::ui::html_escape(&error)
+                    ))
+                    .await;
+                }
                 show_menu(ctx, values[0]).await;
             }
         }
@@ -738,7 +791,10 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                 }
             }
         }
-        _ => {}
+        _ => {
+            ctx.reply("This editor action is no longer available. Reopen the button editor and try again.")
+                .await;
+        }
     }
 }
 
@@ -748,6 +804,61 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         return;
     }
     let db = &ctx.app.db;
+    if let Some(rest) = state.strip_prefix("bma:") {
+        let mut parts = rest.rsplitn(3, ':');
+        let Some(action) = parts.next() else {
+            clear_state(ctx);
+            return;
+        };
+        let Some(index_text) = parts.next() else {
+            clear_state(ctx);
+            return;
+        };
+        let Some(menu_id) = parts.next() else {
+            clear_state(ctx);
+            return;
+        };
+        let Some(index) = parse_index(index_text) else {
+            clear_state(ctx);
+            return;
+        };
+        if !["text", "callback", "url", "webapp", "copy"].contains(&action) {
+            clear_state(ctx);
+            return;
+        }
+        let value = ctx.text.trim().to_string();
+        if value.is_empty() {
+            ctx.reply("The value cannot be empty. Send a valid value or /cancel.")
+                .await;
+            return;
+        }
+        match buttons::try_mutate(db, |layout| {
+            if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
+                if let Some(button) = menu.buttons.get_mut(index) {
+                    button.action = action.to_string();
+                    button.value = value;
+                }
+            }
+        }) {
+            Ok(_) => {
+                clear_state(ctx);
+                show_button(ctx, menu_id, index).await;
+            }
+            Err(error) => {
+                ctx.reply_markup(
+                    &format!(
+                        "The action was not saved: {}\nSend a corrected value or /cancel.",
+                        crate::ui::html_escape(&error)
+                    ),
+                    Some(&json!({"inline_keyboard": [[
+                        row("⬅️ Back to button", &format!("bm:btn:{menu_id}:{index}"))
+                    ]]})),
+                )
+                .await;
+            }
+        }
+        return;
+    }
     if let Some(rest) = state.strip_prefix("bmf:") {
         let values: Vec<&str> = rest.splitn(3, ':').collect();
         if values.len() != 3 {
@@ -831,7 +942,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         let value: String = text.chars().take(60).collect();
         let mut done = false;
-        buttons::mutate(db, |layout| {
+        let result = buttons::try_mutate(db, |layout| {
             if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
                 if field == "dr" {
                     menu.dr = value;
@@ -841,6 +952,14 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                 done = true;
             }
         });
+        if let Err(error) = result {
+            ctx.reply(&format!(
+                "Menu title was not saved: {}",
+                crate::ui::html_escape(&error)
+            ))
+            .await;
+            return;
+        }
         clear_state(ctx);
         if done {
             show_menu(ctx, menu_id).await;
