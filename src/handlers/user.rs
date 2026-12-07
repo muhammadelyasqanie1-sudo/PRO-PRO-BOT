@@ -1029,18 +1029,16 @@ pub async fn handle_prefix_search_state(ctx: &Ctx) {
     let row = ctx.app.db.get_user(ctx.user_id).unwrap_or_default();
     let lang = row.lang.clone();
     let raw = ctx.text.trim();
-    let valid = (3..=8).contains(&raw.len())
-        && raw.chars().all(|character| character.is_ascii_digit());
+    let valid =
+        (3..=8).contains(&raw.len()) && raw.chars().all(|character| character.is_ascii_digit());
     if !valid {
-        ctx.reply(&t(lang.as_deref(), "prefix_search_invalid")).await;
+        ctx.reply(&t(lang.as_deref(), "prefix_search_invalid"))
+            .await;
         return;
     }
 
     let active_services = ctx.app.db.list_active_services();
-    let matches = ctx
-        .app
-        .db
-        .available_prefix_counts(raw, &active_services);
+    let matches = ctx.app.db.available_prefix_counts(raw, &active_services);
     let mut session = ctx.app.session(ctx.user_id);
     session.state = None;
     ctx.app.save_session(ctx.user_id, session);
