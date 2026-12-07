@@ -95,24 +95,50 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
 }
 
 #[test]
-fn customer_menu_labels_are_tenant_owned_and_persisted() {
+fn customer_full_menu_tree_is_tenant_owned_and_persisted() {
     let (_dir, db) = test_db();
     db.register_tenant_bot(72001, "Menu test", 72002, "menu_test_bot", "encrypted")
         .expect("register tenant bot");
-    assert!(db.save_tenant_menu(
-        72001,
-        "Hello from my service",
-        "📲 Request a number",
-        "🆘 Customer help",
-    ));
-    let menu = db.tenant_menu_for_owner(72001);
-    assert_eq!(menu["welcome_text"], "Hello from my service");
-    assert_eq!(menu["get_number_label"], "📲 Request a number");
-    assert_eq!(menu["help_label"], "🆘 Customer help");
-    assert_eq!(
-        db.tenant_menu_for_owner(72002)["get_number_label"],
-        "📱 Get a number"
-    );
+    let menu = serde_json::json!({
+        "welcome_text": "Welcome to my service",
+        "menus": [
+            {
+                "id": "main",
+                "title_en": "Main menu",
+                "title_dr": "منوی اصلی",
+                "buttons": [
+                    {"id":"get","label_en":"Get number","label_dr":"دریافت شماره","action":"get_numbers","value":"","enabled":true},
+                    {"id":"more","label_en":"More","label_dr":"بیشتر","action":"submenu","value":"help_menu","enabled":true},
+                    {"id":"website","label_en":"Website","label_dr":"وب‌سایت","action":"url","value":"https://example.com","enabled":false}
+                ]
+            },
+            {
+                "id": "help_menu",
+                "title_en": "Help",
+                "title_dr": "راهنما",
+                "buttons": [
+                    {"id":"instructions","label_en":"Instructions","label_dr":"رهنمود","action":"text","value":"Contact support for help","enabled":true},
+                    {"id":"orders","label_en":"My orders","label_dr":"سفارش‌های من","action":"orders","value":"","enabled":true}
+                ]
+            }
+        ]
+    });
+    let saved = db.save_tenant_menu(72001, &menu).expect("save complete menu tree");
+    assert_eq!(saved["welcome_text"], "Welcome to my service");
+    assert_eq!(saved["menus"].as_array().unwrap().len(), 2);
+    assert_eq!(saved["menus"][0]["buttons"][1]["action"], "submenu");
+    assert_eq!(saved["menus"][1]["buttons"][0]["value"], "Contact support for help");
+    assert_eq!(db.tenant_menu_for_owner(72001), saved);
+    assert_eq!(db.tenant_menu_for_owner(72002)["menus"][0]["id"], "main");
+
+    let unsafe_menu = serde_json::json!({
+        "welcome_text": "Bad",
+        "menus": [{
+            "id":"main","title_en":"Main","title_dr":"",
+            "buttons":[{"id":"bad","label_en":"Run arbitrary callback","label_dr":"","action":"callback","value":"admin:delete_all","enabled":true}]
+        }]
+    });
+    assert!(db.save_tenant_menu(72001, &unsafe_menu).is_err());
 }
 
 #[test]
