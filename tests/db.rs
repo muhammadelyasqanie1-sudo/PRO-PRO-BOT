@@ -359,6 +359,7 @@ fn miniapp_number_allocation_replays_the_original_result() {
     let (_dir, db) = temp_db();
     assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111222"));
     assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111333"));
+    assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111444"));
 
     let first = db.assign_phone_numbers_idempotent(
         77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
@@ -368,16 +369,28 @@ fn miniapp_number_allocation_replays_the_original_result() {
     assert_eq!(db.assigned_count(), 2);
 
     let replay = db.assign_phone_numbers_idempotent(
-        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
         "whatsapp|afghanistan|2", 2
     ).expect("idempotent replay");
     assert_eq!(replay, first, "retry must return the exact original assignment");
     assert_eq!(db.assigned_count(), 2, "retry must not allocate additional numbers");
 
     assert!(db.assign_phone_numbers_idempotent(
-        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
         "telegram|afghanistan|2", 2
     ).is_err(), "reusing a key for a different payload must be rejected");
+
+    let telegram = db.assign_phone_numbers_idempotent(
+        77, "telegram_number", "WhatsApp", "Afghanistan", "bot:1:update:55",
+        "whatsapp|afghanistan|3", 1
+    ).expect("main bot allocation");
+    assert_eq!(telegram.len(), 1);
+    let telegram_replay = db.assign_phone_numbers_idempotent(
+        77, "telegram_number", "WhatsApp", "Afghanistan", "bot:1:update:55",
+        "whatsapp|afghanistan|3", 1
+    ).expect("main bot replay");
+    assert_eq!(telegram_replay, telegram);
+    assert_eq!(db.assigned_count(), 3);
 }
 
 #[test]
