@@ -59,6 +59,7 @@ const STRINGS: &[Entry] = &[
     ("prefix_search_none", "No available numbers match prefix <code>{prefix}</code>.", "هیچ شمارهٔ موجودی با پیش‌شمارهٔ <code>{prefix}</code> پیدا نشد."),
     ("prefix_search_results", "🔎 <b>AVAILABLE STOCK FOR +{prefix}</b>\nMatching available numbers: <b>{total}</b>\n━━━━━━━━━━━━━━━━━━\n{items}\n━━━━━━━━━━━━━━━━━━\n<i>Counts only — complete phone numbers are not displayed.</i>", "🔎 <b>موجودی شماره‌ها برای +{prefix}</b>\nتعداد شماره‌های موجود و مطابق: <b>{total}</b>\n━━━━━━━━━━━━━━━━━━\n{items}\n━━━━━━━━━━━━━━━━━━\n<i>فقط تعداد نمایش داده شده؛ شمارهٔ کامل نشان داده نمی‌شود.</i>"),
     ("prefix_search_item", "• <b>{service}</b> · {country}: <b>{count}</b>", "• <b>{service}</b> · {country}: <b>{count}</b>"),
+    ("callback_unavailable", "This button is no longer available. Open the menu again.", "این دکمه دیگر فعال نیست. لطفاً منو را دوباره باز کنید."),
     ("menu_traffic", "📊 TRAFFIC", "📊 TRAFFIC"),
     ("menu_2fa", "🧪 CHECKER", "🧪 بررسی‌کننده"),
     ("menu_refer", "🎁 Refer", "🎁 دعوت"),
