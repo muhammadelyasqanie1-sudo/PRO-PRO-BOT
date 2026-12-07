@@ -1953,28 +1953,34 @@ impl Db {
             Ok(tx) => tx,
             Err(_) => return (false, 0),
         };
-        let user: Option<(i64, i64)> = tx
+        let user: Option<(i64, i64)> = match tx
             .query_row(
                 "SELECT points,is_banned FROM users WHERE id=?",
                 params![user_id],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()
-            .unwrap_or(None);
+        {
+            Ok(user) => user,
+            Err(_) => return (false, 0),
+        };
         let Some((balance, is_banned)) = user else {
             return (false, 0);
         };
         if is_banned != 0 {
             return (false, balance);
         }
-        let claimed: Option<String> = tx
+        let claimed: Option<String> = match tx
             .query_row(
                 "SELECT value FROM settings WHERE key=?",
                 params![key],
                 |r| r.get(0),
             )
             .optional()
-            .unwrap_or(None);
+        {
+            Ok(value) => value,
+            Err(_) => return (false, balance),
+        };
         if claimed.as_deref() == Some(today.as_str()) {
             return (false, balance);
         }
@@ -1988,13 +1994,14 @@ impl Db {
         {
             return (false, balance);
         }
-        let new_balance: i64 = tx
-            .query_row(
-                "SELECT points FROM users WHERE id=?",
-                params![user_id],
-                |r| r.get(0),
-            )
-            .unwrap_or(balance);
+        let new_balance: i64 = match tx.query_row(
+            "SELECT points FROM users WHERE id=?",
+            params![user_id],
+            |r| r.get(0),
+        ) {
+            Ok(value) => value,
+            Err(_) => return (false, balance),
+        };
         if tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,'daily_bonus',?,?)",
             params![user_id, amount, user_id, now],
