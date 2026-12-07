@@ -28,7 +28,7 @@
 - `.github/workflows/ci.yml`: rustfmt، clippy، build، test و release build.
 - `.github/workflows/security.yml`: gitleaks و cargo audit.
 - `.github/workflows/release.yml`: release مبتنی بر tagهای `v*`.
-- CI روی Commit مبنای فعلی `75b6c8b598ba97f3952175ae6e81aa36464a9c74` با 55 تست موفق ثبت شده است (run `47877542773`). Security نیز موفق است (run `47877543229`). شاخهٔ کاری `work/phase2-3-hardening-20261207` روی کد Commit `f1ac5462`، CI شامل 66 تست و release build موفق دارد (run `47880828048`) و Security نیز موفق است (run `47881728912`). این تغییرات هنوز روی main یا Production منتشر نشده‌اند.
+- CI روی Commit مبنای فعلی `ee3ffa320761beb1d750274d1b4484e58643fb2e` با 55 تست موفق ثبت شده است (run `47877542773`). Security نیز موفق است (run `47877543229`). شاخهٔ کاری `work/phase2-3-hardening-20261207` روی کد Commit `cc436fd1`، CI شامل 66 تست و release build موفق دارد (run `47880828048`) و Security نیز موفق است (run `47883407905`). این تغییرات هنوز روی main یا Production منتشر نشده‌اند.
 
 ## انتشار و Rollback
 هرگونه انتشار Production نیازمند تأیید جداگانه است. قبل از انتشار: تست CI، بررسی diff، تأیید backup و health/readiness لازم است. این شاخهٔ کاری از main جداست و خودکار به Production متصل نشده است، مگر اینکه Railway خارج از این ممیزی تنظیم متفاوتی داشته باشد.

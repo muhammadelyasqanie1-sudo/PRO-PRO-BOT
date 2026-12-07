@@ -1,7 +1,7 @@
 # TECHNICAL MAP — PRO PRO BOT
 
 نقشهٔ معماری جامع‌تر: [ARCHITECTURE.md](ARCHITECTURE.md)
-آخرین بازبینی: 2026-12-07 · نسخهٔ اسکیما: 5
+آخرین بازبینی: 2026-12-07 · نسخهٔ اسکیما: 6
 
 ## اجرا
 `src/main.rs`:
@@ -46,6 +46,7 @@
 - `schema_version`: نسخهٔ schema برنامه (5).
 - `operation_idempotency`: cache نتیجهٔ عملیات با کلید یکتا و hash درخواست.
 - `telegram_update_cursors`: آخرین update پردازش‌شده برای هر ربات.
+- `background_jobs`: صف پایدار کارها با lease، retry budget، زمان‌بندی مجدد و progress.
 - `tenants`, `tenant_bots`, `tenant_channels`, `tenant_bot_runtime`: حساب و runtime ربات مشتری.
 - `tenant_users`, `tenant_orders`: کاربران و سفارش‌های tenant.
 
@@ -92,4 +93,4 @@
 ربات‌های مشتری در همان پردازش و با توکن رمز‌شده اجرا می‌شوند. مالک از Mini App ربات را وصل می‌کند و سپس کانال را با بررسی دسترسی bot به کانال و اجازهٔ post تأیید می‌کند. runtime فعلی هنوز پایه است و تمام قابلیت‌های ربات مرکزی را ندارد.
 
 ## تست
-شاخهٔ ترکیبی فعلی روی Commit کد `f1ac5462` با 67 تست، rustfmt، clippy، build و release build موفق شده است (CI run `47881728866`). Security شامل gitleaks و cargo audit نیز موفق است (run `47881728912`). main مبنا روی 55 تست موفق بوده است. تست واقعی Telegram Android/Desktop و provider/Production هنوز انجام نشده است. جزئیات در `docs/TEST_REPORT.md` ثبت است.
+شاخهٔ ترکیبی فعلی روی Commit کد `cc436fd1` با 75 تست، rustfmt، clippy، build و release build موفق شده است (CI run `47883407952`). Security شامل gitleaks و cargo audit نیز موفق است (run `47883407905`). main مبنا روی 62 تست موفق بوده است؛ queue worker و queue API نیز در آن موجود است. تست واقعی Telegram Android/Desktop و provider/Production هنوز انجام نشده است. جزئیات در `docs/TEST_REPORT.md` ثبت است.

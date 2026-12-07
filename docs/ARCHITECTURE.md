@@ -73,7 +73,7 @@ flowchart TD
 - `settings.button_layout_v1`: منبع واحد چیدمان دکمه‌های ربات و Mini App.
 - `audit_log`: ردپای عملیات تغییردهندهٔ مدیر.
 - `broadcast_job`: وضعیت پایدار ارسال همگانی.
-- `schema_version`: نسخهٔ دیتابیس مورد انتظار برنامه (نسخهٔ فعلی 5).
+- `schema_version`: نسخهٔ دیتابیس مورد انتظار برنامه (نسخهٔ فعلی 6).
 - `operation_idempotency`: نتیجهٔ عملیات قابل retry با کلید یکتا و hash درخواست.
 - `telegram_update_cursors`: جلوگیری از پردازش مجدد updateهای هر ربات.
 
@@ -104,6 +104,7 @@ flowchart TD
 - callbackهای منو از registry داخلی اعتبارسنجی می‌شوند و تغییر roleهای دکمه فقط در اختیار مالک است.
 - مسیر بازکردن منو در Backend، منوهای مدیریتی را برای کاربران عادی رد می‌کند.
 - تخصیص شماره، انتقال امتیاز و updateهای Telegram با کلیدهای idempotency در برابر retry محافظت می‌شوند.
+- صف durable در `src/queue.rs` کارها را با claim/lease، retry limit، backoff و progress ذخیره می‌کند؛ enqueue وضعیت broadcast و queue record به‌صورت اتمیک انجام می‌شود.
 - Backup روی همان Volume برای خرابی منطقی مفید است، اما جای نسخهٔ خارج از Volume را نمی‌گیرد.
 
 ## 9. معیارهای پذیرش

@@ -26,6 +26,6 @@
 - `tests/tenant_storage.rs` تست جداسازی سفارش‌ها و retry OTP را پوشش می‌دهد.
 
 ### نتیجهٔ بررسی CI برای کد ادغام‌شده
-- GitHub Actions CI: شاخهٔ ترکیبی فعلی 67 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47881728866`؛ کد `f1ac5462`). main مبنا 55 تست موفق داشته است.
-- GitHub Actions Security: gitleaks و cargo audit روی شاخهٔ ترکیبی فعلی موفق (run `47881728912`).
+- GitHub Actions CI: شاخهٔ ترکیبی فعلی 75 تست به‌همراه rustfmt، clippy، build و release build موفق (run `47883407952`؛ کد `cc436fd1`). main مبنا 55 تست موفق داشته است.
+- GitHub Actions Security: gitleaks و cargo audit روی شاخهٔ ترکیبی فعلی موفق (run `47883407905`).
 - تست زنده Telegram Android/Desktop، provider OTP و Production در این مرحله انجام نشده است.

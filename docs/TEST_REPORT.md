@@ -10,9 +10,9 @@
 | `main` · Security `47877543229` | PASS | gitleaks و cargo audit موفق. |
 | hardening snapshot · `c47a5be7` · CI `47871363901` | PASS | rustfmt، clippy، build، cargo test و release build؛ 50 تست موفق. |
 | hardening snapshot · Security `47871363800` | PASS | gitleaks و cargo audit موفق. |
-| شاخهٔ ترکیبی فعلی · کد `f1ac5462` · CI `47881728866` | PASS | rustfmt، clippy، build، cargo test با 67 تست و release build همگی موفق. |
+| شاخهٔ ترکیبی فعلی · کد `cc436fd1` · CI `47883407952` | PASS | rustfmt، clippy، build، cargo test با 75 تست و release build همگی موفق. |
 
-**مرز اعتبار:** نتیجهٔ 67 تست و مراحل Build مربوط به کد Commit `f1ac5462` است؛ پس از آن فقط مستندات به‌روزرسانی شده‌اند. اجرای محلی Cargo در این محیط انجام نشده است.
+**مرز اعتبار:** نتیجهٔ 75 تست و مراحل Build مربوط به کد Commit `cc436fd1` است؛ پس از آن فقط مستندات به‌روزرسانی شده‌اند. اجرای محلی Cargo در این محیط انجام نشده است.
 
 ## پوشش تست‌ها
 - `tests/db.rs`: migration قدیمی، نسخهٔ schema، cursorهای Telegram، idempotency تخصیص شماره/انتقال امتیاز، هم‌زمانی و عملیات دیتابیس.
@@ -25,8 +25,8 @@
 
 ## امنیت و بررسی استاتیک
 
-- Gitleaks: PASS (run `47881728912`).
-- Cargo Audit: PASS (run `47881728912`).
+- Gitleaks: PASS (run `47883407905`).
+- Cargo Audit: PASS (run `47883407905`).
 - هیچ credential واقعی در مستندات یا کد افزوده نشده است.
 
 ## سناریوهای زنده

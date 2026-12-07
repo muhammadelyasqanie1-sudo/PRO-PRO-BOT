@@ -24,6 +24,7 @@
 - ویرایشگر دکمه‌ها در ربات و Mini App؛ منبع واحد `settings.button_layout_v1`.
 - callback targetهای ناشناخته رد می‌شوند؛ تغییر roleهای دکمه فقط برای مالک مجاز است.
 - مسیر `bm:open` برای کاربر عادی منوهای مدیریتی `admin_*` را باز نمی‌کند.
+- صف durable ارسال همگانی با lease، retry، progress و بازیابی پس از restart فعال است؛ enqueue broadcast و job record اتمیک است.
 - Audit log، backup با VACUUM INTO، SQLite WAL و schema version.
 - Mini App با initData HMAC سمت سرور، کنترل role و ban، rate limit و body limit.
 - اتصال ربات مشتری با BotFather token رمز‌شده و اعتبارسنجی مالکیت bot.
