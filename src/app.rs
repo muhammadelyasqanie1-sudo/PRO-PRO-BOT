@@ -1,7 +1,9 @@
 use std::collections::HashMap;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
 
 use crate::api::Tg;
 use crate::config::Settings;
@@ -23,13 +25,85 @@ pub struct Session {
     pub operators: Vec<String>,
 }
 
+/// The parts of a session worth keeping across a restart. `last_request` stays
+/// in memory: a number cooldown should not outlive the process.
+#[derive(Serialize, Deserialize, Default)]
+struct PersistedSession {
+    state: Option<String>,
+    services: Vec<String>,
+    selected_service: String,
+    countries: Vec<String>,
+    country_counts: HashMap<String, i64>,
+    selected_country: String,
+    points_recipient: Option<i64>,
+    num_add_service: Option<String>,
+    num_add_country: Option<String>,
+    bc_source: Option<(i64, i64)>,
+    operators: Vec<String>,
+}
+
+impl PersistedSession {
+    fn from_session(session: &Session) -> Self {
+        PersistedSession {
+            state: session.state.clone(),
+            services: session.services.clone(),
+            selected_service: session.selected_service.clone(),
+            countries: session.countries.clone(),
+            country_counts: session.country_counts.clone(),
+            selected_country: session.selected_country.clone(),
+            points_recipient: session.points_recipient,
+            num_add_service: session.num_add_service.clone(),
+            num_add_country: session.num_add_country.clone(),
+            bc_source: session.bc_source,
+            operators: session.operators.clone(),
+        }
+    }
+
+    fn into_session(self) -> Session {
+        Session {
+            state: self.state,
+            services: self.services,
+            selected_service: self.selected_service,
+            countries: self.countries,
+            country_counts: self.country_counts,
+            selected_country: self.selected_country,
+            last_request: None,
+            points_recipient: self.points_recipient,
+            num_add_service: self.num_add_service,
+            num_add_country: self.num_add_country,
+            bc_source: self.bc_source,
+            operators: self.operators,
+        }
+    }
+}
+
+/// Holds the single broadcast slot and frees it on drop, so a panicking or
+/// cancelled broadcast cannot block every later one until a restart.
+pub struct BroadcastGuard {
+    flag: Arc<AtomicBool>,
+}
+
+impl BroadcastGuard {
+    fn acquire(flag: Arc<AtomicBool>) -> Option<Self> {
+        flag.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .ok()
+            .map(|_| BroadcastGuard { flag })
+    }
+}
+
+impl Drop for BroadcastGuard {
+    fn drop(&mut self) {
+        self.flag.store(false, Ordering::SeqCst);
+    }
+}
+
 pub struct App {
     pub settings: Settings,
     pub db: SharedDb,
     pub tg: Tg,
     pub sessions: Mutex<HashMap<i64, Session>>,
     pub join_cache: Mutex<HashMap<i64, Instant>>,
-    pub broadcasting: AtomicBool,
+    pub broadcasting: Arc<AtomicBool>,
     pub request_times: Mutex<HashMap<i64, Instant>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
@@ -45,27 +119,48 @@ impl App {
             tg,
             sessions: Mutex::new(HashMap::new()),
             join_cache: Mutex::new(HashMap::new()),
-            broadcasting: AtomicBool::new(false),
+            broadcasting: Arc::new(AtomicBool::new(false)),
             request_times: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
         }
     }
 
+    /// Take the broadcast slot for the returned guard's lifetime.
+    pub fn try_begin_broadcast(&self) -> Option<BroadcastGuard> {
+        BroadcastGuard::acquire(self.broadcasting.clone())
+    }
+
     pub fn session(&self, user_id: i64) -> Session {
+        let cached = {
+            let map = self.sessions.lock().unwrap_or_else(|e| e.into_inner());
+            map.get(&user_id).cloned()
+        };
+        if let Some(session) = cached {
+            return session;
+        }
+        let session = self
+            .db
+            .load_user_session(user_id)
+            .and_then(|data| serde_json::from_str::<PersistedSession>(&data).ok())
+            .map(PersistedSession::into_session)
+            .unwrap_or_default();
         self.sessions
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .get(&user_id)
-            .cloned()
-            .unwrap_or_default()
+            .insert(user_id, session.clone());
+        session
     }
 
     pub fn save_session(&self, user_id: i64, session: Session) {
         self.sessions
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .insert(user_id, session);
+            .insert(user_id, session.clone());
+        match serde_json::to_string(&PersistedSession::from_session(&session)) {
+            Ok(data) => self.db.save_user_session(user_id, &data),
+            Err(err) => log::warn!("Cannot persist the session of {user_id}: {err}"),
+        }
     }
 
     pub fn clear_session(&self, user_id: i64) {
@@ -73,6 +168,7 @@ impl App {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&user_id);
+        self.db.delete_user_session(user_id);
     }
 
     pub fn user(&self, user_id: i64) -> Option<User> {
@@ -114,3 +210,22 @@ pub fn valid_url(value: &str) -> bool {
 }
 
 pub type SharedDbRef = Arc<Db>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_broadcast_slot_is_released_when_the_guard_drops() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let guard = BroadcastGuard::acquire(flag.clone()).expect("free slot");
+        assert!(flag.load(Ordering::SeqCst));
+        assert!(
+            BroadcastGuard::acquire(flag.clone()).is_none(),
+            "the slot was handed out twice"
+        );
+        drop(guard);
+        assert!(!flag.load(Ordering::SeqCst), "dropping the guard kept it");
+        assert!(BroadcastGuard::acquire(flag).is_some());
+    }
+}

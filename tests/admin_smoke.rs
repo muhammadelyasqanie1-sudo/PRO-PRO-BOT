@@ -632,6 +632,24 @@ async fn replays_every_admin_screen_against_a_fake_telegram_api() {
     );
     db.set_number_ttl_minutes(20);
 
+    // Wizard state must survive losing the in-memory session cache, otherwise
+    // a restart drops an admin halfway through adding numbers.
+    let mut session = app.session(user);
+    session.state = Some("num_add_number".into());
+    session.selected_service = "WhatsApp".into();
+    session.num_add_country = Some("Afghanistan".into());
+    app.save_session(user, session);
+    app.sessions.lock().unwrap().clear();
+    let restored = app.session(user);
+    assert_eq!(restored.state.as_deref(), Some("num_add_number"));
+    assert_eq!(restored.selected_service, "WhatsApp");
+    assert_eq!(restored.num_add_country.as_deref(), Some("Afghanistan"));
+    app.clear_session(user);
+    assert!(
+        app.db.load_user_session(user).is_none(),
+        "clearing a session left it in the database"
+    );
+
     println!(
         "replayed {} admin callbacks against the fake Telegram API ({} calls)",
         callbacks.len(),

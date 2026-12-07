@@ -1,5 +1,4 @@
 //! Admin panel: stats, broadcast, ban/unban, force-join channels, admins, settings.
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -1457,12 +1456,8 @@ async fn start_broadcast(ctx: &Ctx) {
         .await;
         return;
     };
-    if ctx
-        .app
-        .broadcasting
-        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
+    let app = ctx.app.clone();
+    let Some(broadcast_guard) = app.try_begin_broadcast() else {
         edit(
             ctx,
             "⏳ Another broadcast is still running.",
@@ -1470,19 +1465,20 @@ async fn start_broadcast(ctx: &Ctx) {
         )
         .await;
         return;
-    }
-    let mut session = ctx.app.session(ctx.user_id);
+    };
+    let mut session = app.session(ctx.user_id);
     session.bc_source = None;
-    ctx.app.save_session(ctx.user_id, session);
+    app.save_session(ctx.user_id, session);
     edit(
         ctx,
         "📣 Broadcast started… you will get a report when it finishes.",
         None,
     )
     .await;
-    let app = ctx.app.clone();
     let admin_chat = ctx.chat_id;
     tokio::spawn(async move {
+        // Dropping the guard on any exit path frees the broadcast slot.
+        let _guard = broadcast_guard;
         run_broadcast(app, admin_chat, src_chat, src_msg).await;
     });
 }
@@ -1540,7 +1536,6 @@ async fn run_broadcast(app: SharedApp, admin_chat: i64, src_chat: i64, src_msg: 
     }
     .await;
     report = result;
-    app.broadcasting.store(false, Ordering::SeqCst);
     let _ = app
         .tg
         .send_message(&json!(admin_chat), &report, Some(&back_keyboard()))

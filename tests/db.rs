@@ -152,6 +152,28 @@ fn assigned_numbers_return_to_stock() {
 }
 
 #[test]
+fn chat_sessions_round_trip() {
+    let (_dir, db) = temp_db();
+
+    assert!(db.load_user_session(9).is_none());
+    db.save_user_session(9, r#"{"state":"num_add_number"}"#);
+    assert_eq!(
+        db.load_user_session(9).as_deref(),
+        Some(r#"{"state":"num_add_number"}"#)
+    );
+    db.save_user_session(9, r#"{"state":"broadcast"}"#);
+    assert_eq!(
+        db.load_user_session(9).as_deref(),
+        Some(r#"{"state":"broadcast"}"#),
+        "saving again must replace the stored session"
+    );
+    assert!(db.load_user_session(10).is_none());
+
+    db.delete_user_session(9);
+    assert!(db.load_user_session(9).is_none());
+}
+
+#[test]
 fn points_api_keys_and_otp_dedup() {
     let (_dir, db) = temp_db();
     db.touch_user(1, "Ali", "ali", None);

@@ -114,7 +114,17 @@ async fn main() {
         }
     });
 
-    let mut offset: i64 = 0;
+    // Resume from the last acknowledged update so a restart does not replay
+    // old messages and commands.
+    let mut offset: i64 = app
+        .db
+        .get_setting("tg_offset", "0")
+        .trim()
+        .parse()
+        .unwrap_or(0);
+    if offset > 0 {
+        log::info!("Resuming Telegram updates from offset {offset}");
+    }
     loop {
         match tg.get_updates(offset).await {
             Ok(updates) => {
@@ -131,6 +141,7 @@ async fn main() {
                     if handled.is_err() {
                         log::error!("Update handler panicked; polling continues");
                     }
+                    app.db.set_setting("tg_offset", &offset.to_string());
                 }
             }
             Err(error) => {

@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS user_sessions (
+    user_id    INTEGER PRIMARY KEY,
+    data       TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS phone_numbers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service TEXT NOT NULL,
@@ -1184,6 +1189,31 @@ impl Db {
             |r| r.get::<_, String>(0),
         )
         .unwrap_or_else(|| default.to_string())
+    }
+
+    // ---------- chat sessions ----------
+    /// Wizard/flow state kept across restarts, stored as JSON.
+    pub fn load_user_session(&self, user_id: i64) -> Option<String> {
+        self.one(
+            "SELECT data FROM user_sessions WHERE user_id=?",
+            params![user_id],
+            |r| r.get(0),
+        )
+    }
+
+    pub fn save_user_session(&self, user_id: i64, data: &str) {
+        self.exec(
+            "INSERT INTO user_sessions(user_id,data,updated_at) VALUES(?,?,?) \
+             ON CONFLICT(user_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
+            params![user_id, data, now_iso()],
+        );
+    }
+
+    pub fn delete_user_session(&self, user_id: i64) {
+        self.exec(
+            "DELETE FROM user_sessions WHERE user_id=?",
+            params![user_id],
+        );
     }
 
     pub fn set_setting(&self, key: &str, value: &str) {
