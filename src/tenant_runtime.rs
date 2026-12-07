@@ -2,6 +2,7 @@
 //! Full legacy feature parity is intentionally not claimed by this first runtime stage.
 use std::time::Duration;
 
+use futures::FutureExt;
 use serde_json::{json, Value};
 
 use crate::api::Tg;
@@ -65,11 +66,35 @@ async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg
                     runtime_confirmed = true;
                 }
                 for update in updates {
-                    if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
-                        offset = update_id.saturating_add(1);
+                    let update_id = update.get("update_id").and_then(Value::as_i64);
+                    if let Some(id) = update_id {
+                        if app.db.telegram_update_processed(bot.id, id) {
+                            offset = offset.max(id.saturating_add(1));
+                            app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+                            continue;
+                        }
                     }
-                    handle_update(&app, &bot, bot_record_id, tenant_id, update).await;
-                    app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+
+                    // Only advance the durable offset after the customer update
+                    // handler completes. A panic leaves it available for retry.
+                    let handled = std::panic::AssertUnwindSafe(
+                        handle_update(&app, &bot, bot_record_id, tenant_id, update),
+                    )
+                    .catch_unwind()
+                    .await;
+                    if handled.is_err() {
+                        log::error!(
+                            "Customer bot update handler panicked for bot record {}; leaving offset unchanged",
+                            bot_record_id
+                        );
+                        break;
+                    }
+
+                    if let Some(id) = update_id {
+                        app.db.mark_telegram_update_processed(bot.id, id);
+                        offset = offset.max(id.saturating_add(1));
+                        app.db.save_tenant_bot_update_offset(bot_record_id, offset);
+                    }
                 }
             }
             Err(error) => {
