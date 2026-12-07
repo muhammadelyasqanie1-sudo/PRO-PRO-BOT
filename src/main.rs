@@ -245,7 +245,7 @@ async fn main() {
                     let update_id = update.get("update_id").and_then(|v| v.as_i64());
                     if let Some(id) = update_id {
                         if app.db.telegram_update_processed(tg.id, id) {
-                            offset = id.saturating_add(1);
+                            offset = offset.max(id.saturating_add(1));
                             app.db.set_setting("tg_offset", &offset.to_string());
                             continue;
                         }
