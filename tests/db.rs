@@ -300,3 +300,181 @@ fn schema_version_is_recorded_and_survives_reopens() {
     let db = Db::open(&path).expect("reopen legacy db");
     assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
 }
+
+#[test]
+fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("legacy-failing.sqlite");
+    {
+        let conn = rusqlite::Connection::open(&path).expect("legacy database");
+        conn.execute_batch(
+            "CREATE TABLE users (
+                id INTEGER PRIMARY KEY,
+                first_name TEXT NOT NULL DEFAULT '',
+                username TEXT NOT NULL DEFAULT '',
+                lang TEXT,
+                referrer_id INTEGER,
+                referrals INTEGER NOT NULL DEFAULT 0,
+                is_banned INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                joined_at TEXT NOT NULL,
+                last_seen TEXT NOT NULL
+            );
+            CREATE TABLE phone_numbers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                service TEXT NOT NULL,
+                country TEXT NOT NULL,
+                number TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'available',
+                assigned_user_id INTEGER,
+                assigned_at TEXT,
+                created_at TEXT NOT NULL
+            );
+            INSERT INTO phone_numbers(service,country,number,status,created_at)
+            VALUES('Any Service','Test','+12025550123','available','2026-01-01T00:00:00Z');
+            CREATE TRIGGER abort_legacy_service_normalization
+            BEFORE UPDATE OF service ON phone_numbers
+            WHEN lower(OLD.service) = 'any service'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced migration failure');
+            END;",
+        )
+        .expect("create legacy schema and deliberate migration failure");
+    }
+
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("migration must fail closed"),
+    };
+    assert!(error.contains("normalize legacy service names"), "{error}");
+
+    let conn = rusqlite::Connection::open(&path).expect("reopen unchanged legacy database");
+    fn has_column(conn: &rusqlite::Connection, table: &str, column: &str) -> bool {
+        let mut statement = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .expect("table info");
+        let rows = statement
+            .query_map([], |row| row.get::<_, String>(1))
+            .expect("columns");
+        for row in rows {
+            if row.expect("column name") == column {
+                return true;
+            }
+        }
+        false
+    }
+    assert!(!has_column(&conn, "users", "points"));
+    assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
+    let schema_version_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version')",
+            [],
+            |row| row.get(0),
+        )
+        .expect("schema metadata probe");
+    assert!(
+        !schema_version_exists,
+        "a failed migration must roll back schema_version table creation too"
+    );
+    let number: String = conn
+        .query_row("SELECT number FROM phone_numbers", [], |row| row.get(0))
+        .expect("legacy number must remain");
+    assert_eq!(number, "+12025550123");
+}
+
+#[test]
+fn refuses_to_open_a_database_from_a_newer_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("future-schema.sqlite");
+    {
+        let db = Db::open(&path).expect("open current database");
+        db.raw_exec(
+            "INSERT OR REPLACE INTO schema_version(version,applied_at) VALUES(999,'future')",
+        );
+    }
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("older binary must not open a newer schema"),
+    };
+    assert!(error.contains("newer than this binary supports"), "{error}");
+}
+
+#[test]
+fn available_prefix_counts_are_grouped_and_never_return_phone_numbers() {
+    let (_dir, db) = temp_db();
+    assert!(db.add_phone_number("WhatsApp", "United States", "+1 (202) 555-0123"));
+    assert!(db.add_phone_number("WhatsApp", "United States", "+1 (202) 555-0124"));
+    assert!(db.add_phone_number("WhatsApp", "Canada", "+1 (204) 555-0123"));
+    assert!(db.add_phone_number("Telegram", "United States", "+1 (202) 555-0125"));
+    assert!(db.add_phone_number("Inactive", "United States", "+1 (202) 555-0199"));
+
+    let active = vec!["WhatsApp".to_string(), "Telegram".to_string()];
+    let counts = db.available_prefix_counts("120", &active);
+    assert_eq!(
+        counts,
+        vec![
+            ("Telegram".to_string(), "United States".to_string(), 1),
+            ("WhatsApp".to_string(), "Canada".to_string(), 1),
+            ("WhatsApp".to_string(), "United States".to_string(), 2),
+        ]
+    );
+
+    // A number that is assigned must disappear from the available count.
+    let candidate = db
+        .list_available_numbers(Some("WhatsApp"), Some("United States"), None)
+        .into_iter()
+        .next()
+        .expect("matching stock");
+    assert!(db.assign_phone_number(candidate.id, 77));
+    let refreshed = db.available_prefix_counts("120", &active);
+    assert_eq!(
+        refreshed
+            .iter()
+            .find(|(service, country, _)| service == "WhatsApp" && country == "United States")
+            .map(|(_, _, count)| *count),
+        Some(1)
+    );
+
+    assert!(db.available_prefix_counts("12", &active).is_empty());
+    assert!(db.available_prefix_counts("120", &[]).is_empty());
+    assert!(db
+        .available_prefix_counts("120", &["Inactive".to_string()])
+        .iter()
+        .all(|(service, _, _)| service == "Inactive"));
+}
+
+#[test]
+fn concurrent_daily_reward_claims_grant_exactly_one_reward() {
+    let (_dir, db) = temp_db();
+    db.touch_user(700, "Daily", "", None);
+    let db = std::sync::Arc::new(db);
+    let mut workers = Vec::new();
+    for _ in 0..16 {
+        let db = db.clone();
+        workers.push(std::thread::spawn(move || db.claim_daily_points(700, 15)));
+    }
+    let results: Vec<(bool, i64)> = workers
+        .into_iter()
+        .map(|worker| worker.join().expect("daily claim worker"))
+        .collect();
+
+    assert_eq!(
+        results.iter().filter(|(claimed, _)| *claimed).count(),
+        1,
+        "only one concurrent claim may win"
+    );
+    assert_eq!(db.get_user(700).expect("user").points, 15);
+    assert_eq!(
+        db.points_history(700, 20)
+            .iter()
+            .filter(|entry| entry.reason == "daily_bonus")
+            .count(),
+        1,
+        "the ledger must contain one daily reward"
+    );
+
+    db.set_banned(700, true);
+    let (claimed, balance) = db.claim_daily_points(700, 15);
+    assert!(!claimed);
+    assert_eq!(balance, 15);
+}

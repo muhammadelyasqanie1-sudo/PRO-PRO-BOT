@@ -173,7 +173,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             )
             .await;
         }
-        _ => {}
+        _ => {
+            ctx.answer(Some("This admin action is no longer available."), true)
+                .await;
+        }
     }
 }
 

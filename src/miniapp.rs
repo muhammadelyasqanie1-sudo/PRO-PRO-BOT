@@ -67,8 +67,11 @@ pub fn validate_init_data(init_data: &str, bot_token: &str) -> Result<(Value, i6
     let secret_key = secret.finalize().into_bytes();
     let mut mac = HmacSha256::new_from_slice(&secret_key).map_err(|e| e.to_string())?;
     mac.update(check_string.as_bytes());
-    let expected = hex::encode(mac.finalize().into_bytes());
-    if expected != received_hash.to_lowercase() {
+    // Decode the supplied hex and use the MAC implementation's
+    // constant-time verifier instead of comparing digest strings directly.
+    let supplied_hash = hex::decode(&received_hash)
+        .map_err(|_| "Invalid Telegram WebApp signature.".to_string())?;
+    if mac.verify_slice(&supplied_hash).is_err() {
         return Err("Telegram WebApp signature verification failed.".into());
     }
 
@@ -739,7 +742,13 @@ async fn admin_tenant_bot_action(
                     json!({"ok": false, "error": "This connection has already been revoked."}),
                 );
             }
-            app.db.set_tenant_bot_status(bot_id, "disabled");
+            if let Err(error) = app.db.set_tenant_bot_status_checked(bot_id, "disabled") {
+                log::error!("Could not disable customer bot {bot_id}: {error}");
+                return json_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    json!({"ok": false, "error": "Customer bot status could not be saved."}),
+                );
+            }
             app.tenant_bot_clients
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -787,7 +796,12 @@ async fn admin_tenant_bot_action(
             ) {
                 Ok(value) => value,
                 Err(_) => {
-                    app.db.set_tenant_bot_status(bot_id, "error");
+                    if let Err(status_error) = app.db.set_tenant_bot_status_checked(bot_id, "error")
+                    {
+                        log::error!(
+                            "Could not mark customer bot {bot_id} as error: {status_error}"
+                        );
+                    }
                     return json_response(
                         StatusCode::SERVICE_UNAVAILABLE,
                         json!({"ok": false, "error": "Saved bot credentials could not be decrypted. Reconnect the bot."}),

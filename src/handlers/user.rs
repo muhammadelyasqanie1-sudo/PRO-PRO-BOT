@@ -122,7 +122,7 @@ pub async fn open_mini_app(ctx: &Ctx) {
         crate::buttons::render_inline("mini_app", None, false, false, &[("url", target.clone())])
             .unwrap_or_else(|| {
                 json!({"inline_keyboard": [[ib(
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "🚀 Open PRO PRO BOT Mini App / باز کردن مینی‌اپ",
                     Some("success"),
                     &[("web_app", json!({"url": target}))],
                 )]]})
@@ -150,7 +150,9 @@ pub async fn route_text(ctx: &Ctx) {
         key = Some("menu_daily_points".into());
     }
     // Admin-edited buttons win over the built-in labels.
-    if let Some(button) = crate::buttons::resolve_text(&msg, Some(&lang)) {
+    if let Some(button) =
+        crate::buttons::resolve_text(&msg, Some(&lang), ctx.is_admin(), ctx.is_owner())
+    {
         if let Some(menu_id) = button.value.strip_prefix("menu:") {
             if let Some((text, markup)) =
                 crate::buttons::menu_view(menu_id, Some(&lang), ctx.is_admin(), false)
@@ -420,7 +422,7 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             ctx.reply_markup(&t(Some(&lang), "choose_number_service"), Some(&markup))
                 .await;
         }
-        "menu_sessions" | "menu_search" => {
+        "menu_sessions" => {
             let assigned = app.db.assigned_sessions(ctx.user_id, 6);
             if assigned.is_empty() {
                 ctx.reply(&t(Some(&lang), "sessions_empty")).await;
@@ -511,6 +513,12 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             );
             ctx.reply_markup(&text, Some(&json!({"inline_keyboard": rows})))
                 .await;
+        }
+        "menu_search" => {
+            let mut session = app.session(ctx.user_id);
+            session.state = Some("number_prefix_search".into());
+            app.save_session(ctx.user_id, session);
+            ctx.reply(&t(Some(&lang), "prefix_search_prompt")).await;
         }
         "menu_language" => {
             let markup = language_keyboard("lang");
@@ -1015,6 +1023,61 @@ pub async fn on_number_request(ctx: &Ctx, data: &str) {
     if parts.len() >= 2 && (parts[0] == "operator" || parts[0] == "operator_page") {
         ctx.reply(&t(Some(&lang), "no_numbers")).await;
     }
+}
+
+/// Search currently available inventory by international prefix without
+/// disclosing any complete phone number.
+pub async fn handle_prefix_search_state(ctx: &Ctx) {
+    let row = ctx.app.db.get_user(ctx.user_id).unwrap_or_default();
+    let lang = row.lang.clone();
+    let raw = ctx.text.trim();
+    let valid =
+        (3..=8).contains(&raw.len()) && raw.chars().all(|character| character.is_ascii_digit());
+    if !valid {
+        ctx.reply(&t(lang.as_deref(), "prefix_search_invalid"))
+            .await;
+        return;
+    }
+
+    let active_services = ctx.app.db.list_active_services();
+    let matches = ctx.app.db.available_prefix_counts(raw, &active_services);
+    let mut session = ctx.app.session(ctx.user_id);
+    session.state = None;
+    ctx.app.save_session(ctx.user_id, session);
+
+    if matches.is_empty() {
+        ctx.reply(&fill(
+            &t(lang.as_deref(), "prefix_search_none"),
+            &[("prefix", html_escape(raw))],
+        ))
+        .await;
+        return;
+    }
+
+    let total: i64 = matches.iter().map(|(_, _, count)| *count).sum();
+    let items = matches
+        .iter()
+        .map(|(service, country, count)| {
+            fill(
+                &t(lang.as_deref(), "prefix_search_item"),
+                &[
+                    ("service", html_escape(service)),
+                    ("country", html_escape(country)),
+                    ("count", count.to_string()),
+                ],
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\\n");
+    let text = fill(
+        &t(lang.as_deref(), "prefix_search_results"),
+        &[
+            ("prefix", html_escape(raw)),
+            ("total", total.to_string()),
+            ("items", items),
+        ],
+    );
+    ctx.reply(&text).await;
 }
 
 pub async fn handle_points_state(ctx: &Ctx, state: &str) {
