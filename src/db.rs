@@ -1490,7 +1490,7 @@ impl Db {
     pub fn set_tenant_bot_status(&self, bot_record_id: i64, status: &str) {
         let status = if matches!(
             status,
-            "connected_pending_runtime" | "disabled" | "error"
+            "connected_pending_runtime" | "runtime_running" | "disabled" | "error"
         ) {
             status
         } else {
