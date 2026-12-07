@@ -783,6 +783,60 @@ impl Db {
         .map_err(|e| e.to_string())
     }
 
+    pub fn enqueue_broadcast_job(
+        &self,
+        job: &BroadcastJob,
+        idempotency_key: &str,
+        payload_json: &str,
+    ) -> Result<i64, String> {
+        if idempotency_key.len() < 8
+            || idempotency_key.len() > 180
+            || payload_json.len() > 64 * 1024
+        {
+            return Err("Invalid broadcast queue parameters.".into());
+        }
+        let now = now_iso();
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO broadcast_job(
+                id,status,src_chat,src_msg,admin_chat,cursor,sent,blocked,failed,updated_at
+             ) VALUES(1,?,?,?,?,?,?,?,?,?)
+             ON CONFLICT(id) DO UPDATE SET status=excluded.status,src_chat=excluded.src_chat,
+                src_msg=excluded.src_msg,admin_chat=excluded.admin_chat,cursor=excluded.cursor,
+                sent=excluded.sent,blocked=excluded.blocked,failed=excluded.failed,
+                updated_at=excluded.updated_at",
+            params![
+                job.status,
+                job.src_chat,
+                job.src_msg,
+                job.admin_chat,
+                job.cursor,
+                job.sent,
+                job.blocked,
+                job.failed,
+                now
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT OR IGNORE INTO background_jobs(
+                kind,status,idempotency_key,payload_json,max_attempts,available_at,created_at,updated_at
+             ) VALUES('broadcast','queued',?,?,5,?,?,?)",
+            params![idempotency_key, payload_json, now, now, now],
+        )
+        .map_err(|e| e.to_string())?;
+        let id = tx
+            .query_row(
+                "SELECT id FROM background_jobs WHERE kind='broadcast' AND idempotency_key=?",
+                params![idempotency_key],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(id)
+    }
+
     pub fn claim_next_background_job(
         &self,
         worker_id: &str,
