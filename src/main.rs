@@ -11,7 +11,6 @@ use proprob::config::Settings;
 use proprob::db::Db;
 use proprob::{api, backup, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
 
-
 fn storage_bytes(path: &Path) -> u64 {
     fn walk(path: &Path) -> u64 {
         let Ok(entries) = std::fs::read_dir(path) else {
