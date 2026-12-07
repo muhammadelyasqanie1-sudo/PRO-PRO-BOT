@@ -168,18 +168,12 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
-        .route(
-            "/api/bots/menu",
-            get(tenant_menu).post(save_tenant_menu),
-        )
+        .route("/api/bots/menu", get(tenant_menu).post(save_tenant_menu))
         .route("/api/bots/orders", get(tenant_orders))
         .route("/api/bots/connect", post(connect_tenant_bot))
         .route("/api/bots/channel", post(connect_tenant_channel))
         .route("/api/admin/tenants", get(admin_tenant_bots))
-        .route(
-            "/api/admin/tenants/action",
-            post(admin_tenant_bot_action),
-        )
+        .route("/api/admin/tenants/action", post(admin_tenant_bot_action))
         .route("/api/number", post(request_number))
         .route("/api/number/release", post(release_number))
         .route(
@@ -737,8 +731,7 @@ async fn admin_tenant_bot_action(
             json!({"ok": false, "error": "Invalid bot action."}),
         );
     }
-    let Some((_tenant_id, telegram_bot_id, current_status)) =
-        app.db.tenant_bot_identity(bot_id)
+    let Some((_tenant_id, telegram_bot_id, current_status)) = app.db.tenant_bot_identity(bot_id)
     else {
         return json_response(
             StatusCode::NOT_FOUND,
