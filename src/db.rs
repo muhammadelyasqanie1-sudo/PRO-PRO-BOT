@@ -2328,6 +2328,19 @@ impl Db {
         );
     }
 
+    /// Persist a setting and surface SQLite errors to callers whose
+    /// in-memory state must not advance unless durable storage succeeded.
+    pub fn set_setting_checked(&self, key: &str, value: &str) -> Result<(), String> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO settings (key, value) VALUES (?, ?) \
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )
+        .map(|_| ())
+        .map_err(|error| format!("Cannot persist setting {key}: {error}"))
+    }
+
     pub fn set_setting(&self, key: &str, value: &str) {
         self.exec(
             "INSERT INTO settings (key, value) VALUES (?, ?) \
