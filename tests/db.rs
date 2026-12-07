@@ -365,12 +365,16 @@ fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
     }
     assert!(!has_column(&conn, "users", "points"));
     assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
-    let version_rows: i64 = conn
-        .query_row("SELECT COUNT(*) FROM schema_version", [], |row| row.get(0))
-        .expect("schema version table exists");
-    assert_eq!(
-        version_rows, 0,
-        "failed migration must not stamp the schema"
+    let schema_version_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version')",
+            [],
+            |row| row.get(0),
+        )
+        .expect("schema metadata probe");
+    assert!(
+        !schema_version_exists,
+        "a failed migration must roll back schema_version table creation too"
     );
     let number: String = conn
         .query_row("SELECT number FROM phone_numbers", [], |row| row.get(0))
