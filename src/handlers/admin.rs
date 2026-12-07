@@ -247,9 +247,29 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                             Some(job) => {
                                 text.push_str(&format!(
                                     "\n\n📣 <b>Current broadcast: {}</b>\n✅ Delivered: <b>{}</b> · 🚫 Blocked: <b>{}</b> · ⚠️ Failed: <b>{}</b>",
-                                    if job.paused() { "paused" } else { "running" },
+                                    if job.paused() { "paused" } else { job.status.as_str() },
                                     job.sent, job.blocked, job.failed
                                 ));
+                                if let Some(queue) = app
+                                    .db
+                                    .latest_background_job("broadcast", "running")
+                                    .or_else(|| app.db.latest_background_job("broadcast", "queued"))
+                                    .or_else(|| app.db.latest_background_job("broadcast", "paused"))
+                                {
+                                    let percent = if queue.progress_total > 0 {
+                                        queue.progress_current.saturating_mul(100) / queue.progress_total
+                                    } else {
+                                        0
+                                    };
+                                    text.push_str(&format!(
+                                        "\n⏳ Queue: <b>{}/{}</b> ({percent}%) · Attempt <b>{}/{}</b>\n{}",
+                                        queue.progress_current,
+                                        queue.progress_total,
+                                        queue.attempts,
+                                        queue.max_attempts,
+                                        esc(&queue.progress_message)
+                                    ));
+                                }
                                 with_broadcast_controls(base, &job.status)
                             }
                             None => base,
@@ -825,6 +845,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         }
         "bc_resume" => resume_broadcast(ctx).await,
         "bc_discard" => {
+            for status in ["paused", "queued", "failed"] {
+                if let Some(queued) = db.latest_background_job("broadcast", status) {
+                    db.cancel_background_job(queued.id);
+                }
+            }
             db.clear_broadcast_job();
             app.clear_broadcast_pause();
             edit(ctx, "🗑 Broadcast job discarded.", Some(&back_keyboard())).await;
