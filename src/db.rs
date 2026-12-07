@@ -409,7 +409,9 @@ impl Db {
         // All in-place upgrades and the version stamp are one transaction.
         // If any probe or statement fails, SQLite rolls the migration back and
         // the caller refuses to start against a partially upgraded database.
-        let tx = conn.transaction().map_err(|e| format!("Cannot begin database migration: {e}"))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Cannot begin database migration: {e}"))?;
 
         if !column_exists(&tx, "users", "points")? {
             tx.execute(
