@@ -695,7 +695,13 @@ async fn assign_numbers(ctx: &Ctx, lang: &str, service: &str, country: &str) {
     let request_key = format!("bot:{}:update:{}", ctx.app.tg.id, ctx.update_id);
     let request_hash = format!("{}|{}|3", service.to_lowercase(), country.to_lowercase());
     let assigned_values = match ctx.app.db.assign_phone_numbers_idempotent(
-        ctx.user_id, "telegram_number", service, country, &request_key, &request_hash, 3
+        ctx.user_id,
+        "telegram_number",
+        service,
+        country,
+        &request_key,
+        &request_hash,
+        3,
     ) {
         Ok(values) => values,
         Err(error) => {
