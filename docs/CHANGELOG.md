@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### معماری و سخت‌سازی پایه (2026-12-07)
+- افزودن `docs/ARCHITECTURE.md` و همسان‌سازی نقشه فنی/وضعیت پروژه با معماری واقعی Rust، Axum، Telegram polling و SQLite مشترک.
+- ثبت صریح محدودیت runtime ربات‌های مشتری: نسخهٔ فعلی پایه است و هنوز feature parity کامل با ربات اصلی ندارد.
+- اجرای Migrationهای ستونی و ثبت نسخهٔ schema در یک تراکنش؛ خطاهای introspection/DDL/update دیگر نادیده گرفته نمی‌شوند و migration ناقص rollback می‌شود.
+- در startup، شکست یا نتیجهٔ غیر `ok` در SQLite quick_check باعث توقف fail-closed سرویس می‌شود.
+- حفظ اجباری منوهای built-in در `buttons::replace_layout`؛ درخواست حذف نامعتبر قبل از تغییر DB یا state حافظه رد می‌شود.
+- اعتبارسنجی HMAC مربوط به Telegram Mini App از `Mac::verify_slice` استفاده می‌کند تا مقایسهٔ digest به‌صورت constant-time انجام شود.
+- تست‌های regression برای rollback migration، جلوگیری از حذف منوی داخلی و پذیرش hash hex با حروف بزرگ افزوده شد؛ نتیجهٔ نهایی پس از CI ثبت می‌شود.
+
+
 ### Mini App برای کاربران (نه فقط ادمین)
 - احراز هویت به دو لایه تقسیم شد: `telegram_user` (هویت + مسدودی + تعمیر) و `require_admin` (نقش). همهٔ `/api/admin/*` فقط از مسیر دوم عبور می‌کنند.
 - کاربر عادی حالا `GET /api/me`, `GET /api/catalog`, `GET /api/sessions`, `POST /api/number` را دارد.
