@@ -168,12 +168,10 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
-        .route("/api/bots/menu", get(tenant_menu).post(save_tenant_menu))
         .route("/api/bots/orders", get(tenant_orders))
         .route("/api/bots/connect", post(connect_tenant_bot))
         .route("/api/bots/channel", post(connect_tenant_channel))
         .route("/api/admin/tenants", get(admin_tenant_bots))
-        .route("/api/admin/tenants/action", post(admin_tenant_bot_action))
         .route("/api/number", post(request_number))
         .route("/api/number/release", post(release_number))
         .route(
@@ -330,50 +328,6 @@ async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl I
         StatusCode::OK,
         json!({"ok": true, "bots": app.db.tenant_bots_for_owner(session.row.id)}),
     )
-}
-
-/// Read the caller's own customer-bot menu configuration.
-async fn tenant_menu(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
-        Ok(s) => s,
-        Err(error) => return error,
-    };
-    if app.db.tenant_bots_for_owner(session.row.id).is_empty() {
-        return json_response(
-            StatusCode::NOT_FOUND,
-            json!({"ok": false, "error": "Connect a customer bot before editing its menu."}),
-        );
-    }
-    json_response(
-        StatusCode::OK,
-        json!({"ok": true, "menu": app.db.tenant_menu_for_owner(session.row.id)}),
-    )
-}
-
-/// Update safe display labels only; action callback identifiers are never user supplied.
-async fn save_tenant_menu(
-    State(app): State<SharedApp>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
-        Ok(s) => s,
-        Err(error) => return error,
-    };
-    let Some(payload) = body_json(&body) else {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Invalid request body."}),
-        );
-    };
-    let menu = payload.get("menu").unwrap_or(&payload);
-    match app.db.save_tenant_menu(session.row.id, menu) {
-        Ok(saved) => json_response(StatusCode::OK, json!({"ok": true, "menu": saved})),
-        Err(error) => json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": error}),
-        ),
-    }
 }
 
 /// Tenant owners can see order metadata for their own bots, but never OTP contents.
@@ -693,151 +647,6 @@ async fn admin_tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> 
     )
 }
 
-/// Platform-owner lifecycle controls for customer bot connections.
-async fn admin_tenant_bot_action(
-    State(app): State<SharedApp>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> impl IntoResponse {
-    let session = match telegram_user(&app, &headers).await {
-        Ok(s) => s,
-        Err(error) => return error,
-    };
-    if session.row.id != app.settings.owner_id {
-        return json_response(
-            StatusCode::FORBIDDEN,
-            json!({"ok": false, "error": "Platform owner access required."}),
-        );
-    }
-    let Some(payload) = body_json(&body) else {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Invalid request body."}),
-        );
-    };
-    let bot_id = payload.get("bot_id").and_then(Value::as_i64).unwrap_or(0);
-    let action = payload.get("action").and_then(Value::as_str).unwrap_or("");
-    if bot_id <= 0 || !matches!(action, "enable" | "disable" | "revoke") {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Invalid bot action."}),
-        );
-    }
-    let Some((_tenant_id, telegram_bot_id, current_status)) = app.db.tenant_bot_identity(bot_id)
-    else {
-        return json_response(
-            StatusCode::NOT_FOUND,
-            json!({"ok": false, "error": "Customer bot not found."}),
-        );
-    };
-
-    match action {
-        "disable" => {
-            if current_status == "revoked" {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "This connection has already been revoked."}),
-                );
-            }
-            app.db.set_tenant_bot_status(bot_id, "disabled");
-            app.tenant_bot_clients
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .remove(&telegram_bot_id);
-            json_response(
-                StatusCode::OK,
-                json!({"ok": true, "bot_id": bot_id, "status": "disabled"}),
-            )
-        }
-        "enable" => {
-            if current_status == "revoked" {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "Revoked connections cannot be re-enabled. The customer must connect the bot again."}),
-                );
-            }
-            if current_status != "disabled" {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "Only a disabled bot can be re-enabled."}),
-                );
-            }
-            if app
-                .tenant_bots_running
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .contains(&bot_id)
-            {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "The bot runtime is still stopping. Wait a few seconds, refresh, and enable it again."}),
-                );
-            }
-            let Some((saved_tenant_id, saved_bot_id, encrypted_token)) =
-                app.db.enable_tenant_bot(bot_id)
-            else {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "The bot state changed. Refresh and try again."}),
-                );
-            };
-            let token = match crate::secrets::decrypt_bot_token(
-                &app.settings.bot_token_encryption_key,
-                &encrypted_token,
-            ) {
-                Ok(value) => value,
-                Err(_) => {
-                    app.db.set_tenant_bot_status(bot_id, "error");
-                    return json_response(
-                        StatusCode::SERVICE_UNAVAILABLE,
-                        json!({"ok": false, "error": "Saved bot credentials could not be decrypted. Reconnect the bot."}),
-                    );
-                }
-            };
-            let bot = match crate::api::Tg::new_with_base(
-                token,
-                app.settings.telegram_api_base.clone(),
-            )
-            .await
-            {
-                Ok(bot) if bot.id == saved_bot_id => bot,
-                _ => {
-                    app.db.set_tenant_bot_status(bot_id, "error");
-                    return json_response(
-                        StatusCode::BAD_GATEWAY,
-                        json!({"ok": false, "error": "Telegram could not verify the saved bot. Reconnect it in My bots."}),
-                    );
-                }
-            };
-            crate::tenant_runtime::start(app.clone(), bot_id, saved_tenant_id, bot);
-            json_response(
-                StatusCode::OK,
-                json!({"ok": true, "bot_id": bot_id, "status": "runtime_starting"}),
-            )
-        }
-        "revoke" => {
-            let Some(revoked_bot_id) = app.db.revoke_tenant_bot(bot_id) else {
-                return json_response(
-                    StatusCode::CONFLICT,
-                    json!({"ok": false, "error": "This connection has already been revoked."}),
-                );
-            };
-            app.tenant_bot_clients
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .remove(&revoked_bot_id);
-            json_response(
-                StatusCode::OK,
-                json!({"ok": true, "bot_id": bot_id, "status": "revoked", "cancelled_orders": true}),
-            )
-        }
-        _ => json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Unsupported action."}),
-        ),
-    }
-}
-
 async fn request_number(
     State(app): State<SharedApp>,
     headers: HeaderMap,
@@ -869,36 +678,29 @@ async fn request_number(
         .chars()
         .take(60)
         .collect::<String>();
+    let key = headers
+        .get("Idempotency-Key")
+        .and_then(|v| v.to_str().ok())
+        .or_else(|| payload.get("idempotency_key").and_then(Value::as_str))
+        .unwrap_or("")
+        .trim();
+    if key.len() < 8
+        || key.len() > 128
+        || !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c))
+    {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "A valid Idempotency-Key is required. Retry the same request with the same key."}),
+        );
+    }
     if service.is_empty() || country.is_empty() {
         return json_response(
             StatusCode::BAD_REQUEST,
             json!({"ok": false, "error": "Choose a service and country."}),
         );
     }
-    let uid = session.row.id;
-    let lock = {
-        let mut locks = app.request_locks.lock().unwrap_or_else(|e| e.into_inner());
-        locks
-            .entry(uid)
-            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
-            .clone()
-    };
-    let _guard = lock.lock().await;
-
-    let elapsed = {
-        let times = app.request_times.lock().unwrap_or_else(|e| e.into_inner());
-        times.get(&uid).map(|t| t.elapsed())
-    };
-    if let Some(elapsed) = elapsed {
-        if elapsed < Duration::from_secs(5) {
-            let remaining = 5.0 - elapsed.as_secs_f64();
-            return json_response(
-                StatusCode::TOO_MANY_REQUESTS,
-                json!({"ok": false, "error": format!("Please wait {} seconds before requesting another number.", (remaining.ceil() as i64).max(1))}),
-            );
-        }
-    }
-
     let active = app.db.list_active_services();
     let canonical = active
         .iter()
@@ -910,28 +712,98 @@ async fn request_number(
             json!({"ok": false, "error": "This service is not currently enabled."}),
         );
     };
+    let uid = session.row.id;
+    let request_hash = format!(
+        "{}|{}|2",
+        canonical_service.to_lowercase(),
+        country.to_lowercase()
+    );
+    match app
+        .db
+        .idempotent_number_result(uid, "miniapp_number", key, &request_hash)
+    {
+        Ok(Some(assigned)) => {
+            let first = assigned.first().cloned().unwrap_or(Value::Null);
+            return json_response(
+                StatusCode::CREATED,
+                json!({
+                    "ok": true, "numbers": assigned, "number": first,
+                    "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+                    "replayed": true
+                }),
+            );
+        }
+        Err(error) => {
+            return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error}))
+        }
+        Ok(None) => {}
+    }
+
+    let lock = {
+        let mut locks = app.request_locks.lock().unwrap_or_else(|e| e.into_inner());
+        locks
+            .entry(uid)
+            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
+            .clone()
+    };
+    let _guard = lock.lock().await;
+    // Another identical request may have completed while this one waited
+    // for the per-user lock. Re-check before enforcing the cooldown.
+    match app
+        .db
+        .idempotent_number_result(uid, "miniapp_number", key, &request_hash)
+    {
+        Ok(Some(assigned)) => {
+            let first = assigned.first().cloned().unwrap_or(Value::Null);
+            return json_response(
+                StatusCode::CREATED,
+                json!({
+                    "ok": true, "numbers": assigned, "number": first,
+                    "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+                    "replayed": true
+                }),
+            );
+        }
+        Err(error) => {
+            return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error}))
+        }
+        Ok(None) => {}
+    }
+
+    let elapsed = {
+        let times = app.request_times.lock().unwrap_or_else(|e| e.into_inner());
+        times.get(&uid).map(|t| t.elapsed())
+    };
+    if let Some(elapsed) = elapsed {
+        if elapsed < Duration::from_secs(5) {
+            let remaining = 5.0 - elapsed.as_secs_f64();
+            return json_response(
+                StatusCode::TOO_MANY_REQUESTS,
+                json!({
+                    "ok": false,
+                    "error": format!("Please wait {} seconds before requesting another number.", (remaining.ceil() as i64).max(1))
+                }),
+            );
+        }
+    }
     app.request_times
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(uid, Instant::now());
-    let candidates = app
-        .db
-        .list_available_numbers(Some(&canonical_service), Some(&country), None);
-    let mut assigned = Vec::new();
-    for candidate in candidates {
-        if app.db.assign_phone_number(candidate.id, uid) {
-            assigned.push(json!({
-                "id": candidate.id,
-                "service": candidate.service,
-                "country": candidate.country,
-                "number": candidate.number,
-                "created_at": candidate.created_at,
-            }));
-            if assigned.len() == 2 {
-                break;
-            }
+    let assigned = match app.db.assign_phone_numbers_idempotent(
+        uid,
+        "miniapp_number",
+        &canonical_service,
+        &country,
+        key,
+        &request_hash,
+        2,
+    ) {
+        Ok(rows) => rows,
+        Err(error) => {
+            return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error}))
         }
-    }
+    };
     if assigned.is_empty() {
         return json_response(
             StatusCode::CONFLICT,
@@ -946,6 +818,7 @@ async fn request_number(
             "numbers": assigned,
             "number": first,
             "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+            "replayed": false
         }),
     )
 }
