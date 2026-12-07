@@ -388,9 +388,6 @@ impl Db {
             [],
         );
         // Migration for databases created before assigned numbers expired.
-        if !column_exists(&conn, "phone_numbers", "assigned_tenant_id") {
-            let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_tenant_id INTEGER", []);
-        }
         if !column_exists(&conn, "phone_numbers", "assigned_at") {
             let _ = conn.execute("ALTER TABLE phone_numbers ADD COLUMN assigned_at TEXT", []);
         }
