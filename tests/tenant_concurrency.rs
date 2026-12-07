@@ -78,3 +78,21 @@ fn revoking_a_tenant_bot_returns_its_active_numbers_and_erases_credential() {
     assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "revoked");
     assert_eq!(db.revoke_tenant_bot(bot_record_id), None);
 }
+
+#[test]
+fn customer_menu_labels_are_tenant_owned_and_persisted() {
+    let (_dir, db) = test_db();
+    db.register_tenant_bot(72001, "Menu test", 72002, "menu_test_bot", "encrypted")
+        .expect("register tenant bot");
+    assert!(db.save_tenant_menu(
+        72001,
+        "Hello from my service",
+        "📲 Request a number",
+        "🆘 Customer help",
+    ));
+    let menu = db.tenant_menu_for_owner(72001);
+    assert_eq!(menu["welcome_text"], "Hello from my service");
+    assert_eq!(menu["get_number_label"], "📲 Request a number");
+    assert_eq!(menu["help_label"], "🆘 Customer help");
+    assert_eq!(db.tenant_menu_for_owner(72002)["get_number_label"], "📱 Get a number");
+}
