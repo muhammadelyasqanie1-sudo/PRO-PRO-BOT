@@ -710,16 +710,35 @@ async fn assign_numbers(ctx: &Ctx, lang: &str, service: &str, country: &str) {
             return;
         }
     };
-    let assigned: Vec<PhoneNumber> = assigned_values.into_iter().map(|value| PhoneNumber {
-        id: value.get("id").and_then(Value::as_i64).unwrap_or(0),
-        service: value.get("service").and_then(Value::as_str).unwrap_or(service).to_string(),
-        country: value.get("country").and_then(Value::as_str).unwrap_or(country).to_string(),
-        number: value.get("number").and_then(Value::as_str).unwrap_or("").to_string(),
-        status: "assigned".into(),
-        assigned_user_id: Some(ctx.user_id),
-        assigned_at: None,
-        created_at: value.get("created_at").and_then(Value::as_str).unwrap_or("").to_string(),
-    }).collect();
+    let assigned: Vec<PhoneNumber> = assigned_values
+        .into_iter()
+        .map(|value| PhoneNumber {
+            id: value.get("id").and_then(Value::as_i64).unwrap_or(0),
+            service: value
+                .get("service")
+                .and_then(Value::as_str)
+                .unwrap_or(service)
+                .to_string(),
+            country: value
+                .get("country")
+                .and_then(Value::as_str)
+                .unwrap_or(country)
+                .to_string(),
+            number: value
+                .get("number")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            status: "assigned".into(),
+            assigned_user_id: Some(ctx.user_id),
+            assigned_at: None,
+            created_at: value
+                .get("created_at")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+        })
+        .collect();
     if assigned.is_empty() {
         ctx.reply(&t(Some(lang), "no_numbers")).await;
         return;
