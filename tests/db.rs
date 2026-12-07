@@ -727,3 +727,21 @@ fn paused_background_jobs_can_be_resumed_or_cancelled() {
     assert!(db.cancel_background_job(id));
     assert_eq!(db.background_job(id).unwrap().status, "cancelled");
 }
+
+#[test]
+fn broadcast_state_and_queue_entry_are_created_atomically() {
+    let (_dir, db) = temp_db();
+    let broadcast = proprob::db::BroadcastJob::new(-100, 42, 9001);
+    let queue_id = db
+        .enqueue_broadcast_job(
+            &broadcast,
+            "broadcast-atomic-key-01",
+            r#"{"src_chat":-100,"src_msg":42,"admin_chat":9001}"#,
+        )
+        .expect("atomic broadcast enqueue");
+    assert_eq!(db.broadcast_job().unwrap().src_msg, 42);
+    let queued = db.background_job(queue_id).unwrap();
+    assert_eq!(queued.kind, "broadcast");
+    assert_eq!(queued.status, "queued");
+    assert_eq!(queued.max_attempts, 5);
+}
