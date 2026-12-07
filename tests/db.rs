@@ -697,9 +697,7 @@ fn expired_background_job_lease_can_be_reclaimed_safely() {
         .unwrap();
     assert_eq!(first.worker_id.as_deref(), Some("worker-a"));
 
-    db.raw_exec(
-        "UPDATE background_jobs SET locked_at='2000-01-01T00:00:00+00:00' WHERE id=1",
-    );
+    db.raw_exec("UPDATE background_jobs SET locked_at='2000-01-01T00:00:00+00:00' WHERE id=1");
     let reclaimed = db
         .claim_next_background_job("worker-b", 30)
         .expect("reclaim")
