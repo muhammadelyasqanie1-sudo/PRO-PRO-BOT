@@ -96,3 +96,39 @@ fn customer_menu_labels_are_tenant_owned_and_persisted() {
     assert_eq!(menu["help_label"], "🆘 Customer help");
     assert_eq!(db.tenant_menu_for_owner(72002)["get_number_label"], "📱 Get a number");
 }
+
+#[test]
+fn tenant_otp_route_is_isolated_and_disabled_bots_are_not_routable() {
+    let (_dir, db) = test_db();
+    db.add_phone_numbers_bulk("WhatsApp", "Testland", &["+15550002222".to_string()]);
+    let bot_record_id = db
+        .register_tenant_bot(73001, "OTP route test", 73002, "otp_route_test_bot", "encrypted-token")
+        .expect("register tenant bot");
+    let tenant_id = db.tenant_id_for_owner(73001).expect("tenant exists");
+    db.save_tenant_channel(73001, bot_record_id, -10073003, "OTP test channel", "")
+        .expect("save verified test channel");
+    let number_id = db
+        .list_available_numbers(Some("WhatsApp"), Some("Testland"), None)
+        .first()
+        .expect("one stock number")
+        .id;
+    assert!(db.assign_phone_number_for_tenant(number_id, 73004, tenant_id));
+
+    let route = db.tenant_otp_route("+15550002222").expect("active tenant route");
+    assert_eq!(route.telegram_user_id, 73004);
+    assert_eq!(route.telegram_bot_id, 73002);
+    assert_eq!(route.channel_id, Some(-10073003));
+
+    db.set_tenant_bot_status(bot_record_id, "disabled");
+    assert!(db.tenant_otp_route("+15550002222").is_none());
+    assert!(db.has_tenant_number_assignment("+15550002222"));
+    assert!(db.tenant_bot_secret_for_owner(73001, bot_record_id).is_none());
+
+    let (restored_tenant, restored_bot, encrypted) = db
+        .enable_tenant_bot(bot_record_id)
+        .expect("disabled bot can be restored");
+    assert_eq!(restored_tenant, tenant_id);
+    assert_eq!(restored_bot, 73002);
+    assert_eq!(encrypted, "encrypted-token");
+    assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "connected_pending_runtime");
+}
