@@ -561,7 +561,9 @@ impl Db {
         };
 
         let existing = match tx
-            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |row| row.get::<_, i64>(0))
+            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |row| {
+                row.get::<_, i64>(0)
+            })
             .optional()
         {
             Ok(existing) => existing.is_some(),
