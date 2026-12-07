@@ -386,15 +386,18 @@ fn miniapp_number_allocation_replays_the_original_result() {
             2,
         )
         .expect("idempotent replay");
-    assert_eq!(replay, first, "retry must return the exact original assignment");
+    assert_eq!(
+        replay, first,
+        "retry must return the exact original assignment"
+    );
     assert_eq!(
         db.assigned_count(),
         2,
         "retry must not allocate additional numbers"
     );
 
-    assert!(db
-        .assign_phone_numbers_idempotent(
+    assert!(
+        db.assign_phone_numbers_idempotent(
             77,
             "miniapp_number",
             "WhatsApp",
@@ -403,7 +406,9 @@ fn miniapp_number_allocation_replays_the_original_result() {
             "telegram|afghanistan|2",
             2,
         )
-        .is_err(), "reusing a key for a different payload must be rejected");
+        .is_err(),
+        "reusing a key for a different payload must be rejected"
+    );
 
     let telegram = db
         .assign_phone_numbers_idempotent(
