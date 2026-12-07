@@ -72,7 +72,10 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     );
     assert_eq!(
         db.tenant_user_info(tenant_b, 303)
-            .and_then(|user| user.get("first_name").and_then(|v| v.as_str()).map(str::to_string))
+            .and_then(|user| user
+                .get("first_name")
+                .and_then(|v| v.as_str())
+                .map(str::to_string))
             .as_deref(),
         Some("User B")
     );
