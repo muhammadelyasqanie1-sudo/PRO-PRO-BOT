@@ -2062,6 +2062,71 @@ impl Db {
         changed
     }
 
+    pub fn adjust_points_idempotent(
+        &self,
+        actor_id: i64,
+        user_id: i64,
+        delta: i64,
+        reason: &str,
+        key: &str,
+        request_hash: &str,
+    ) -> Result<bool, String> {
+        if delta == 0 || delta.abs() > 1_000_000_000 {
+            return Ok(false);
+        }
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let existing: Option<(String, String)> = tx
+            .query_row(
+                "SELECT request_hash,response_json FROM operation_idempotency WHERE user_id=? AND operation='admin_points_adjustment' AND idempotency_key=?",
+                params![actor_id, key],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if let Some((stored_hash, response)) = existing {
+            if stored_hash != request_hash {
+                return Err("This admin adjustment key was already used for a different change.".into());
+            }
+            return serde_json::from_str(&response).map_err(|e| e.to_string());
+        }
+
+        let changed = if delta < 0 {
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=? AND points>=?",
+                params![delta, user_id, -delta],
+            )
+        } else {
+            tx.execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![delta, user_id],
+            )
+        }
+        .map_err(|e| e.to_string())?;
+        if changed != 1 {
+            return Ok(false);
+        }
+        let now = now_iso();
+        tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
+            params![
+                user_id,
+                delta,
+                reason.chars().take(100).collect::<String>(),
+                actor_id,
+                now
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.execute(
+            "INSERT INTO operation_idempotency(user_id,operation,idempotency_key,request_hash,response_json,created_at) VALUES(?,'admin_points_adjustment',?,?,'true',?)",
+            params![actor_id, key, request_hash, now],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+
     pub fn transfer_points(&self, sender_id: i64, recipient_id: i64, amount: i64) -> bool {
         if sender_id == recipient_id || amount <= 0 || amount > 1_000_000_000 {
             return false;
