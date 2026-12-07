@@ -678,7 +678,10 @@ fn failed_layout_database_write_does_not_update_memory() {
 
     let error = buttons::replace_layout(&db, &value)
         .expect_err("failed durable write must reject layout replacement");
-    assert!(error.contains("Cannot persist setting button_layout_v1"), "{error}");
+    assert!(
+        error.contains("Cannot persist setting button_layout_v1"),
+        "{error}"
+    );
     assert_eq!(db.get_setting(buttons::SETTING_KEY, ""), before_db);
     assert_eq!(
         serde_json::to_value(buttons::snapshot()).expect("layout json after failure"),
@@ -686,4 +689,3 @@ fn failed_layout_database_write_does_not_update_memory() {
         "memory must not change when persistent storage rejects the write"
     );
 }
-
