@@ -1956,8 +1956,8 @@ impl Db {
         }
 
         let changed = match tx.execute(
-            "UPDATE users SET points=points+? WHERE id=? AND is_banned=0",
-            params![amount, user_id],
+            "UPDATE users SET points=points+? WHERE id=? AND is_banned=0 AND points<=?",
+            params![amount, user_id, i64::MAX - amount],
         ) {
             Ok(changed) => changed,
             Err(error) => {
