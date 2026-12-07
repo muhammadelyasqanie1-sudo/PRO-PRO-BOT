@@ -1184,7 +1184,7 @@ fn default_layout() -> Layout {
                     ),
                     b(
                         "num_bot_link_btn",
-                        "🤖 NUM BOT",
+                        "🤖 PRO PRO BOT",
                         "🤖 NUM BOT",
                         "primary",
                         "url",
@@ -1213,7 +1213,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "🚀 Open PRO PRO BOT Mini App / باز کردن مینی‌اپ",
                     "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
                     "success",
                     "webapp",
