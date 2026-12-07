@@ -88,6 +88,17 @@ fn tenant_bots_and_channels_are_owner_scoped() {
     assert!(!db.release_number(number.id, 303));
     assert!(db.release_tenant_number(number.id, 303, tenant_a));
     assert!(db.assign_phone_number_for_tenant(number.id, 404, tenant_b));
+
+    // The Mini App order-history query is scoped to the tenant owner and
+    // contains no OTP body/code fields.
+    let owner_a_orders = db.tenant_orders_for_owner(101, 100);
+    let owner_b_orders = db.tenant_orders_for_owner(202, 100);
+    assert_eq!(owner_a_orders.len(), 1);
+    assert_eq!(owner_b_orders.len(), 1);
+    assert_eq!(owner_a_orders[0]["telegram_user_id"], 303);
+    assert_eq!(owner_b_orders[0]["telegram_user_id"], 404);
+    assert!(owner_a_orders[0].get("otp_message").is_none());
+    assert!(owner_b_orders[0].get("otp_message").is_none());
 }
 
 #[test]
