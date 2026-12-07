@@ -1356,7 +1356,7 @@ impl Db {
     /// This method is backend-only; callers must decrypt tokens in memory and never log them.
     pub fn tenant_bot_runtime_records(&self) -> Vec<TenantBotRuntimeRecord> {
         self.all(
-            "SELECT id,tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE status!='disabled' ORDER BY id",
+            "SELECT id,tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE status NOT IN ('disabled','revoked') ORDER BY id",
             [],
             |r| {
                 Ok(TenantBotRuntimeRecord {
@@ -1458,7 +1458,7 @@ impl Db {
              JOIN tenant_orders o ON o.phone_number_id=p.id AND o.tenant_id=p.assigned_tenant_id \
              JOIN tenant_bots b ON b.tenant_id=o.tenant_id \
              LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id AND c.status='verified' \
-             WHERE p.number=? AND p.status='assigned' AND o.status='active' AND b.status!='disabled' \
+             WHERE p.number=? AND p.status='assigned' AND o.status='active' AND b.status NOT IN ('disabled','revoked') \
              ORDER BY o.id DESC LIMIT 1",
             params![number],
             |r| {
@@ -1574,7 +1574,7 @@ impl Db {
         let tenant_bot_id: Option<i64> = conn
             .query_row(
                 "SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
-                 WHERE t.owner_user_id=? AND b.id=? AND b.status!='disabled'",
+                 WHERE t.owner_user_id=? AND b.id=? AND b.status NOT IN ('disabled','revoked')",
                 params![owner_user_id, bot_record_id],
                 |r| r.get(0),
             )
@@ -1606,6 +1606,7 @@ impl Db {
                 | "runtime_starting"
                 | "runtime_running"
                 | "disabled"
+                | "revoked"
                 | "error"
         ) {
             status
@@ -1616,6 +1617,69 @@ impl Db {
             "UPDATE tenant_bots SET status=? WHERE id=?",
             params![status, bot_record_id],
         );
+    }
+
+    /// Read the public identity/status of a tenant bot; never returns its token.
+    pub fn tenant_bot_identity(&self, bot_record_id: i64) -> Option<(i64, i64, String)> {
+        self.one(
+            "SELECT tenant_id,telegram_bot_id,status FROM tenant_bots WHERE id=?",
+            params![bot_record_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+    }
+
+    /// Re-enable only a previously disabled bot. Revoked bots must be connected again.
+    pub fn enable_tenant_bot(&self, bot_record_id: i64) -> Option<(i64, i64, String)> {
+        let conn = self.lock();
+        let changed = conn.execute(
+            "UPDATE tenant_bots SET status='connected_pending_runtime' WHERE id=? AND status='disabled'",
+            params![bot_record_id],
+        ).ok()?;
+        if changed != 1 { return None; }
+        conn.query_row(
+            "SELECT tenant_id,telegram_bot_id,encrypted_token FROM tenant_bots WHERE id=?",
+            params![bot_record_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        ).optional().ok().flatten()
+    }
+
+    /// Permanently revoke a customer bot connection while preserving an audit row.
+    /// Active orders are cancelled and their numbers returned to shared stock.
+    pub fn revoke_tenant_bot(&self, bot_record_id: i64) -> Option<i64> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().ok()?;
+        let (tenant_id, telegram_bot_id): (i64, i64) = tx.query_row(
+            "SELECT tenant_id,telegram_bot_id FROM tenant_bots WHERE id=? AND status!='revoked'",
+            params![bot_record_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        ).optional().ok()??;
+        let now = now_iso();
+        tx.execute(
+            "UPDATE tenant_orders SET status='cancelled',completed_at=? WHERE tenant_id=? AND status='active'",
+            params![now, tenant_id],
+        ).ok()?;
+        tx.execute(
+            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL              WHERE assigned_tenant_id=? AND status='assigned'",
+            params![tenant_id],
+        ).ok()?;
+        tx.execute(
+            "UPDATE tenant_channels SET status='revoked' WHERE tenant_bot_id=?",
+            params![bot_record_id],
+        ).ok()?;
+        tx.execute(
+            "UPDATE tenant_bots SET status='revoked',encrypted_token='' WHERE id=?",
+            params![bot_record_id],
+        ).ok()?;
+        tx.commit().ok()?;
+        Some(telegram_bot_id)
+    }
+
+    pub fn tenant_bot_status(&self, bot_record_id: i64) -> Option<String> {
+        self.one(
+            "SELECT status FROM tenant_bots WHERE id=?",
+            params![bot_record_id],
+            |r| r.get(0),
+        )
     }
 
     /// Assign from the shared pool while tagging the customer tenant atomically.
