@@ -21,7 +21,7 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     }
 
     app.db
-        .set_tenant_bot_status(bot_record_id, "runtime_running");
+        .set_tenant_bot_status(bot_record_id, "runtime_starting");
 
     tokio::spawn(async move {
         let _ = bot
@@ -51,9 +51,14 @@ pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
 
 async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     let mut offset = app.db.tenant_bot_update_offset(bot_record_id);
+    let mut runtime_confirmed = false;
     loop {
         match bot.get_updates(offset).await {
             Ok(updates) => {
+                if !runtime_confirmed {
+                    app.db.set_tenant_bot_status(bot_record_id, "runtime_running");
+                    runtime_confirmed = true;
+                }
                 for update in updates {
                     if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
                         offset = update_id.saturating_add(1);
