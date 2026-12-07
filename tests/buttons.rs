@@ -616,6 +616,8 @@ fn reply_text_resolution_respects_admin_and_owner_roles() {
             .find(|button| button.key == "menu_admin")
             .expect("admin button");
         admin_button.owner_only = true;
+        admin_button.en = "OWNER ONLY TEST ACTION".into();
+        admin_button.dr = "اقدام آزمایشی مالک".into();
     });
 
     let admin_label = buttons::find_button("menu_admin")
