@@ -1,0 +1,328 @@
+//! Minimal customer-bot runtime for tenant-isolated users and shared number stock.
+//! Full legacy feature parity is intentionally not claimed by this first runtime stage.
+use std::time::Duration;
+
+use serde_json::{json, Value};
+
+use crate::api::Tg;
+use crate::app::SharedApp;
+use crate::ui::html_escape;
+
+const MAX_ACTIVE_ORDERS_PER_USER: i64 = 2;
+
+pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
+    let inserted = app
+        .tenant_bots_running
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .insert(bot_record_id);
+    if !inserted {
+        return;
+    }
+    app.tenant_bot_clients
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .insert(bot.id, bot.clone());
+
+    app.db
+        .set_tenant_bot_status(bot_record_id, "runtime_starting");
+
+    tokio::spawn(async move {
+        let _ = bot
+            .call("deleteWebhook", json!({"drop_pending_updates": false}))
+            .await;
+        let _ = bot
+            .call(
+                "setMyCommands",
+                json!({
+                    "commands": [
+                        {"command": "start", "description": "Start / شروع"},
+                        {"command": "number", "description": "Get a number / دریافت شماره"},
+                        {"command": "help", "description": "Help / راهنما"}
+                    ]
+                }),
+            )
+            .await;
+
+        run_polling(app.clone(), bot_record_id, tenant_id, bot).await;
+        app.tenant_bots_running
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&bot_record_id);
+        app.db.set_tenant_bot_status(bot_record_id, "error");
+    });
+}
+
+async fn run_polling(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
+    let mut offset = app.db.tenant_bot_update_offset(bot_record_id);
+    let mut runtime_confirmed = false;
+    loop {
+        match bot.get_updates(offset).await {
+            Ok(updates) => {
+                if !runtime_confirmed {
+                    app.db.set_tenant_bot_status(bot_record_id, "runtime_running");
+                    runtime_confirmed = true;
+                }
+                for update in updates {
+                    if let Some(update_id) = update.get("update_id").and_then(Value::as_i64) {
+                        offset = update_id.saturating_add(1);
+                    }
+                    handle_update(&app, &bot, bot_record_id, tenant_id, update).await;
+                    app.db
+                        .save_tenant_bot_update_offset(bot_record_id, offset);
+                }
+            }
+            Err(error) => {
+                log::warn!(
+                    "Customer bot runtime polling failed for bot record {}: {}",
+                    bot_record_id,
+                    error
+                );
+                tokio::time::sleep(Duration::from_secs(3)).await;
+            }
+        }
+    }
+}
+
+async fn handle_update(
+    app: &SharedApp,
+    bot: &Tg,
+    bot_record_id: i64,
+    tenant_id: i64,
+    update: Value,
+) {
+    if let Some(query) = update.get("callback_query") {
+        let Some(from) = query.get("from") else {
+            return;
+        };
+        if from.get("is_bot").and_then(Value::as_bool).unwrap_or(false) {
+            return;
+        }
+        let user_id = from.get("id").and_then(Value::as_i64).unwrap_or(0);
+        let Some(message) = query.get("message") else {
+            return;
+        };
+        let Some(chat) = message.get("chat") else {
+            return;
+        };
+        if chat.get("type").and_then(Value::as_str) != Some("private") {
+            return;
+        }
+        let chat_id = chat.get("id").and_then(Value::as_i64).unwrap_or(0);
+        let callback_id = query.get("id").and_then(Value::as_str).unwrap_or("");
+        let data = query.get("data").and_then(Value::as_str).unwrap_or("");
+        let first_name = from.get("first_name").and_then(Value::as_str).unwrap_or("");
+        let username = from.get("username").and_then(Value::as_str).unwrap_or("");
+        if user_id <= 0 || chat_id <= 0 {
+            return;
+        }
+        app.db
+            .touch_tenant_user(tenant_id, user_id, first_name, username);
+        let _ = bot.answer_callback(callback_id, None, false).await;
+        handle_callback(app, bot, bot_record_id, tenant_id, user_id, chat_id, data).await;
+        return;
+    }
+
+    let Some(message) = update.get("message") else {
+        return;
+    };
+    let Some(from) = message.get("from") else {
+        return;
+    };
+    if from.get("is_bot").and_then(Value::as_bool).unwrap_or(false) {
+        return;
+    }
+    let Some(chat) = message.get("chat") else {
+        return;
+    };
+    if chat.get("type").and_then(Value::as_str) != Some("private") {
+        return;
+    }
+
+    let user_id = from.get("id").and_then(Value::as_i64).unwrap_or(0);
+    let chat_id = chat.get("id").and_then(Value::as_i64).unwrap_or(0);
+    if user_id <= 0 || chat_id <= 0 {
+        return;
+    }
+    let first_name = from.get("first_name").and_then(Value::as_str).unwrap_or("");
+    let username = from.get("username").and_then(Value::as_str).unwrap_or("");
+    app.db
+        .touch_tenant_user(tenant_id, user_id, first_name, username);
+
+    let text = message
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    let command = text.split_whitespace().next().unwrap_or("");
+    match command.split('@').next().unwrap_or(command) {
+        "/start" | "/help" => send_welcome(bot, chat_id).await,
+        "/number" => send_services(app, bot, chat_id).await,
+        _ => {
+            let _ = bot
+                .send_message(
+                    &json!(chat_id),
+                    "Use /number to request a number or /help to see the available commands.",
+                    None,
+                )
+                .await;
+        }
+    }
+
+    let _ = bot_record_id;
+}
+
+async fn send_welcome(bot: &Tg, chat_id: i64) {
+    let markup = json!({
+        "inline_keyboard": [[
+            {"text": "📱 Get a number", "callback_data": "tn:get"}
+        ]]
+    });
+    let _ = bot
+        .send_message(
+            &json!(chat_id),
+            "Welcome! This bot has its own customer account and OTP channel, while number stock is shared with the central PRO PRO BOT platform.\n\nUse the button below or send /number.",
+            Some(&markup),
+        )
+        .await;
+}
+
+async fn send_services(app: &SharedApp, bot: &Tg, chat_id: i64) {
+    let active = app.db.list_active_services();
+    let inventory = app.db.inventory_counts();
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    for (index, service) in active.iter().enumerate() {
+        let count: i64 = inventory
+            .iter()
+            .filter(|(name, _, _)| name.eq_ignore_ascii_case(service))
+            .map(|(_, _, count)| *count)
+            .sum();
+        if count <= 0 || index >= 80 {
+            continue;
+        }
+        rows.push(vec![json!({
+            "text": format!("{service} · {count}"),
+            "callback_data": format!("tn:s:{index}")
+        })]);
+    }
+    if rows.is_empty() {
+        let _ = bot
+            .send_message(&json!(chat_id), "No numbers are currently available.", None)
+            .await;
+        return;
+    }
+    let markup = json!({"inline_keyboard": rows});
+    let _ = bot
+        .send_message(&json!(chat_id), "Choose a service:", Some(&markup))
+        .await;
+}
+
+async fn handle_callback(
+    app: &SharedApp,
+    bot: &Tg,
+    _bot_record_id: i64,
+    tenant_id: i64,
+    user_id: i64,
+    chat_id: i64,
+    data: &str,
+) {
+    if data == "tn:get" {
+        send_services(app, bot, chat_id).await;
+        return;
+    }
+
+    if let Some(index) = data.strip_prefix("tn:s:").and_then(|v| v.parse::<usize>().ok()) {
+        let services = app.db.list_active_services();
+        let Some(service) = services.get(index) else {
+            let _ = bot
+                .send_message(&json!(chat_id), "That service is no longer available.", None)
+                .await;
+            return;
+        };
+        let inventory = app.db.inventory_counts();
+        let countries = app.db.country_stock(service);
+        let mut rows: Vec<Vec<Value>> = Vec::new();
+        for (country_index, country) in countries.iter().enumerate() {
+            let count: i64 = inventory
+                .iter()
+                .filter(|(name, item_country, _)| {
+                    name.eq_ignore_ascii_case(service) && item_country == country
+                })
+                .map(|(_, _, count)| *count)
+                .sum();
+            if count <= 0 || country_index >= 80 {
+                continue;
+            }
+            rows.push(vec![json!({
+                "text": format!("{country} · {count}"),
+                "callback_data": format!("tn:c:{index}:{country_index}")
+            })]);
+        }
+        if rows.is_empty() {
+            let _ = bot
+                .send_message(&json!(chat_id), "No countries currently have stock for this service.", None)
+                .await;
+            return;
+        }
+        let markup = json!({"inline_keyboard": rows});
+        let _ = bot
+            .send_message(&json!(chat_id), "Choose a country:", Some(&markup))
+            .await;
+        return;
+    }
+
+    if let Some(rest) = data.strip_prefix("tn:c:") {
+        let mut parts = rest.split(':');
+        let service_index = parts.next().and_then(|v| v.parse::<usize>().ok());
+        let country_index = parts.next().and_then(|v| v.parse::<usize>().ok());
+        let (Some(service_index), Some(country_index)) = (service_index, country_index) else {
+            return;
+        };
+        let services = app.db.list_active_services();
+        let Some(service) = services.get(service_index) else {
+            return;
+        };
+        let countries = app.db.country_stock(service);
+        let Some(country) = countries.get(country_index) else {
+            return;
+        };
+
+        if app.db.tenant_active_order_count(tenant_id, user_id) >= MAX_ACTIVE_ORDERS_PER_USER {
+            let _ = bot
+                .send_message(
+                    &json!(chat_id),
+                    "You already have the maximum number of active requests. Complete or release one before requesting another.",
+                    None,
+                )
+                .await;
+            return;
+        }
+
+        let candidates = app
+            .db
+            .list_available_numbers(Some(service), Some(country), None);
+        for candidate in candidates {
+            if !app
+                .db
+                .assign_phone_number_for_tenant(candidate.id, user_id, tenant_id)
+            {
+                continue;
+            }
+            let number = html_escape(&candidate.number);
+            let service = html_escape(&candidate.service);
+            let country = html_escape(&candidate.country);
+            let text = format!(
+                "✅ <b>Number assigned</b>\n\nService: <b>{service}</b>\nCountry: <b>{country}</b>\nNumber: <code>{number}</code>\n\nOTP messages for this order will be sent privately by this bot. Its linked channel receives only a masked-number notification."
+            );
+            let _ = bot.send_message(&json!(chat_id), &text, None).await;
+            return;
+        }
+        let _ = bot
+            .send_message(
+                &json!(chat_id),
+                "That number was just taken or stock is empty. Please choose again.",
+                None,
+            )
+            .await;
+    }
+}
