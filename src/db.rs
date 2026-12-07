@@ -539,7 +539,9 @@ impl Db {
             Err(_) => return (None, false, false),
         };
         let existing = tx
-            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |r| r.get::<_, i64>(0))
+            .query_row("SELECT 1 FROM users WHERE id=?", params![id], |r| {
+                r.get::<_, i64>(0)
+            })
             .optional()
             .ok()
             .flatten()
@@ -557,8 +559,10 @@ impl Db {
         }
 
         let ref_id = referrer_id.filter(|r| *r != id).filter(|r| {
-            tx.query_row("SELECT 1 FROM users WHERE id=?", params![r], |row| row.get::<_, i64>(0))
-                .optional()
+            tx.query_row("SELECT 1 FROM users WHERE id=?", params![r], |row| {
+                row.get::<_, i64>(0)
+            })
+            .optional()
                 .ok()
                 .flatten()
                 .is_some()
@@ -569,10 +573,12 @@ impl Db {
         ).unwrap_or(0);
         if inserted == 1 {
             if let Some(referrer) = ref_id {
-                let rewarded = tx.execute(
-                    "UPDATE users SET referrals=referrals+1, points=points+10 WHERE id=?",
-                    params![referrer],
-                ).unwrap_or(0);
+                let rewarded = tx
+                    .execute(
+                        "UPDATE users SET referrals=referrals+1, points=points+10 WHERE id=?",
+                        params![referrer],
+                    )
+                    .unwrap_or(0);
                 if rewarded == 1 {
                     let _ = tx.execute(
                         "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,10,'referral',?,?)",
@@ -585,7 +591,11 @@ impl Db {
             return (None, false, false);
         }
         drop(conn);
-        (self.get_user(id), inserted == 1, inserted == 1 && ref_id.is_some())
+        (
+            self.get_user(id),
+            inserted == 1,
+            inserted == 1 && ref_id.is_some(),
+        )
     }
 
     pub fn set_lang(&self, user_id: i64, lang: &str) {
@@ -1434,7 +1444,8 @@ impl Db {
             "SELECT 1 FROM tenant_users WHERE tenant_id=? AND telegram_user_id=?",
             params![tenant_id, user_id],
             |r| r.get::<_, i64>(0),
-        ).is_some()
+        )
+        .is_some()
     }
 
     pub fn tenant_user_info(&self, tenant_id: i64, user_id: i64) -> Option<Value> {
