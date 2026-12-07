@@ -80,7 +80,6 @@ CREATE TABLE IF NOT EXISTS phone_numbers (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_phone_numbers_status ON phone_numbers(status, service, country);
-CREATE INDEX IF NOT EXISTS idx_phone_numbers_tenant_assignment ON phone_numbers(assigned_tenant_id, status);
 CREATE TABLE IF NOT EXISTS pending_provider_numbers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     number TEXT NOT NULL UNIQUE,
