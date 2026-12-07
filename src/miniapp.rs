@@ -67,8 +67,11 @@ pub fn validate_init_data(init_data: &str, bot_token: &str) -> Result<(Value, i6
     let secret_key = secret.finalize().into_bytes();
     let mut mac = HmacSha256::new_from_slice(&secret_key).map_err(|e| e.to_string())?;
     mac.update(check_string.as_bytes());
-    let expected = hex::encode(mac.finalize().into_bytes());
-    if expected != received_hash.to_lowercase() {
+    // Decode the supplied hex and use the MAC implementation's
+    // constant-time verifier instead of comparing digest strings directly.
+    let supplied_hash = hex::decode(&received_hash)
+        .map_err(|_| "Invalid Telegram WebApp signature.".to_string())?;
+    if mac.verify_slice(&supplied_hash).is_err() {
         return Err("Telegram WebApp signature verification failed.".into());
     }
 
