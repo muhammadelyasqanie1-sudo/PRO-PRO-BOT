@@ -168,6 +168,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
+        .route("/api/bots/menu", get(tenant_menu).post(save_tenant_menu))
         .route("/api/bots/orders", get(tenant_orders))
         .route("/api/bots/connect", post(connect_tenant_bot))
         .route("/api/bots/channel", post(connect_tenant_channel))
@@ -329,6 +330,38 @@ async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl I
         StatusCode::OK,
         json!({"ok": true, "bots": app.db.tenant_bots_for_owner(session.row.id)}),
     )
+}
+
+/// Read the caller's own customer-bot menu configuration.
+async fn tenant_menu(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if app.db.tenant_bots_for_owner(session.row.id).is_empty() {
+        return json_response(StatusCode::NOT_FOUND, json!({"ok": false, "error": "Connect a customer bot before editing its menu."}));
+    }
+    json_response(StatusCode::OK, json!({"ok": true, "menu": app.db.tenant_menu_for_owner(session.row.id)}))
+}
+
+/// Update safe display labels only; action callback identifiers are never user supplied.
+async fn save_tenant_menu(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(StatusCode::BAD_REQUEST, json!({"ok": false, "error": "Invalid request body."}));
+    };
+    let get = |key: &str| payload.get(key).and_then(Value::as_str).unwrap_or("");
+    if !app.db.save_tenant_menu(session.row.id, get("welcome_text"), get("get_number_label"), get("help_label")) {
+        return json_response(StatusCode::NOT_FOUND, json!({"ok": false, "error": "Connect a customer bot before saving its menu."}));
+    }
+    json_response(StatusCode::OK, json!({"ok": true, "menu": app.db.tenant_menu_for_owner(session.row.id)}))
 }
 
 /// Tenant owners can see order metadata for their own bots, but never OTP contents.
