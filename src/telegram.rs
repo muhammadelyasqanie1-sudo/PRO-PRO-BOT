@@ -408,6 +408,13 @@ async fn handle_callback(ctx: &Ctx) {
         user::on_number_request(ctx, rest).await;
     } else if data == "ui:close" {
         user::on_close(ctx).await;
+    } else {
+        let lang = ctx.app.lang_of(ctx.user_id);
+        ctx.answer(
+            Some(&t(lang.as_deref(), "callback_unavailable")),
+            true,
+        )
+        .await;
     }
 }
 
@@ -451,6 +458,10 @@ async fn handle_message(ctx: &Ctx) {
 
     let session = ctx.app.session(ctx.user_id);
     if let Some(state) = session.state.clone() {
+        if state == "number_prefix_search" {
+            user::handle_prefix_search_state(ctx).await;
+            return;
+        }
         if state == "points_transfer_target" || state == "points_transfer_amount" {
             user::handle_points_state(ctx, &state).await;
             return;
