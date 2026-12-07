@@ -657,43 +657,43 @@ async fn request_number(
         Err(error) => return error,
     };
     let Some(payload) = body_json(&body) else {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Invalid request body."}),
-        );
+        return json_response(StatusCode::BAD_REQUEST, json!({"ok": false, "error": "Invalid request body."}));
     };
-    let service = payload
-        .get("service")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim()
-        .chars()
-        .take(40)
-        .collect::<String>();
-    let country = payload
-        .get("country")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim()
-        .chars()
-        .take(60)
-        .collect::<String>();
-    if service.is_empty() || country.is_empty() {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "Choose a service and country."}),
-        );
+    let service = payload.get("service").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(40).collect::<String>();
+    let country = payload.get("country").and_then(|v| v.as_str()).unwrap_or("").trim().chars().take(60).collect::<String>();
+    let key = headers.get("Idempotency-Key").and_then(|v| v.to_str().ok())
+        .or_else(|| payload.get("idempotency_key").and_then(Value::as_str)).unwrap_or("").trim();
+    if key.len() < 8 || key.len() > 128 || !key.chars().all(|c| c.is_ascii_alphanumeric() || "._:-".contains(c)) {
+        return json_response(StatusCode::BAD_REQUEST, json!({"ok": false, "error": "A valid Idempotency-Key is required. Retry the same request with the same key."}));
     }
+    if service.is_empty() || country.is_empty() {
+        return json_response(StatusCode::BAD_REQUEST, json!({"ok": false, "error": "Choose a service and country."}));
+    }
+    let active = app.db.list_active_services();
+    let canonical = active.iter().find(|s| s.eq_ignore_ascii_case(&service)).cloned();
+    let Some(canonical_service) = canonical else {
+        return json_response(StatusCode::BAD_REQUEST, json!({"ok": false, "error": "This service is not currently enabled."}));
+    };
     let uid = session.row.id;
+    let request_hash = format!("{}|{}|2", canonical_service.to_lowercase(), country.to_lowercase());
+    match app.db.idempotent_number_result(uid, "miniapp_number", key, &request_hash) {
+        Ok(Some(assigned)) => {
+            let first = assigned.first().cloned().unwrap_or(Value::Null);
+            return json_response(StatusCode::CREATED, json!({
+                "ok": true, "numbers": assigned, "number": first,
+                "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+                "replayed": true
+            }));
+        }
+        Err(error) => return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error})),
+        Ok(None) => {}
+    }
+
     let lock = {
         let mut locks = app.request_locks.lock().unwrap_or_else(|e| e.into_inner());
-        locks
-            .entry(uid)
-            .or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(())))
-            .clone()
+        locks.entry(uid).or_insert_with(|| std::sync::Arc::new(tokio::sync::Mutex::new(()))).clone()
     };
     let _guard = lock.lock().await;
-
     let elapsed = {
         let times = app.request_times.lock().unwrap_or_else(|e| e.into_inner());
         times.get(&uid).map(|t| t.elapsed())
@@ -701,62 +701,28 @@ async fn request_number(
     if let Some(elapsed) = elapsed {
         if elapsed < Duration::from_secs(5) {
             let remaining = 5.0 - elapsed.as_secs_f64();
-            return json_response(
-                StatusCode::TOO_MANY_REQUESTS,
-                json!({"ok": false, "error": format!("Please wait {} seconds before requesting another number.", (remaining.ceil() as i64).max(1))}),
-            );
-        }
-    }
-
-    let active = app.db.list_active_services();
-    let canonical = active
-        .iter()
-        .find(|s| s.eq_ignore_ascii_case(&service))
-        .cloned();
-    let Some(canonical_service) = canonical else {
-        return json_response(
-            StatusCode::BAD_REQUEST,
-            json!({"ok": false, "error": "This service is not currently enabled."}),
-        );
-    };
-    app.request_times
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(uid, Instant::now());
-    let candidates = app
-        .db
-        .list_available_numbers(Some(&canonical_service), Some(&country), None);
-    let mut assigned = Vec::new();
-    for candidate in candidates {
-        if app.db.assign_phone_number(candidate.id, uid) {
-            assigned.push(json!({
-                "id": candidate.id,
-                "service": candidate.service,
-                "country": candidate.country,
-                "number": candidate.number,
-                "created_at": candidate.created_at,
+            return json_response(StatusCode::TOO_MANY_REQUESTS, json!({
+                "ok": false,
+                "error": format!("Please wait {} seconds before requesting another number.", (remaining.ceil() as i64).max(1))
             }));
-            if assigned.len() == 2 {
-                break;
-            }
         }
     }
+    app.request_times.lock().unwrap_or_else(|e| e.into_inner()).insert(uid, Instant::now());
+    let assigned = match app.db.assign_phone_numbers_idempotent(uid, &canonical_service, &country, key, &request_hash, 2) {
+        Ok(rows) => rows,
+        Err(error) => return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": error})),
+    };
     if assigned.is_empty() {
-        return json_response(
-            StatusCode::CONFLICT,
-            json!({"ok": false, "error": "No numbers are available for this selection right now."}),
-        );
+        return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": "No numbers are available for this selection right now."}));
     }
     let first = assigned[0].clone();
-    json_response(
-        StatusCode::CREATED,
-        json!({
-            "ok": true,
-            "numbers": assigned,
-            "number": first,
-            "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
-        }),
-    )
+    json_response(StatusCode::CREATED, json!({
+        "ok": true,
+        "numbers": assigned,
+        "number": first,
+        "message": format!("{} number(s) assigned. OTP messages will appear here when the provider delivers them.", assigned.len()),
+        "replayed": false
+    }))
 }
 
 /// Give one of the caller's own assigned numbers back to the pool.
