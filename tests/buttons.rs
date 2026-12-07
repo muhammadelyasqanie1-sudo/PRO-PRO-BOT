@@ -597,3 +597,55 @@ fn callback_text_actions_respect_enabled_admin_and_owner_visibility() {
     assert!(!buttons::actionable(button, true, true));
 }
 
+#[test]
+fn reply_text_resolution_respects_admin_and_owner_roles() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("reply-roles.db")).expect("open db");
+    buttons::init(&db);
+
+    buttons::mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        let admin_button = main
+            .buttons
+            .iter_mut()
+            .find(|button| button.key == "menu_admin")
+            .expect("admin button");
+        admin_button.owner_only = true;
+    });
+
+    let admin_label = buttons::find_button("menu_admin")
+        .map(|button| buttons::label(&button, Some("en")))
+        .expect("admin button label");
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, false).is_none(),
+        "an admin without owner role must not resolve an owner-only reply action"
+    );
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, true).is_some(),
+        "the owner may resolve the owner-only reply action"
+    );
+
+    buttons::mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        let admin_button = main
+            .buttons
+            .iter_mut()
+            .find(|button| button.key == "menu_admin")
+            .expect("admin button");
+        admin_button.enabled = false;
+    });
+    assert!(
+        buttons::resolve_text(&admin_label, Some("en"), true, true).is_none(),
+        "a disabled reply action must never resolve"
+    );
+}
+
