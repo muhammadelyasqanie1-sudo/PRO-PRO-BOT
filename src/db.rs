@@ -867,11 +867,13 @@ impl Db {
             Ok(tx) => tx,
             Err(_) => return false,
         };
-        let changed = tx.execute(
-            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
-             WHERE id=? AND status='assigned' AND assigned_user_id=?",
-            params![number_id, user_id],
-        ).unwrap_or(0);
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
+                 WHERE id=? AND status='assigned' AND assigned_user_id=?",
+                params![number_id, user_id],
+            )
+            .unwrap_or(0);
         if changed != 1 {
             let _ = tx.rollback();
             return false;
@@ -896,12 +898,18 @@ impl Db {
              (SELECT id FROM phone_numbers WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?)",
             params![now, cutoff],
         );
-        let changed = tx.execute(
-            "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
-             WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?",
-            params![cutoff],
-        ).unwrap_or(0);
-        if tx.commit().is_ok() { changed } else { 0 }
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='available',assigned_user_id=NULL,assigned_tenant_id=NULL,assigned_at=NULL \
+                 WHERE status='assigned' AND COALESCE(assigned_at,created_at) < ?",
+                params![cutoff],
+            )
+            .unwrap_or(0);
+        if tx.commit().is_ok() {
+            changed
+        } else {
+            0
+        }
     }
     /// Release assignments older than `ttl_minutes`. `0` disables expiry.
     pub fn release_expired_numbers(&self, ttl_minutes: i64) -> usize {
@@ -1167,12 +1175,14 @@ impl Db {
         conn.execute(
             "INSERT OR IGNORE INTO tenants(owner_user_id,display_name,status,created_at) VALUES(?,?,'active',?)",
             params![owner_user_id, name, now],
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
         conn.query_row(
             "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
             params![owner_user_id],
             |r| r.get(0),
-        ).map_err(|e| e.to_string())
+        )
+        .map_err(|e| e.to_string())
     }
 
     /// Register a bot only after Telegram getMe has validated its token.
@@ -1187,41 +1197,62 @@ impl Db {
     ) -> Result<i64, String> {
         let now = now_iso();
         let name: String = display_name.trim().chars().take(100).collect();
-        let username: String = username.trim().trim_start_matches('@').chars().take(64).collect();
-        if owner_user_id <= 0 || telegram_bot_id <= 0 || username.is_empty() || encrypted_token.is_empty() {
+        let username: String = username
+            .trim()
+            .trim_start_matches('@')
+            .chars()
+            .take(64)
+            .collect();
+        if owner_user_id <= 0
+            || telegram_bot_id <= 0
+            || username.is_empty()
+            || encrypted_token.is_empty()
+        {
             return Err("Invalid bot registration data.".into());
         }
+
         let mut conn = self.lock();
         let tx = conn.transaction().map_err(|e| e.to_string())?;
         tx.execute(
             "INSERT OR IGNORE INTO tenants(owner_user_id,display_name,status,created_at) VALUES(?,?,'active',?)",
             params![owner_user_id, name, now],
-        ).map_err(|e| e.to_string())?;
-        let tenant_id: i64 = tx.query_row(
-            "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
-            params![owner_user_id],
-            |r| r.get(0),
-        ).map_err(|e| e.to_string())?;
+        )
+        .map_err(|e| e.to_string())?;
+        let tenant_id: i64 = tx
+            .query_row(
+                "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
+                params![owner_user_id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
 
-        let existing: Option<(i64, i64)> = tx.query_row(
-            "SELECT id,tenant_id FROM tenant_bots WHERE telegram_bot_id=?",
-            params![telegram_bot_id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        ).optional().map_err(|e| e.to_string())?;
+        let existing: Option<(i64, i64)> = tx
+            .query_row(
+                "SELECT id,tenant_id FROM tenant_bots WHERE telegram_bot_id=?",
+                params![telegram_bot_id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+
         let bot_id = match existing {
             Some((id, existing_tenant)) if existing_tenant == tenant_id => {
                 tx.execute(
                     "UPDATE tenant_bots SET username=?,encrypted_token=?,status='connected_pending_runtime',last_verified_at=? WHERE id=?",
                     params![username, encrypted_token, now, id],
-                ).map_err(|e| e.to_string())?;
+                )
+                .map_err(|e| e.to_string())?;
                 id
             }
-            Some(_) => return Err("This Telegram bot is already connected to another customer.".into()),
+            Some(_) => {
+                return Err("This Telegram bot is already connected to another customer.".into())
+            }
             None => {
                 tx.execute(
                     "INSERT INTO tenant_bots(tenant_id,telegram_bot_id,username,encrypted_token,status,created_at,last_verified_at) VALUES(?,?,?,?,'connected_pending_runtime',?,?)",
                     params![tenant_id, telegram_bot_id, username, encrypted_token, now, now],
-                ).map_err(|e| e.to_string())?;
+                )
+                .map_err(|e| e.to_string())?;
                 tx.last_insert_rowid()
             }
         };
@@ -1229,6 +1260,7 @@ impl Db {
         Ok(bot_id)
     }
 
+    /// List only public bot metadata for a tenant; credential material is excluded.
     pub fn tenant_bots_for_owner(&self, owner_user_id: i64) -> Vec<Value> {
         self.all(
             "SELECT b.id,b.telegram_bot_id,b.username,b.status,b.created_at,c.chat_id,c.title,c.status \
@@ -1236,41 +1268,50 @@ impl Db {
              LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id \
              WHERE t.owner_user_id=? ORDER BY b.id DESC",
             params![owner_user_id],
-            |r| Ok(json!({
-                "id": r.get::<_,i64>(0)?,
-                "telegram_bot_id": r.get::<_,i64>(1)?,
-                "username": r.get::<_,String>(2)?,
-                "status": r.get::<_,String>(3)?,
-                "created_at": r.get::<_,String>(4)?,
-                "channel_id": r.get::<_,Option<i64>>(5)?,
-                "channel_title": r.get::<_,Option<String>>(6)?,
-                "channel_status": r.get::<_,Option<String>>(7)?
-            })),
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "telegram_bot_id": r.get::<_, i64>(1)?,
+                    "username": r.get::<_, String>(2)?,
+                    "status": r.get::<_, String>(3)?,
+                    "created_at": r.get::<_, String>(4)?,
+                    "channel_id": r.get::<_, Option<i64>>(5)?,
+                    "channel_title": r.get::<_, Option<String>>(6)?,
+                    "channel_status": r.get::<_, Option<String>>(7)?
+                }))
+            },
         )
     }
 
+    /// Platform-owner list; tokens and encrypted credentials are never selected.
     pub fn all_tenant_bots(&self) -> Vec<Value> {
         self.all(
             "SELECT b.id,b.telegram_bot_id,b.username,b.status,b.created_at,t.owner_user_id,c.chat_id,c.title,c.status \
              FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
              LEFT JOIN tenant_channels c ON c.tenant_bot_id=b.id ORDER BY b.id DESC",
             [],
-            |r| Ok(json!({
-                "id": r.get::<_,i64>(0)?,
-                "telegram_bot_id": r.get::<_,i64>(1)?,
-                "username": r.get::<_,String>(2)?,
-                "status": r.get::<_,String>(3)?,
-                "created_at": r.get::<_,String>(4)?,
-                "owner_user_id": r.get::<_,i64>(5)?,
-                "channel_id": r.get::<_,Option<i64>>(6)?,
-                "channel_title": r.get::<_,Option<String>>(7)?,
-                "channel_status": r.get::<_,Option<String>>(8)?
-            })),
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "telegram_bot_id": r.get::<_, i64>(1)?,
+                    "username": r.get::<_, String>(2)?,
+                    "status": r.get::<_, String>(3)?,
+                    "created_at": r.get::<_, String>(4)?,
+                    "owner_user_id": r.get::<_, i64>(5)?,
+                    "channel_id": r.get::<_, Option<i64>>(6)?,
+                    "channel_title": r.get::<_, Option<String>>(7)?,
+                    "channel_status": r.get::<_, Option<String>>(8)?
+                }))
+            },
         )
     }
 
     /// Credential retrieval is restricted to backend code; never serialize this row.
-    pub fn tenant_bot_secret_for_owner(&self, owner_user_id: i64, bot_record_id: i64) -> Option<(i64, String)> {
+    pub fn tenant_bot_secret_for_owner(
+        &self,
+        owner_user_id: i64,
+        bot_record_id: i64,
+    ) -> Option<(i64, String)> {
         self.one(
             "SELECT b.telegram_bot_id,b.encrypted_token FROM tenant_bots b \
              JOIN tenants t ON t.id=b.tenant_id WHERE t.owner_user_id=? AND b.id=?",
@@ -1291,12 +1332,15 @@ impl Db {
         let title: String = title.trim().chars().take(160).collect();
         let invite_link: String = invite_link.trim().chars().take(300).collect();
         let conn = self.lock();
-        let tenant_bot_id: Option<i64> = conn.query_row(
-            "SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
-             WHERE t.owner_user_id=? AND b.id=? AND b.status!='disabled'",
-            params![owner_user_id, bot_record_id],
-            |r| r.get(0),
-        ).optional().map_err(|e| e.to_string())?;
+        let tenant_bot_id: Option<i64> = conn
+            .query_row(
+                "SELECT b.id FROM tenant_bots b JOIN tenants t ON t.id=b.tenant_id \
+                 WHERE t.owner_user_id=? AND b.id=? AND b.status!='disabled'",
+                params![owner_user_id, bot_record_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
         if tenant_bot_id.is_none() {
             return Err("Bot not found for this customer.".into());
         }
@@ -1305,7 +1349,8 @@ impl Db {
              VALUES(?,?,?,?,'verified',?,?) \
              ON CONFLICT(tenant_bot_id) DO UPDATE SET chat_id=excluded.chat_id,title=excluded.title,invite_link=excluded.invite_link,status='verified',verified_at=excluded.verified_at",
             params![bot_record_id, chat_id, title, invite_link, now, now],
-        ).map_err(|e| {
+        )
+        .map_err(|e| {
             if e.to_string().contains("UNIQUE") {
                 "This channel is already connected to another bot.".to_string()
             } else {
@@ -1316,7 +1361,14 @@ impl Db {
     }
 
     pub fn set_tenant_bot_status(&self, bot_record_id: i64, status: &str) {
-        let status = if matches!(status, "connected_pending_runtime" | "disabled" | "error") { status } else { "error" };
+        let status = if matches!(
+            status,
+            "connected_pending_runtime" | "disabled" | "error"
+        ) {
+            status
+        } else {
+            "error"
+        };
         self.exec(
             "UPDATE tenant_bots SET status=? WHERE id=?",
             params![status, bot_record_id],
@@ -1324,26 +1376,47 @@ impl Db {
     }
 
     /// Assign from the shared pool while tagging the customer tenant atomically.
-    pub fn assign_phone_number_for_tenant(&self, number_id: i64, user_id: i64, tenant_id: i64) -> bool {
-        let conn = self.lock();
-        let mut conn = conn;
-        let tx = match conn.transaction() { Ok(tx) => tx, Err(_) => return false };
-        let changed = tx.execute(
-            "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? \
-             WHERE id=? AND status='available'",
-            params![user_id, tenant_id, now_iso(), number_id],
-        ).unwrap_or(0);
-        if changed != 1 { let _ = tx.rollback(); return false; }
-        let inserted = tx.execute(
-            "INSERT INTO tenant_orders(tenant_id,telegram_user_id,phone_number_id,status,created_at) VALUES(?,?,?,'active',?)",
-            params![tenant_id, user_id, number_id, now_iso()],
-        ).unwrap_or(0);
-        if inserted != 1 { let _ = tx.rollback(); return false; }
+    pub fn assign_phone_number_for_tenant(
+        &self,
+        number_id: i64,
+        user_id: i64,
+        tenant_id: i64,
+    ) -> bool {
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return false,
+        };
+        let changed = tx
+            .execute(
+                "UPDATE phone_numbers SET status='assigned',assigned_user_id=?,assigned_tenant_id=?,assigned_at=? \
+                 WHERE id=? AND status='available'",
+                params![user_id, tenant_id, now_iso(), number_id],
+            )
+            .unwrap_or(0);
+        if changed != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
+        let inserted = tx
+            .execute(
+                "INSERT INTO tenant_orders(tenant_id,telegram_user_id,phone_number_id,status,created_at) VALUES(?,?,?,'active',?)",
+                params![tenant_id, user_id, number_id, now_iso()],
+            )
+            .unwrap_or(0);
+        if inserted != 1 {
+            let _ = tx.rollback();
+            return false;
+        }
         tx.commit().is_ok()
     }
 
     pub fn tenant_id_for_owner(&self, owner_user_id: i64) -> Option<i64> {
-        self.one("SELECT id FROM tenants WHERE owner_user_id=? AND status='active'", params![owner_user_id], |r| r.get(0))
+        self.one(
+            "SELECT id FROM tenants WHERE owner_user_id=? AND status='active'",
+            params![owner_user_id],
+            |r| r.get(0),
+        )
     }
 
     // ---------- points / referrals ----------
