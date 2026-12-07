@@ -745,3 +745,30 @@ fn broadcast_state_and_queue_entry_are_created_atomically() {
     assert_eq!(queued.status, "queued");
     assert_eq!(queued.max_attempts, 5);
 }
+
+#[test]
+fn concurrent_workers_cannot_claim_the_same_background_job() {
+    use std::sync::{Arc, Barrier};
+
+    let (_dir, db) = temp_db();
+    db.enqueue_background_job("provider_sync", "provider-concurrent-01", "{}", 3)
+        .expect("enqueue");
+    let db = Arc::new(db);
+    let barrier = Arc::new(Barrier::new(10));
+    let mut workers = Vec::new();
+    for index in 0..10 {
+        let db = db.clone();
+        let barrier = barrier.clone();
+        workers.push(std::thread::spawn(move || {
+            barrier.wait();
+            db.claim_next_background_job(&format!("worker-{index}"), 30)
+                .expect("claim")
+                .is_some()
+        }));
+    }
+    let claimed = workers
+        .into_iter()
+        .filter(|worker| worker.join().expect("worker"))
+        .count();
+    assert_eq!(claimed, 1);
+}
