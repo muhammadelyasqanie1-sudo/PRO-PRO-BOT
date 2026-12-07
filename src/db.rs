@@ -563,9 +563,9 @@ impl Db {
                 row.get::<_, i64>(0)
             })
             .optional()
-                .ok()
-                .flatten()
-                .is_some()
+            .ok()
+            .flatten()
+            .is_some()
         });
         let inserted = tx.execute(
             "INSERT OR IGNORE INTO users(id,first_name,username,referrer_id,joined_at,last_seen) VALUES(?,?,?,?,?,?)",
@@ -2029,7 +2029,8 @@ impl Db {
             "SELECT 1 FROM telegram_update_cursors WHERE bot_id=? AND last_update_id>=?",
             params![bot_id, update_id],
             |r| r.get::<_, i64>(0),
-        ).is_some()
+        )
+        .is_some()
     }
 
     /// Persist a completed update. The bot ID keeps customer bots isolated.
