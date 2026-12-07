@@ -361,7 +361,7 @@ fn miniapp_number_allocation_replays_the_original_result() {
     assert!(db.add_phone_number("WhatsApp", "Afghanistan", "+93700111333"));
 
     let first = db.assign_phone_numbers_idempotent(
-        77, "WhatsApp", "Afghanistan", "miniapp-request-0001",
+        77, "miniapp_number", "WhatsApp", "Afghanistan", "miniapp-request-0001",
         "whatsapp|afghanistan|2", 2
     ).expect("first allocation");
     assert_eq!(first.len(), 2);
