@@ -150,7 +150,12 @@ pub async fn route_text(ctx: &Ctx) {
         key = Some("menu_daily_points".into());
     }
     // Admin-edited buttons win over the built-in labels.
-    if let Some(button) = crate::buttons::resolve_text(&msg, Some(&lang)) {
+    if let Some(button) = crate::buttons::resolve_text(
+        &msg,
+        Some(&lang),
+        ctx.is_admin(),
+        ctx.is_owner(),
+    ) {
         if let Some(menu_id) = button.value.strip_prefix("menu:") {
             if let Some((text, markup)) =
                 crate::buttons::menu_view(menu_id, Some(&lang), ctx.is_admin(), false)
