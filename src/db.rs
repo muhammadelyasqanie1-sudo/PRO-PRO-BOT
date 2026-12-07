@@ -88,6 +88,31 @@ CREATE TABLE IF NOT EXISTS broadcast_job (
     failed     INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT    NOT NULL
 );
+-- Durable generic queue for long-running and retryable background work.
+CREATE TABLE IF NOT EXISTS background_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued',
+    idempotency_key TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 5,
+    progress_current INTEGER NOT NULL DEFAULT 0,
+    progress_total INTEGER NOT NULL DEFAULT 0,
+    progress_message TEXT NOT NULL DEFAULT '',
+    last_error TEXT NOT NULL DEFAULT '',
+    available_at TEXT NOT NULL,
+    locked_at TEXT,
+    worker_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    finished_at TEXT,
+    UNIQUE(kind, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_background_jobs_ready
+    ON background_jobs(status, available_at, id);
+CREATE INDEX IF NOT EXISTS idx_background_jobs_lease
+    ON background_jobs(status, locked_at);
 CREATE TABLE IF NOT EXISTS phone_numbers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     service TEXT NOT NULL,
@@ -354,6 +379,27 @@ impl BroadcastJob {
     pub fn paused(&self) -> bool {
         self.status == Db::BROADCAST_PAUSED
     }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct BackgroundJob {
+    pub id: i64,
+    pub kind: String,
+    pub status: String,
+    pub idempotency_key: String,
+    pub payload_json: String,
+    pub attempts: i64,
+    pub max_attempts: i64,
+    pub progress_current: i64,
+    pub progress_total: i64,
+    pub progress_message: String,
+    pub last_error: String,
+    pub available_at: String,
+    pub locked_at: Option<String>,
+    pub worker_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub finished_at: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -702,6 +748,273 @@ impl Db {
 
     pub fn clear_broadcast_job(&self) -> usize {
         self.exec("DELETE FROM broadcast_job WHERE id = 1", [])
+    }
+
+    pub fn enqueue_background_job(
+        &self,
+        kind: &str,
+        idempotency_key: &str,
+        payload_json: &str,
+        max_attempts: i64,
+    ) -> Result<i64, String> {
+        if kind.is_empty()
+            || kind.len() > 50
+            || idempotency_key.len() < 8
+            || idempotency_key.len() > 180
+            || payload_json.len() > 64 * 1024
+            || !(1..=20).contains(&max_attempts)
+        {
+            return Err("Invalid background job parameters.".into());
+        }
+        let now = now_iso();
+        let conn = self.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO background_jobs(
+                kind,status,idempotency_key,payload_json,max_attempts,available_at,created_at,updated_at
+             ) VALUES(?,'queued',?,?,?,?,?,?)",
+            params![kind, idempotency_key, payload_json, max_attempts, now, now, now],
+        )
+        .map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT id FROM background_jobs WHERE kind=? AND idempotency_key=?",
+            params![kind, idempotency_key],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn claim_next_background_job(
+        &self,
+        worker_id: &str,
+        lease_seconds: i64,
+    ) -> Result<Option<BackgroundJob>, String> {
+        if worker_id.is_empty() || worker_id.len() > 100 {
+            return Err("Invalid background worker id.".into());
+        }
+        let now = now_iso();
+        let stale_before = (Utc::now() - Duration::seconds(lease_seconds.clamp(5, 3600)))
+            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let id: Option<i64> = tx
+            .query_row(
+                "SELECT id FROM background_jobs
+                 WHERE (status='queued' AND available_at<=?)
+                    OR (status='running' AND locked_at IS NOT NULL AND locked_at<=?)
+                 ORDER BY CASE status WHEN 'queued' THEN 0 ELSE 1 END, id
+                 LIMIT 1",
+                params![now, stale_before],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some(id) = id else {
+            tx.commit().map_err(|e| e.to_string())?;
+            return Ok(None);
+        };
+        let changed = tx
+            .execute(
+                "UPDATE background_jobs
+                 SET status='running', attempts=attempts+1, locked_at=?, worker_id=?, updated_at=?
+                 WHERE id=? AND (
+                    (status='queued' AND available_at<=?)
+                    OR (status='running' AND locked_at IS NOT NULL AND locked_at<=?)
+                 )",
+                params![now, worker_id, now, id, now, stale_before],
+            )
+            .map_err(|e| e.to_string())?;
+        if changed != 1 {
+            tx.commit().map_err(|e| e.to_string())?;
+            return Ok(None);
+        }
+        let job = tx
+            .query_row(
+                "SELECT id,kind,status,idempotency_key,payload_json,attempts,max_attempts,
+                        progress_current,progress_total,progress_message,last_error,available_at,
+                        locked_at,worker_id,created_at,updated_at,finished_at
+                 FROM background_jobs WHERE id=?",
+                params![id],
+                |r| {
+                    Ok(BackgroundJob {
+                        id: r.get(0)?,
+                        kind: r.get(1)?,
+                        status: r.get(2)?,
+                        idempotency_key: r.get(3)?,
+                        payload_json: r.get(4)?,
+                        attempts: r.get(5)?,
+                        max_attempts: r.get(6)?,
+                        progress_current: r.get(7)?,
+                        progress_total: r.get(8)?,
+                        progress_message: r.get(9)?,
+                        last_error: r.get(10)?,
+                        available_at: r.get(11)?,
+                        locked_at: r.get(12)?,
+                        worker_id: r.get(13)?,
+                        created_at: r.get(14)?,
+                        updated_at: r.get(15)?,
+                        finished_at: r.get(16)?,
+                    })
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Some(job))
+    }
+
+    pub fn update_background_job_progress(
+        &self,
+        id: i64,
+        current: i64,
+        total: i64,
+        message: &str,
+    ) -> bool {
+        self.exec(
+            "UPDATE background_jobs
+             SET progress_current=MAX(0,?), progress_total=MAX(0,?),
+                 progress_message=?, updated_at=?
+             WHERE id=? AND status='running'",
+            params![current, total, message.chars().take(240).collect::<String>(), now_iso(), id],
+        ) == 1
+    }
+
+    pub fn complete_background_job(&self, id: i64) -> bool {
+        let now = now_iso();
+        self.exec(
+            "UPDATE background_jobs SET status='completed', locked_at=NULL, worker_id=NULL,
+             finished_at=?, updated_at=? WHERE id=? AND status='running'",
+            params![now, now, id],
+        ) == 1
+    }
+
+    pub fn pause_background_job(&self, id: i64, message: &str) -> bool {
+        self.exec(
+            "UPDATE background_jobs SET status='paused', locked_at=NULL, worker_id=NULL,
+             progress_message=?, updated_at=? WHERE id=? AND status='running'",
+            params![message.chars().take(240).collect::<String>(), now_iso(), id],
+        ) == 1
+    }
+
+    pub fn resume_background_job(&self, id: i64) -> bool {
+        let now = now_iso();
+        self.exec(
+            "UPDATE background_jobs SET status='queued', available_at=?, locked_at=NULL,
+             worker_id=NULL, last_error='', updated_at=?
+             WHERE id=? AND status='paused' AND attempts<max_attempts",
+            params![now, now, id],
+        ) == 1
+    }
+
+    pub fn retry_background_job(&self, id: i64, error: &str) -> Result<String, String> {
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let (attempts, max_attempts): (i64, i64) = tx
+            .query_row(
+                "SELECT attempts,max_attempts FROM background_jobs WHERE id=? AND status='running'",
+                params![id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(|e| e.to_string())?;
+        let now = Utc::now();
+        let status = if attempts >= max_attempts { "failed" } else { "queued" };
+        let delay = 2_i64.pow(attempts.clamp(1, 8) as u32).min(300);
+        let available = (now + Duration::seconds(delay))
+            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        let now_text = now.to_rfc3339_opts(SecondsFormat::Secs, false);
+        tx.execute(
+            "UPDATE background_jobs SET status=?, available_at=?, locked_at=NULL, worker_id=NULL,
+             last_error=?, finished_at=?, updated_at=? WHERE id=?",
+            params![
+                status,
+                available,
+                error.chars().take(1000).collect::<String>(),
+                if status == "failed" { Some(now_text.clone()) } else { None },
+                now_text,
+                id
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(status.into())
+    }
+
+    pub fn cancel_background_job(&self, id: i64) -> bool {
+        let now = now_iso();
+        self.exec(
+            "UPDATE background_jobs SET status='cancelled', locked_at=NULL, worker_id=NULL,
+             finished_at=?, updated_at=? WHERE id=? AND status IN ('queued','paused')",
+            params![now, now, id],
+        ) == 1
+    }
+
+    pub fn background_job(&self, id: i64) -> Option<BackgroundJob> {
+        self.one(
+            "SELECT id,kind,status,idempotency_key,payload_json,attempts,max_attempts,
+                    progress_current,progress_total,progress_message,last_error,available_at,
+                    locked_at,worker_id,created_at,updated_at,finished_at
+             FROM background_jobs WHERE id=?",
+            params![id],
+            |r| {
+                Ok(BackgroundJob {
+                    id: r.get(0)?,
+                    kind: r.get(1)?,
+                    status: r.get(2)?,
+                    idempotency_key: r.get(3)?,
+                    payload_json: r.get(4)?,
+                    attempts: r.get(5)?,
+                    max_attempts: r.get(6)?,
+                    progress_current: r.get(7)?,
+                    progress_total: r.get(8)?,
+                    progress_message: r.get(9)?,
+                    last_error: r.get(10)?,
+                    available_at: r.get(11)?,
+                    locked_at: r.get(12)?,
+                    worker_id: r.get(13)?,
+                    created_at: r.get(14)?,
+                    updated_at: r.get(15)?,
+                    finished_at: r.get(16)?,
+                })
+            },
+        )
+    }
+
+    pub fn latest_background_job(&self, kind: &str, status: &str) -> Option<BackgroundJob> {
+        self.one(
+            "SELECT id,kind,status,idempotency_key,payload_json,attempts,max_attempts,
+                    progress_current,progress_total,progress_message,last_error,available_at,
+                    locked_at,worker_id,created_at,updated_at,finished_at
+             FROM background_jobs WHERE kind=? AND status=? ORDER BY id DESC LIMIT 1",
+            params![kind, status],
+            |r| {
+                Ok(BackgroundJob {
+                    id: r.get(0)?,
+                    kind: r.get(1)?,
+                    status: r.get(2)?,
+                    idempotency_key: r.get(3)?,
+                    payload_json: r.get(4)?,
+                    attempts: r.get(5)?,
+                    max_attempts: r.get(6)?,
+                    progress_current: r.get(7)?,
+                    progress_total: r.get(8)?,
+                    progress_message: r.get(9)?,
+                    last_error: r.get(10)?,
+                    available_at: r.get(11)?,
+                    locked_at: r.get(12)?,
+                    worker_id: r.get(13)?,
+                    created_at: r.get(14)?,
+                    updated_at: r.get(15)?,
+                    finished_at: r.get(16)?,
+                })
+            },
+        )
+    }
+
+    pub fn has_open_background_job(&self, kind: &str) -> bool {
+        self.one(
+            "SELECT 1 FROM background_jobs WHERE kind=? AND status IN ('queued','running','paused') LIMIT 1",
+            params![kind],
+            |_| Ok(()),
+        )
+        .is_some()
     }
 
     pub fn stats(&self) -> Stats {
@@ -2804,7 +3117,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 5;
+    pub const SCHEMA_VERSION: i64 = 6;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -2852,6 +3165,7 @@ impl Db {
                 | "tenant_orders"
                 | "telegram_update_cursors"
                 | "operation_idempotency"
+                | "background_jobs"
         ) {
             return 0;
         }
