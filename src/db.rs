@@ -972,7 +972,9 @@ impl Db {
             .map_err(|e| e.to_string())?;
         if let Some((stored_hash, response)) = existing {
             if stored_hash != request_hash {
-                return Err("This idempotency key was already used for a different request.".into());
+                return Err(
+                    "This idempotency key was already used for a different request.".into(),
+                );
             }
             return serde_json::from_str(&response).map_err(|e| e.to_string());
         }
@@ -1045,7 +1047,10 @@ impl Db {
             .map_err(|e| e.to_string())?;
         if let Some((stored_hash, response)) = existing {
             if stored_hash != request_hash {
-                return Err("This Telegram update key was already used for a different number request.".into());
+                return Err(
+                    "This Telegram update key was already used for a different number request."
+                        .into(),
+                );
             }
             return serde_json::from_str(&response)
                 .map(Some)
