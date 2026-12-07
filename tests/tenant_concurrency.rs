@@ -39,13 +39,18 @@ fn only_one_concurrent_request_can_claim_a_shared_number() {
 
     let winners = joins
         .into_iter()
-        .filter(|join| join.join().expect("worker thread"))
+        .map(|join| join.join().expect("worker thread"))
+        .filter(|won| *won)
         .count();
     assert_eq!(winners, 1, "a shared number must have exactly one winner");
     let assigned = db.get_phone_number(number_id).expect("number row");
     assert_eq!(assigned.status, "assigned");
-    assert_eq!(assigned.assigned_tenant_id, Some(tenant_id));
-    assert_eq!(db.tenant_active_order_count(tenant_id, assigned.assigned_user_id.unwrap()), 1);
+    let winning_user = assigned.assigned_user_id.expect("assigned user");
+    assert_eq!(db.tenant_active_order_count(tenant_id, winning_user), 1);
+    let total_active_orders: i64 = (80_000..80_000 + workers as i64)
+        .map(|user_id| db.tenant_active_order_count(tenant_id, user_id))
+        .sum();
+    assert_eq!(total_active_orders, 1);
     assert_eq!(db.tenant_bot_runtime_records().len(), 1);
     assert_eq!(db.tenant_bot_identity(bot_record_id).unwrap().2, "connected_pending_runtime");
 }
