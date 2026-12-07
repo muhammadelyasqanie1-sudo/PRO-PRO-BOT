@@ -242,19 +242,31 @@ async fn main() {
         match tg.get_updates(offset).await {
             Ok(updates) => {
                 for update in updates {
-                    if let Some(update_id) = update.get("update_id").and_then(|v| v.as_i64()) {
-                        offset = update_id + 1;
+                    let update_id = update.get("update_id").and_then(|v| v.as_i64());
+                    if let Some(id) = update_id {
+                        if app.db.telegram_update_processed(tg.id, id) {
+                            offset = offset.max(id.saturating_add(1));
+                            app.db.set_setting("tg_offset", &offset.to_string());
+                            continue;
+                        }
                     }
-                    // Keep one bad update from taking the polling loop down, like the
-                    // Python error handler did.
+
+                    // Do not acknowledge an update until its handler has completed.
+                    // If it panics, keep the current offset so Telegram can redeliver it.
                     let handled =
                         std::panic::AssertUnwindSafe(telegram::handle_update(app.clone(), update))
                             .catch_unwind()
                             .await;
                     if handled.is_err() {
-                        log::error!("Update handler panicked; polling continues");
+                        log::error!("Update handler panicked; leaving offset unchanged for retry");
+                        break;
                     }
-                    app.db.set_setting("tg_offset", &offset.to_string());
+
+                    if let Some(id) = update_id {
+                        app.db.mark_telegram_update_processed(tg.id, id);
+                        offset = id.saturating_add(1);
+                        app.db.set_setting("tg_offset", &offset.to_string());
+                    }
                 }
             }
             Err(error) => {
