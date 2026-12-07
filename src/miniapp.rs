@@ -168,6 +168,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
+        .route("/api/bots/orders", get(tenant_orders))
         .route("/api/bots/connect", post(connect_tenant_bot))
         .route("/api/bots/channel", post(connect_tenant_channel))
         .route("/api/admin/tenants", get(admin_tenant_bots))
@@ -327,6 +328,29 @@ async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl I
         StatusCode::OK,
         json!({"ok": true, "bots": app.db.tenant_bots_for_owner(session.row.id)}),
     )
+}
+
+/// Tenant owners can see order metadata for their own bots, but never OTP contents.
+async fn tenant_orders(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let orders = app
+        .db
+        .tenant_orders_for_owner(session.row.id, 100)
+        .into_iter()
+        .map(|mut order| {
+            let number = order
+                .get("number")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            order["number"] = json!(crate::ui::mask_number(&number));
+            order
+        })
+        .collect::<Vec<_>>();
+    json_response(StatusCode::OK, json!({"ok": true, "orders": orders}))
 }
 
 /// Validate a BotFather token with getMe and encrypt it at rest before storing.
