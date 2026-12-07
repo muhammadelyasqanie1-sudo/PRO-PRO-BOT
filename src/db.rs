@@ -1232,7 +1232,7 @@ impl Db {
     pub fn assigned_sessions(&self, user_id: i64, limit: i64) -> Vec<PhoneNumber> {
         self.all(
             "SELECT * FROM phone_numbers \
-             WHERE assigned_user_id=? AND status='assigned' ORDER BY id DESC LIMIT ?",
+             WHERE assigned_user_id=? AND status='assigned' AND assigned_tenant_id IS NULL ORDER BY id DESC LIMIT ?",
             params![user_id, limit],
             phone_from_row,
         )
@@ -1514,6 +1514,31 @@ impl Db {
                     "channel_id": r.get::<_, Option<i64>>(5)?,
                     "channel_title": r.get::<_, Option<String>>(6)?,
                     "channel_status": r.get::<_, Option<String>>(7)?
+                }))
+            },
+        )
+    }
+
+    /// Recent orders belonging to every bot owned by this Telegram account.
+    /// OTP message contents are deliberately excluded from this owner-facing view.
+    pub fn tenant_orders_for_owner(&self, owner_user_id: i64, limit: i64) -> Vec<Value> {
+        self.all(
+            "SELECT o.id,o.telegram_user_id,o.status,o.created_at,o.completed_at,p.service,p.country,p.number \
+             FROM tenant_orders o \
+             JOIN tenants t ON t.id=o.tenant_id \
+             JOIN phone_numbers p ON p.id=o.phone_number_id \
+             WHERE t.owner_user_id=? ORDER BY o.id DESC LIMIT ?",
+            params![owner_user_id, limit.clamp(1, 200)],
+            |r| {
+                Ok(json!({
+                    "id": r.get::<_, i64>(0)?,
+                    "telegram_user_id": r.get::<_, i64>(1)?,
+                    "status": r.get::<_, String>(2)?,
+                    "created_at": r.get::<_, String>(3)?,
+                    "completed_at": r.get::<_, Option<String>>(4)?,
+                    "service": r.get::<_, String>(5)?,
+                    "country": r.get::<_, String>(6)?,
+                    "number": r.get::<_, String>(7)?
                 }))
             },
         )
