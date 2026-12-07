@@ -231,6 +231,19 @@ async fn handle_callback(
         return;
     }
 
+    if let Some(number_id) = data.strip_prefix("tn:r:").and_then(|v| v.parse::<i64>().ok()) {
+        let released = app
+            .db
+            .release_tenant_number(number_id, user_id, tenant_id);
+        let reply = if released {
+            "✅ Your number was released back to the shared stock."
+        } else {
+            "That reservation is no longer active or does not belong to this account."
+        };
+        let _ = bot.send_message(&json!(chat_id), reply, None).await;
+        return;
+    }
+
     if let Some(index) = data.strip_prefix("tn:s:").and_then(|v| v.parse::<usize>().ok()) {
         let services = app.db.list_active_services();
         let Some(service) = services.get(index) else {
@@ -314,7 +327,14 @@ async fn handle_callback(
             let text = format!(
                 "✅ <b>Number assigned</b>\n\nService: <b>{service}</b>\nCountry: <b>{country}</b>\nNumber: <code>{number}</code>\n\nOTP messages for this order will be sent privately by this bot. Its linked channel receives only a masked-number notification."
             );
-            let _ = bot.send_message(&json!(chat_id), &text, None).await;
+            let markup = json!({
+                "inline_keyboard": [[
+                    {"text": "↩️ Release number", "callback_data": format!("tn:r:{}", candidate.id)}
+                ]]
+            });
+            let _ = bot
+                .send_message(&json!(chat_id), &text, Some(&markup))
+                .await;
             return;
         }
         let _ = bot
