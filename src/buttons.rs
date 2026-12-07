@@ -1379,7 +1379,7 @@ pub fn snapshot() -> Layout {
 pub fn save(db: &Db) {
     let layout = snapshot();
     if let Ok(text) = serde_json::to_string(&layout) {
-        db.set_setting_checked(SETTING_KEY, &text)?;
+        db.set_setting(SETTING_KEY, &text);
     }
 }
 
