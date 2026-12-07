@@ -871,9 +871,16 @@ impl Db {
         self.exec(
             "UPDATE background_jobs
              SET progress_current=MAX(0,?), progress_total=MAX(0,?),
-                 progress_message=?, updated_at=?
+                 progress_message=?, locked_at=?, updated_at=?
              WHERE id=? AND status='running'",
-            params![current, total, message.chars().take(240).collect::<String>(), now_iso(), id],
+            params![
+                current,
+                total,
+                message.chars().take(240).collect::<String>(),
+                now_iso(),
+                now_iso(),
+                id
+            ],
         ) == 1
     }
 
