@@ -167,6 +167,10 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/me", get(me))
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
+        .route("/api/bots", get(tenant_bots))
+        .route("/api/bots/connect", post(connect_tenant_bot))
+        .route("/api/bots/channel", post(connect_tenant_channel))
+        .route("/api/admin/tenants", get(admin_tenant_bots))
         .route("/api/number", post(request_number))
         .route("/api/number/release", post(release_number))
         .route(
@@ -229,6 +233,7 @@ async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoRespon
                 session.auth.get("id").and_then(|v| v.as_i64()) == Some(app.settings.owner_id)
                     || app.is_admin(session.row.id)
             );
+            user["is_owner"] = json!(session.row.id == app.settings.owner_id);
             json_response(StatusCode::OK, json!({"ok": true, "user": user}))
         }
         Err(error) => error,
@@ -310,6 +315,312 @@ async fn sessions(State(app): State<SharedApp>, headers: HeaderMap) -> impl Into
 
 fn body_json(body: &Bytes) -> Option<Value> {
     serde_json::from_slice::<Value>(body).ok()
+}
+
+/// List only the caller's customer-owned bots. Bot tokens are never serialized.
+async fn tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "bots": app.db.tenant_bots_for_owner(session.row.id)}),
+    )
+}
+
+/// Validate a BotFather token with getMe and encrypt it at rest before storing.
+async fn connect_tenant_bot(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if app.settings.bot_token_encryption_key.trim().is_empty() {
+        return json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({
+                "ok": false,
+                "error": "Platform encryption is not configured. Set BOT_TOKEN_ENCRYPTION_KEY before connecting customer bots."
+            }),
+        );
+    }
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let token = payload
+        .get("token")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if token.is_empty() || token.len() > 256 || !token.contains(':') {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Enter a valid BotFather token."}),
+        );
+    }
+    let bot = match crate::api::Tg::new_with_base(
+        token.to_string(),
+        app.settings.telegram_api_base.clone(),
+    )
+    .await
+    {
+        Ok(bot) => bot,
+        Err(_) => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({
+                    "ok": false,
+                    "error": "Telegram could not validate this bot token. Check it in BotFather and try again."
+                }),
+            )
+        }
+    };
+    if bot.id == app.tg.id {
+        return json_response(
+            StatusCode::CONFLICT,
+            json!({
+                "ok": false,
+                "error": "The platform's main bot cannot be registered as a customer bot."
+            }),
+        );
+    }
+    let encrypted = match crate::secrets::encrypt_bot_token(
+        &app.settings.bot_token_encryption_key,
+        token,
+    ) {
+        Ok(value) => value,
+        Err(_) => {
+            return json_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!({"ok": false, "error": "The platform could not securely store this token."}),
+            )
+        }
+    };
+    let record_id = match app.db.register_tenant_bot(
+        session.row.id,
+        &session.row.first_name,
+        bot.id,
+        &bot.username,
+        &encrypted,
+    ) {
+        Ok(id) => id,
+        Err(message) => {
+            let status = if message.contains("already connected") {
+                StatusCode::CONFLICT
+            } else {
+                StatusCode::INTERNAL_SERVER_ERROR
+            };
+            return json_response(status, json!({"ok": false, "error": message}));
+        }
+    };
+    let Some(tenant_id) = app.db.tenant_id_for_owner(session.row.id) else {
+        return json_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"ok": false, "error": "Customer account could not be initialized."}),
+        );
+    };
+    crate::tenant_runtime::start(app.clone(), record_id, tenant_id, bot.clone());
+
+    let instructions = format!(
+        "Your bot @{username} has been validated and its basic runtime is starting.\n\nNext: create an OTP channel, add @{username} as an administrator, and grant permission to post messages. Then connect the channel in the Mini App.\n\nNumber requests are handled by this bot. OTP messages are delivered privately to the order owner; the channel receives only a masked-number notification.",
+        username = bot.username
+    );
+    let _ = app
+        .tg
+        .send_message(&json!(session.row.id), &instructions, None)
+        .await;
+    json_response(
+        StatusCode::CREATED,
+        json!({
+            "ok": true,
+            "bot": {
+                "id": record_id,
+                "telegram_bot_id": bot.id,
+                "username": bot.username,
+                "status": "runtime_starting"
+            },
+            "next_step": "Create a channel, add this bot as administrator with post permission, then connect the channel."
+        }),
+    )
+}
+
+/// Verify that the customer's registered bot can post in the selected channel.
+async fn connect_tenant_channel(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Invalid request body."}),
+        );
+    };
+    let bot_record_id = match payload.get("bot_id").and_then(|v| v.as_i64()) {
+        Some(id) if id > 0 => id,
+        _ => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({"ok": false, "error": "Choose a registered bot."}),
+            )
+        }
+    };
+    let target = payload
+        .get("channel")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim();
+    if target.is_empty() || target.len() > 200 {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({
+                "ok": false,
+                "error": "Enter the channel @username or numeric chat ID."
+            }),
+        );
+    }
+    let (telegram_bot_id, encrypted) = match app
+        .db
+        .tenant_bot_secret_for_owner(session.row.id, bot_record_id)
+    {
+        Some(record) => record,
+        None => {
+            return json_response(
+                StatusCode::NOT_FOUND,
+                json!({"ok": false, "error": "Bot not found in your account."}),
+            )
+        }
+    };
+    let token = match crate::secrets::decrypt_bot_token(
+        &app.settings.bot_token_encryption_key,
+        &encrypted,
+    ) {
+        Ok(token) => token,
+        Err(_) => {
+            return json_response(
+                StatusCode::SERVICE_UNAVAILABLE,
+                json!({
+                    "ok": false,
+                    "error": "Could not decrypt the saved bot token. Check BOT_TOKEN_ENCRYPTION_KEY."
+                }),
+            )
+        }
+    };
+    let bot =
+        match crate::api::Tg::new_with_base(token, app.settings.telegram_api_base.clone()).await {
+            Ok(bot) if bot.id == telegram_bot_id => bot,
+            _ => {
+                return json_response(
+                    StatusCode::BAD_GATEWAY,
+                    json!({"ok": false, "error": "The connected bot token could not be verified."}),
+                )
+            }
+        };
+    let chat = match bot.get_chat(target).await {
+        Ok(chat) => chat,
+        Err(_) => {
+            return json_response(
+                StatusCode::BAD_REQUEST,
+                json!({
+                    "ok": false,
+                    "error": "The bot cannot access this channel. Add it to the channel and try again."
+                }),
+            )
+        }
+    };
+    let chat_id = chat.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+    let title = chat
+        .get("title")
+        .and_then(|v| v.as_str())
+        .unwrap_or("OTP channel");
+    if chat_id == 0 || chat.get("type").and_then(|v| v.as_str()) != Some("channel") {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "The selected chat is not a Telegram channel."}),
+        );
+    }
+    let member = match bot
+        .call(
+            "getChatMember",
+            json!({"chat_id": chat_id, "user_id": telegram_bot_id}),
+        )
+        .await
+    {
+        Ok(member) => member,
+        Err(_) => {
+            return json_response(
+                StatusCode::FORBIDDEN,
+                json!({"ok": false, "error": "Could not verify the bot's channel permissions."}),
+            )
+        }
+    };
+    let member_status = member.get("status").and_then(|v| v.as_str()).unwrap_or("");
+    let can_post = member_status == "creator"
+        || (member_status == "administrator"
+            && member
+                .get("can_post_messages")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false));
+    if !can_post {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({
+                "ok": false,
+                "error": "Make the connected bot an administrator and enable permission to post messages."
+            }),
+        );
+    }
+    let invite_link = chat
+        .get("invite_link")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if let Err(message) =
+        app.db
+            .save_tenant_channel(session.row.id, bot_record_id, chat_id, title, invite_link)
+    {
+        return json_response(StatusCode::CONFLICT, json!({"ok": false, "error": message}));
+    }
+    json_response(
+        StatusCode::OK,
+        json!({
+            "ok": true,
+            "channel": {"chat_id": chat_id, "title": title, "status": "verified"},
+            "bot": {
+                "id": bot_record_id,
+                "username": bot.username,
+                "status": "connected_pending_runtime"
+            }
+        }),
+    )
+}
+
+/// Platform-owner inventory across all tenants; credential fields are excluded.
+async fn admin_tenant_bots(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(s) => s,
+        Err(error) => return error,
+    };
+    if session.row.id != app.settings.owner_id {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Platform owner access required."}),
+        );
+    }
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "bots": app.db.all_tenant_bots()}),
+    )
 }
 
 async fn request_number(
@@ -1283,6 +1594,124 @@ async fn ksi_webhook(
         return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
     }
 
+    let tenant_route = app.db.tenant_otp_route(&number);
+    if app.db.has_tenant_number_assignment(&number) && tenant_route.is_none() {
+        return json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "error": "The assigned customer bot route is not currently available."}),
+        );
+    }
+
+    if !app.db.save_otp_once(&dedupe, &number, &message, &received) {
+        return json_response(StatusCode::OK, json!({"ok": true, "duplicate": true}));
+    }
+
+    // Resolve tenant-owned reservations first so a customer OTP is delivered
+    // through that customer's bot and never crosses into another tenant.
+    if let Some(route) = tenant_route {
+        let token = match crate::secrets::decrypt_bot_token(
+            &app.settings.bot_token_encryption_key,
+            &route.encrypted_token,
+        ) {
+            Ok(token) => token,
+            Err(error) => {
+                log::error!("Could not decrypt customer bot token for OTP delivery: {error}");
+                app.db.remove_otp_once(&dedupe);
+                return json_response(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    json!({"ok": false, "error": "Customer bot credentials are temporarily unavailable."}),
+                );
+            }
+        };
+        let tenant_bot = match app.tenant_bot_client(route.telegram_bot_id) {
+            Some(bot) => bot,
+            None => {
+                match crate::api::Tg::new_with_base(token, app.settings.telegram_api_base.clone())
+                    .await
+                {
+                    Ok(bot) if bot.id == route.telegram_bot_id => bot,
+                    _ => {
+                        log::error!(
+                            "Customer bot identity could not be verified for OTP delivery."
+                        );
+                        app.db.remove_otp_once(&dedupe);
+                        return json_response(
+                            StatusCode::BAD_GATEWAY,
+                            json!({"ok": false, "error": "Customer bot delivery is temporarily unavailable."}),
+                        );
+                    }
+                }
+            }
+        };
+        let code = extract_code(&message).unwrap_or_else(|| "not detected".into());
+        let masked_number = crate::ui::mask_number(&route.number);
+        let private_text = if code == "not detected" {
+            format!(
+                "🔐 <b>New verification message</b>\n\nService: <b>{}</b>\nCountry: <b>{}</b>\nNumber: <code>{}</code>\nTime: {}\n\nMessage:\n<pre>{}</pre>",
+                html_escape(&route.service),
+                html_escape(&route.country),
+                html_escape(&route.number),
+                html_escape(if received.is_empty() { "N/A" } else { &received }),
+                html_escape(&message.chars().take(1800).collect::<String>())
+            )
+        } else {
+            format!(
+                "🔐 <b>Your verification code</b>\n\nService: <b>{}</b>\nCountry: <b>{}</b>\nNumber: <code>{}</code>\nCode: <code>{}</code>\nTime: {}",
+                html_escape(&route.service),
+                html_escape(&route.country),
+                html_escape(&route.number),
+                html_escape(&code),
+                html_escape(if received.is_empty() { "N/A" } else { &received })
+            )
+        };
+        let private_delivered = match tenant_bot
+            .send_message(&json!(route.telegram_user_id), &private_text, None)
+            .await
+        {
+            Ok(_) => true,
+            Err(error) => {
+                log::warn!(
+                    "Could not deliver tenant OTP privately to user {}: {}",
+                    route.telegram_user_id,
+                    error
+                );
+                false
+            }
+        };
+        if !private_delivered {
+            app.db.remove_otp_once(&dedupe);
+            return json_response(
+                StatusCode::BAD_GATEWAY,
+                json!({"ok": false, "error": "OTP private delivery failed; the provider may retry this event."}),
+            );
+        }
+        if let Some(channel_id) = route.channel_id {
+            let channel_text = format!(
+                "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\n{}",
+                html_escape(&route.service),
+                html_escape(&masked_number),
+                if private_delivered {
+                    "The verification message was delivered privately to the order owner."
+                } else {
+                    "A verification message arrived, but private delivery needs attention."
+                }
+            );
+            let _ = tenant_bot
+                .send_message(&json!(channel_id), &channel_text, None)
+                .await;
+        }
+        return json_response(
+            StatusCode::OK,
+            json!({
+                "ok": true,
+                "event": event,
+                "tenant_routed": true,
+                "private_delivered": private_delivered,
+                "channel_notified": route.channel_id.is_some()
+            }),
+        );
+    }
+
     let mut assigned = app.db.assigned_users_for_number(&number);
     if assigned.is_empty() {
         assigned = app
@@ -1338,9 +1767,15 @@ async fn ksi_webhook(
         }
         if !app.settings.otp_channel_id.trim().is_empty() {
             if let Ok(channel_id) = app.settings.otp_channel_id.trim().parse::<i64>() {
+                // Never broadcast an actual verification code to channel subscribers.
+                let channel_text = format!(
+                    "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\nThe verification message was delivered privately to the assigned user.",
+                    html_escape(&source),
+                    html_escape(&crate::ui::mask_number(&number))
+                );
                 let _ = app
                     .tg
-                    .send_message(&json!(channel_id), &text, Some(&markup))
+                    .send_message(&json!(channel_id), &channel_text, None)
                     .await;
             }
         }
