@@ -2142,12 +2142,24 @@ impl Db {
         let now = now_iso();
         tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
-            params![sender_id, -amount, format!("transfer_to:{recipient_id}"), recipient_id, now],
+            params![
+                sender_id,
+                -amount,
+                format!("transfer_to:{recipient_id}"),
+                recipient_id,
+                now
+            ],
         )
         .map_err(|e| e.to_string())?;
         tx.execute(
             "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,?,?)",
-            params![recipient_id, amount, format!("transfer_from:{sender_id}"), sender_id, now],
+            params![
+                recipient_id,
+                amount,
+                format!("transfer_from:{sender_id}"),
+                sender_id,
+                now
+            ],
         )
         .map_err(|e| e.to_string())?;
         tx.execute(
