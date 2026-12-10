@@ -34,7 +34,7 @@ fn mini_app_ships_the_user_flows_and_admin_broadcast_controls() {
         assert!(HTML.contains(hook), "Mini App is missing {hook}");
     }
     // A user without the admin role lands on the catalog, not the dashboard.
-    assert!(HTML.contains("switchTab(\\"inventory\\")"));
+    assert!(HTML.contains("switchTab(\"inventory\")"));
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn tenant_otp_webhook_reports_actual_channel_delivery_result() {
         "channel delivery failures must be logged"
     );
     assert!(
-        backend.contains("\\"channel_notified\\": channel_notified"),
+        backend.contains("\"channel_notified\": channel_notified"),
         "webhook response must report the actual channel delivery result"
     );
 }
