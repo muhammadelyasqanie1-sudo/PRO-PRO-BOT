@@ -1021,6 +1021,8 @@ body{font-family:var(--font);background:
   var lang = "dr";
   var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, tenantMenu: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
   var toastTimer = null;
+  var sessionsPollTimer = null;
+  var sessionsRequestInFlight = false;
 
   function t(key, vars) {
     var table = STR[lang] || STR.en;
@@ -1317,11 +1319,33 @@ body{font-family:var(--font);background:
     }).catch(function (err) { toast(err.message, "err"); });
   }
 
-  function loadSessions() {
+  function loadSessions(silent) {
+    if (sessionsRequestInFlight) { return Promise.resolve(); }
+    sessionsRequestInFlight = true;
     return api("/api/sessions").then(function (res) {
       state.sessions = res;
       renderSessions();
-    }).catch(function (err) { toast(err.message, "err"); });
+    }).catch(function (err) {
+      if (!silent) { toast(err.message, "err"); }
+    }).then(function () {
+      sessionsRequestInFlight = false;
+    });
+  }
+
+  function stopSessionsPolling() {
+    if (sessionsPollTimer !== null) {
+      clearInterval(sessionsPollTimer);
+      sessionsPollTimer = null;
+    }
+  }
+
+  function startSessionsPolling() {
+    if (sessionsPollTimer !== null) { return; }
+    sessionsPollTimer = setInterval(function () {
+      var sessionsView = document.querySelector('#app section[data-view="sessions"]');
+      if (document.visibilityState === "hidden" || !sessionsView || sessionsView.hidden) { return; }
+      loadSessions(true);
+    }, 8000);
   }
 
   function loadBots() {
@@ -1901,8 +1925,13 @@ body{font-family:var(--font);background:
     document.querySelectorAll("#app section[data-view]").forEach(function (section) {
       section.hidden = section.getAttribute("data-view") !== name;
     });
+    if (name === "sessions") {
+      loadSessions();
+      startSessionsPolling();
+    } else {
+      stopSessionsPolling();
+    }
     haptic("light");
-    if (name === "sessions") { loadSessions(); }
     if (name === "bots") { loadBots(); loadTenantOrders(); loadTenantMenu(); if (state.isAdmin) { loadAdminTenantBots(); } }
     if (name === "inventory") { loadCatalog(); }
     if (name === "overview") { loadOverview(); loadCatalog(); }
