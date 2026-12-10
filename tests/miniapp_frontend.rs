@@ -49,3 +49,36 @@ fn mini_app_ships_the_button_and_menu_editor() {
         assert!(HTML.contains(hook), "Mini App is missing {hook}");
     }
 }
+
+#[test]
+fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
+    for hook in [
+        "sessionsPollTimer",
+        "startSessionsPolling",
+        "stopSessionsPolling",
+        "document.visibilityState",
+        "}, 8000);",
+    ] {
+        assert!(
+            HTML.contains(hook),
+            "Mini App is missing OTP polling behavior: {hook}"
+        );
+    }
+}
+
+#[test]
+fn tenant_otp_webhook_reports_actual_channel_delivery_result() {
+    let backend = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/miniapp.rs"));
+    assert!(
+        backend.contains("\"channel_notified\": channel_notified"),
+        "channel notification result must be based on the configured channel"
+    );
+    assert!(
+        backend.contains("Could not send masked OTP notification to customer channel"),
+        "channel delivery failures must be logged"
+    );
+    assert!(
+        backend.contains("\"channel_notified\": channel_notified"),
+        "webhook response must report the actual channel delivery result"
+    );
+}
