@@ -1997,21 +1997,30 @@ async fn ksi_webhook(
                 json!({"ok": false, "error": "OTP private delivery failed; the provider may retry this event."}),
             );
         }
-        if let Some(channel_id) = route.channel_id {
+        let channel_notified = if let Some(channel_id) = route.channel_id {
             let channel_text = format!(
                 "🔔 <b>OTP notification</b>\n\nService: <b>{}</b>\nNumber: <code>{}</code>\n\n{}",
                 html_escape(&route.service),
                 html_escape(&masked_number),
-                if private_delivered {
-                    "The verification message was delivered privately to the order owner."
-                } else {
-                    "A verification message arrived, but private delivery needs attention."
-                }
+                "A verification message was delivered privately to the order owner."
             );
-            let _ = tenant_bot
+            match tenant_bot
                 .send_message(&json!(channel_id), &channel_text, None)
-                .await;
-        }
+                .await
+            {
+                Ok(_) => true,
+                Err(error) => {
+                    log::warn!(
+                        "Could not send masked OTP notification to customer channel {}: {}",
+                        channel_id,
+                        error
+                    );
+                    false
+                }
+            }
+        } else {
+            false
+        };
         return json_response(
             StatusCode::OK,
             json!({
@@ -2019,7 +2028,7 @@ async fn ksi_webhook(
                 "event": event,
                 "tenant_routed": true,
                 "private_delivered": private_delivered,
-                "channel_notified": route.channel_id.is_some()
+                "channel_notified": channel_notified
             }),
         );
     }
