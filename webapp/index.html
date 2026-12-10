@@ -435,6 +435,7 @@ body{font-family:var(--font);background:
 .store-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .store-category{padding:16px 12px;text-align:center;border:1px solid var(--line-2);border-radius:18px;background:var(--glass);box-shadow:var(--shadow-card);cursor:pointer;transition:transform .2s,border-color .2s}
 .store-category:active{transform:scale(.97)}
+.store-category:focus-visible,.store-links button:focus-visible,.store-actions button:focus-visible{outline:2px solid #8ecbff;outline-offset:3px}
 .store-category .ico{font-size:24px;margin-bottom:8px}
 .store-category strong{display:block;font-size:12px}
 .store-category small{display:block;color:var(--dim);font-size:10px;margin-top:4px}
@@ -452,7 +453,6 @@ body{font-family:var(--font);background:
 .trust-item p,.review-item p{font-size:10.5px;line-height:1.8;color:var(--dim)}
 .review-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .review-item{min-height:110px}
-.review-item .stars{color:#d8a7ff;letter-spacing:2px;font-size:11px;margin-bottom:7px}
 .faq-list details{padding:14px 16px;border-bottom:1px solid var(--line)}
 .faq-list details:last-child{border:0}
 .faq-list summary{cursor:pointer;font-size:12px;font-weight:750;list-style:none;display:flex;justify-content:space-between;gap:10px}
@@ -472,6 +472,9 @@ body{font-family:var(--font);background:
 @media(max-width:600px){
  #app{padding:12px 12px 10px}
  .topbar{top:5px;margin-bottom:14px}
+ .store-nav{align-items:stretch;flex-direction:column;gap:9px;padding:10px 12px}
+ .store-links{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .store-links button{min-width:0;min-height:40px;padding:7px 4px;font-size:10px;line-height:1.45;white-space:normal}
  .store-hero{grid-template-columns:1fr;padding:23px 19px;gap:4px}
  .hero-visual{min-height:150px}
  .orbit{width:150px;height:150px}
@@ -479,12 +482,19 @@ body{font-family:var(--font);background:
  .device-card .device-icon{font-size:29px}
  .float-chip.one{right:8%}.float-chip.two{left:8%}
  .store-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
- .store-bot{grid-template-columns:1fr .48fr;padding:17px}
- .bot-device{width:100px;height:145px}
+ .store-bot{grid-template-columns:minmax(0,1fr) 92px;padding:17px;gap:12px}
+ .bot-device{width:88px;height:132px;padding:9px 6px}
+ .bot-device .bubble{font-size:8px;padding:6px}
  .trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .review-grid{grid-template-columns:1fr}
  #catalog{grid-template-columns:1fr;padding:0}
- .store-links button{padding:7px;font-size:10px}
+}
+@media(max-width:360px){
+ .store-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .store-links button:last-child{grid-column:1/-1}
+ .store-hero{padding:20px 15px}
+ .store-bot{grid-template-columns:minmax(0,1fr) 76px;padding:14px 12px}
+ .bot-device{width:74px;height:120px}
 }
 
 </style>
@@ -595,9 +605,9 @@ body{font-family:var(--font);background:
     <div class="section">
       <div class="section-head"><h2 data-store-i18n="trust_feedback">بازخورد و اعتماد</h2></div>
       <div class="review-grid">
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_stock">شفافیت موجودی</strong><p data-store-i18n="review_stock_desc">موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.</p></div>
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_account">کنترل حساب</strong><p data-store-i18n="review_account_desc">جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_telegram">اتصال تلگرام</strong><p data-store-i18n="review_telegram_desc">امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
+        <div class="review-item"><strong data-store-i18n="review_stock">شفافیت موجودی</strong><p data-store-i18n="review_stock_desc">موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.</p></div>
+        <div class="review-item"><strong data-store-i18n="review_account">کنترل حساب</strong><p data-store-i18n="review_account_desc">جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
+        <div class="review-item"><strong data-store-i18n="review_telegram">اتصال تلگرام</strong><p data-store-i18n="review_telegram_desc">امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
       </div>
       <p class="hint" style="margin:9px 3px 0" data-store-i18n="review_note">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
     </div>
