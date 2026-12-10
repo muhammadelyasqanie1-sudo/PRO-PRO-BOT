@@ -59,6 +59,9 @@ fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
         "document.visibilityState",
         "}, 8000);",
     ] {
-        assert!(HTML.contains(hook), "Mini App is missing OTP polling behavior: {hook}");
+        assert!(
+            HTML.contains(hook),
+            "Mini App is missing OTP polling behavior: {hook}"
+        );
     }
 }
