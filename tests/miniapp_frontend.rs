@@ -53,7 +53,7 @@ fn mini_app_ships_the_button_and_menu_editor() {
 
 #[test]
 fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
-    for (hook) in [
+    for hook in [
         "sessionsPollTimer",
         "startSessionsPolling",
         "stopSessionsPolling",
