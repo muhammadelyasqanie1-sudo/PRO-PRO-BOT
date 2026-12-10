@@ -62,6 +62,9 @@ fn panel_rows(owner: bool) -> Vec<Vec<Value>> {
         ]);
     }
     rows.push(vec![btn("📋 Held / underpaid", "adm:crypto_invoices")]);
+    if owner {
+        rows.push(vec![btn("🗂 History", "adm:crypto_history")]);
+    }
     rows.push(vec![btn("⬅️ Admin panel", "adm:home")]);
     rows
 }
@@ -139,6 +142,75 @@ async fn show_invoices(ctx: &Ctx) {
     .await;
 }
 
+const HISTORY_PAGE: i64 = 10;
+
+fn short_date(iso: &str) -> String {
+    iso.chars().take(16).collect::<String>().replace('T', " ")
+}
+
+/// Closed invoices: the ones that were credited and the ones support rejected.
+async fn show_history(ctx: &Ctx, offset: i64) {
+    if !ctx.is_owner() {
+        ctx.answer(Some("Only the owner can read the history."), true)
+            .await;
+        return;
+    }
+    let db = &ctx.app.db;
+    let offset = offset.max(0);
+    let total = db.crypto_history_count();
+    let invoices = db.crypto_invoice_history(HISTORY_PAGE, offset);
+    let mut lines = vec![format!(
+        "🗂 <b>Invoice history / تاریخچهٔ فاکتورها</b>\n\n📦 Closed / بسته‌شده: <b>{total}</b>"
+    )];
+    if invoices.is_empty() {
+        lines.push("\n<i>No closed invoice yet. / هنوز فاکتوری بسته نشده است.</i>".into());
+    }
+    for invoice in &invoices {
+        let icon = if invoice.status == "credited" {
+            "✅"
+        } else {
+            "❌"
+        };
+        lines.push(format!(
+            "\n{icon} <code>{}</code> · <b>${}</b> · user <code>{}</code>\n🪙 {} Buy Coin · 🕒 <code>{}</code>",
+            esc(&invoice.reference),
+            crypto::price_usd(invoice.price_cents),
+            invoice.user_id,
+            invoice.credited_points,
+            esc(&short_date(&invoice.created_at))
+        ));
+    }
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    let mut nav: Vec<Value> = Vec::new();
+    if offset > 0 {
+        nav.push(btn(
+            "◀️ Newer",
+            &format!("adm:crypto_history:{}", (offset - HISTORY_PAGE).max(0)),
+        ));
+    }
+    if offset + HISTORY_PAGE < total {
+        nav.push(btn(
+            "Older ▶️",
+            &format!("adm:crypto_history:{}", offset + HISTORY_PAGE),
+        ));
+    }
+    if !nav.is_empty() {
+        rows.push(nav);
+    }
+    for invoice in &invoices {
+        let label: String = format!("🔎 ${} · {}", crypto::price_usd(invoice.price_cents), invoice.reference)
+            .chars()
+            .take(60)
+            .collect();
+        rows.push(vec![btn(
+            &label,
+            &format!("adm:crypto_inv:{}", invoice.reference),
+        )]);
+    }
+    rows.push(vec![btn("⬅️ Crypto", "adm:crypto")]);
+    edit(ctx, &lines.join("\n"), Some(&json!({"inline_keyboard": rows}))).await;
+}
+
 async fn show_invoice(ctx: &Ctx, reference: &str) {
     let Some(invoice) = ctx.app.db.crypto_invoice(reference) else {
         edit(
@@ -193,7 +265,10 @@ async fn show_invoice(ctx: &Ctx, reference: &str) {
             ),
         ]);
     }
-    rows.push(vec![btn("⬅️ Held / underpaid", "adm:crypto_invoices")]);
+        rows.push(vec![btn("⬅️ Held / underpaid", "adm:crypto_invoices")]);
+    if ctx.is_owner() && invoice.status == "credited" {
+        rows[0].insert(1, btn("🗂 History", "adm:crypto_history"));
+    }
     edit(ctx, &text, Some(&json!({"inline_keyboard": rows}))).await;
 }
 
@@ -240,6 +315,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "crypto_invoices" => show_invoices(ctx).await,
+        "crypto_history" => show_history(ctx, arg.trim().parse().unwrap_or(0)).await,
         "crypto_inv" => show_invoice(ctx, arg).await,
         "crypto_credit" => {
             if !owner {

@@ -3248,6 +3248,28 @@ impl Db {
         )
     }
 
+    /// Closed invoices for the owner's history: settled ones and rejected ones,
+    /// newest first.
+    pub fn crypto_invoice_history(&self, limit: i64, offset: i64) -> Vec<CryptoInvoice> {
+        self.all(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE status IN ('credited','failed') ORDER BY id DESC LIMIT ? OFFSET ?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![limit.clamp(1, 50), offset.max(0)],
+            crypto_invoice_from_row,
+        )
+    }
+
+    pub fn crypto_history_count(&self) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM crypto_invoices WHERE status IN ('credited','failed')",
+            params![],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+    }
+
     /// Move an invoice to a non-final state. A credited invoice never moves.
     pub fn set_crypto_invoice_status(&self, reference: &str, status: &str) -> bool {
         if !matches!(

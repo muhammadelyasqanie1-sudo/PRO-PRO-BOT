@@ -174,3 +174,35 @@ fn an_underpaid_invoice_stays_in_the_poller_until_it_settles() {
     assert!(db.crypto_invoices_for_recheck(10).is_empty());
     assert!(db.review_crypto_invoices(10).is_empty());
 }
+
+#[test]
+fn closed_invoices_land_in_the_owner_history() {
+    let (_dir, db) = temp_db();
+    seed_user(&db, 1);
+    for (reference, cents) in [("pp-h-1", 500), ("pp-h-2", 1000), ("pp-h-3", 2500)] {
+        db.create_crypto_invoice(1, reference, cents, "usdttrc20", "2099-01-01T00:00:00+00:00")
+            .expect("invoice");
+    }
+    assert_eq!(db.credit_crypto_invoice("pp-h-1", 750).unwrap(), Some((1, 750)));
+    assert!(db.set_crypto_invoice_status("pp-h-2", "failed"));
+
+    // Waiting invoices are not history, and the newest closed one comes first.
+    let history: Vec<(String, i64)> = db
+        .crypto_invoice_history(10, 0)
+        .into_iter()
+        .map(|i| (i.reference, i.credited_points))
+        .collect();
+    assert_eq!(
+        history,
+        vec![("pp-h-2".to_string(), 0), ("pp-h-1".to_string(), 750)]
+    );
+    assert_eq!(db.crypto_history_count(), 2);
+
+    // Paging keeps the rows apart.
+    let page_two: Vec<String> = db
+        .crypto_invoice_history(1, 1)
+        .into_iter()
+        .map(|i| i.reference)
+        .collect();
+    assert_eq!(page_two, vec!["pp-h-1".to_string()]);
+}

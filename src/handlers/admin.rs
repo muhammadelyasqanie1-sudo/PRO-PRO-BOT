@@ -93,6 +93,7 @@ const AUDIT_READ_ONLY: &[&str] = &[
     "user_info",
     "crypto",
     "crypto_invoices",
+    "crypto_history",
     "crypto_inv",
 ];
 
@@ -749,8 +750,8 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "num_stock" => show_number_stock(ctx, owner).await,
-        "crypto" | "crypto_rate" | "crypto_packages" | "crypto_invoices" | "crypto_inv"
-        | "crypto_credit" | "crypto_reject" => {
+        "crypto" | "crypto_rate" | "crypto_packages" | "crypto_invoices" | "crypto_history"
+        | "crypto_inv" | "crypto_credit" | "crypto_reject" => {
             crate::handlers::crypto_admin::on_callback(ctx, action, arg).await;
         }
         "audit" => show_audit_log(ctx).await,
