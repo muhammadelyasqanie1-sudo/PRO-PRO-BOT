@@ -113,6 +113,69 @@ const STRINGS: &[Entry] = &[
         "💡  Invite a friend → <b>+{per}</b> Buy Coin each",
         "💡  دوست خود را دعوت کنید → برای هر نفر <b>+{per}</b> بای‌کوین",
     ),
+    ("menu_crypto", "💳 TOP UP", "💳 شارژ کیف پول"),
+    (
+        "crypto_title",
+        "💳  <b>CRYPTO TOP-UP</b>\n<i>Pay in crypto · credited automatically</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  A fresh deposit address for every invoice\n⏱  Invoice stays valid for 60 minutes\n🪙  Rate: {rate} Buy Coin per 1 USD\n✅  Credited only after the network confirms</blockquote>\n💠  <i>Choose an amount:</i>",
+        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n⏱  فاکتور ۶۰ دقیقه معتبر است\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دالر\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n💠  <i>یک مبلغ انتخاب کنید:</i>",
+    ),
+    (
+        "crypto_unavailable",
+        "💳 <b>CRYPTO TOP-UP</b>\n━━━━━━━━━━━━━━━━━━\n⏳ Crypto payments are not available right now.\nUse another top-up method or contact support.",
+        "💳 <b>شارژ با کریپتو</b>\n━━━━━━━━━━━━━━━━━━\n⏳ پرداخت کریپتو فعلاً فعال نیست.\nاز روش دیگر شارژ کنید یا با پشتیبانی تماس بگیرید.",
+    ),
+    (
+        "crypto_invoice",
+        "🧾  <b>DEPOSIT INVOICE</b>\n<i>Send the exact amount shown</i>\n━━━━━━━━━━━━━━━━━━\n<b>AMOUNT</b>\n<code>{amount} {asset}</code>\n<b>ADDRESS</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n💰  Credit: <b>{points}</b> Buy Coin\n🕒  Expires: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>Send only {asset} on its own network. A different coin or network can be lost for good.</i>",
+        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n━━━━━━━━━━━━━━━━━━\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n💰  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
+    ),
+    ("crypto_copy_address", "📋 COPY ADDRESS", "📋 کاپی آدرس"),
+    ("crypto_check_btn", "🔎 CHECK PAYMENT", "🔎 بررسی پرداخت"),
+    (
+        "crypto_waiting",
+        "⏳ <b>Waiting for the payment</b>\nThe network has not reported your transfer yet. Send the exact amount, then check again in a minute.",
+        "⏳ <b>در انتظار پرداخت</b>\nشبکه هنوز انتقال شما را گزارش نکرده است. مبلغ دقیق را بفرستید و یک دقیقه بعد دوباره بررسی کنید.",
+    ),
+    (
+        "crypto_credited",
+        "✅ <b>DEPOSIT CREDITED</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> Buy Coin added\n💰  New balance: <b>{balance}</b>",
+        "✅ <b>واریز شارژ شد</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> بای‌کوین اضافه شد\n💰  موجودی جدید: <b>{balance}</b>",
+    ),
+    (
+        "crypto_already_credited",
+        "✅ This deposit is already credited.\n💰 Balance: <b>{balance}</b>",
+        "✅ این واریز قبلاً شارژ شده است.\n💰 موجودی: <b>{balance}</b>",
+    ),
+    (
+        "crypto_underpaid",
+        "⚠️ <b>PARTIAL PAYMENT</b>\nThe received amount is less than the invoice amount, so nothing was credited.\nContact support with reference <code>{reference}</code>.",
+        "⚠️ <b>پرداخت ناقص</b>\nمبلغ دریافتی کمتر از مبلغ فاکتور بود، بنابراین چیزی شارژ نشد.\nبا شمارهٔ فاکتور <code>{reference}</code> با پشتیبانی تماس بگیرید.",
+    ),
+    (
+        "crypto_expired",
+        "⌛ This invoice is expired or unknown.\nCreate a new one from the wallet.",
+        "⌛ این فاکتور منقضی یا ناشناس است.\nاز کیف پول فاکتور تازه بسازید.",
+    ),
+    (
+        "crypto_failed",
+        "❌ <b>Payment failed</b>\nThe provider reported this payment as failed. Create a new invoice.",
+        "❌ <b>پرداخت ناموفق</b>\nارائه‌دهنده این پرداخت را ناموفق گزارش کرد. فاکتور تازه بسازید.",
+    ),
+    (
+        "crypto_cooldown",
+        "⏳ Please wait {seconds} more seconds before creating another invoice.",
+        "⏳ برای ساخت فاکتور بعدی {seconds} ثانیه صبر کنید.",
+    ),
+    (
+        "crypto_open_limit",
+        "⏳ You already have {count} open invoices. Pay one or wait until it expires.",
+        "⏳ شما {count} فاکتور باز دارید. یکی را پرداخت کنید یا تا انقضای آن صبر کنید.",
+    ),
+    (
+        "crypto_create_failed",
+        "❌ Could not create the invoice. Please try again later.",
+        "❌ ساخت فاکتور ممکن نشد. لطفاً بعداً دوباره تلاش کنید.",
+    ),
     ("copy", "Copy", "کاپی"),
     (
         "send_points_prompt",
@@ -309,6 +372,7 @@ pub const MENU_KEYS: &[&str] = &[
     "menu_numbers",
     "menu_sessions",
     "menu_points",
+    "menu_crypto",
     "menu_wallet_back",
     "menu_send_points",
     "menu_daily_points",

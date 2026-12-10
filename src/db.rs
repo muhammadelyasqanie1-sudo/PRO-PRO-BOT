@@ -225,6 +225,27 @@ CREATE TABLE IF NOT EXISTS points_ledger (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_points_ledger_user ON points_ledger(user_id, id DESC);
+-- Crypto deposit invoices. One row is one payable address, credited at most once.
+CREATE TABLE IF NOT EXISTS crypto_invoices (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER NOT NULL,
+    reference           TEXT    NOT NULL UNIQUE,
+    provider_payment_id TEXT    NOT NULL DEFAULT '',
+    price_cents         INTEGER NOT NULL,
+    pay_currency        TEXT    NOT NULL,
+    pay_address         TEXT    NOT NULL DEFAULT '',
+    pay_amount          TEXT    NOT NULL DEFAULT '',
+    status              TEXT    NOT NULL DEFAULT 'waiting'
+        CHECK (status IN ('waiting','confirming','credited','expired','failed','underpaid','held')),
+    credited_points     INTEGER NOT NULL DEFAULT 0,
+    created_at          TEXT    NOT NULL,
+    updated_at          TEXT    NOT NULL,
+    expires_at          TEXT    NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_invoices_provider
+    ON crypto_invoices(provider_payment_id) WHERE provider_payment_id <> '';
+CREATE INDEX IF NOT EXISTS idx_crypto_invoices_user ON crypto_invoices(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_crypto_invoices_status ON crypto_invoices(status, id);
 "#;
 
 pub fn now_iso() -> String {
@@ -338,6 +359,45 @@ pub struct LedgerEntry {
     pub reason: String,
     pub actor_id: Option<i64>,
     pub created_at: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CryptoInvoice {
+    pub id: i64,
+    pub user_id: i64,
+    pub reference: String,
+    pub provider_payment_id: String,
+    pub price_cents: i64,
+    pub pay_currency: String,
+    pub pay_address: String,
+    pub pay_amount: String,
+    pub status: String,
+    pub credited_points: i64,
+    pub created_at: String,
+    pub expires_at: String,
+}
+
+fn crypto_invoice_from_row(r: &Row) -> rusqlite::Result<CryptoInvoice> {
+    Ok(CryptoInvoice {
+        id: r.get("id")?,
+        user_id: r.get("user_id")?,
+        reference: r.get("reference")?,
+        provider_payment_id: r
+            .get::<_, Option<String>>("provider_payment_id")?
+            .unwrap_or_default(),
+        price_cents: r.get("price_cents")?,
+        pay_currency: r.get("pay_currency")?,
+        pay_address: r
+            .get::<_, Option<String>>("pay_address")?
+            .unwrap_or_default(),
+        pay_amount: r
+            .get::<_, Option<String>>("pay_amount")?
+            .unwrap_or_default(),
+        status: r.get("status")?,
+        credited_points: r.get::<_, Option<i64>>("credited_points")?.unwrap_or(0),
+        created_at: r.get("created_at")?,
+        expires_at: r.get("expires_at")?,
+    })
 }
 
 #[derive(Clone, Debug, Default)]
@@ -3082,6 +3142,198 @@ impl Db {
         self.exec("DELETE FROM api_keys WHERE id=?", params![key_id])
     }
 
+    // ---------- crypto deposits ----------
+    const CRYPTO_COLUMNS: &'static str = "id,user_id,reference,provider_payment_id,price_cents,\
+         pay_currency,pay_address,pay_amount,status,credited_points,created_at,expires_at";
+
+    pub fn create_crypto_invoice(
+        &self,
+        user_id: i64,
+        reference: &str,
+        price_cents: i64,
+        pay_currency: &str,
+        expires_at: &str,
+    ) -> Result<i64, String> {
+        let now = now_iso();
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO crypto_invoices(user_id,reference,price_cents,pay_currency,status,created_at,updated_at,expires_at) \
+             VALUES(?,?,?,?,'waiting',?,?,?)",
+            params![user_id, reference, price_cents, pay_currency, now, now, expires_at],
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(conn.last_insert_rowid())
+    }
+
+    /// Store the provider's payment id and deposit address. Only a waiting
+    /// invoice without a provider payment can be attached, so a second call
+    /// cannot move an invoice to a different address.
+    pub fn attach_crypto_payment(
+        &self,
+        reference: &str,
+        provider_payment_id: &str,
+        pay_address: &str,
+        pay_amount: &str,
+    ) -> bool {
+        self.exec(
+            "UPDATE crypto_invoices SET provider_payment_id=?,pay_address=?,pay_amount=?,updated_at=? \
+             WHERE reference=? AND status='waiting' AND provider_payment_id=''",
+            params![provider_payment_id, pay_address, pay_amount, now_iso(), reference],
+        ) == 1
+    }
+
+    pub fn crypto_invoice(&self, reference: &str) -> Option<CryptoInvoice> {
+        self.one(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE reference=?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![reference],
+            crypto_invoice_from_row,
+        )
+    }
+
+    pub fn open_crypto_invoices(&self, limit: i64) -> Vec<CryptoInvoice> {
+        self.all(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE status IN ('waiting','confirming') ORDER BY id ASC LIMIT ?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![limit.clamp(1, 200)],
+            crypto_invoice_from_row,
+        )
+    }
+
+    pub fn open_crypto_invoices_for_user(&self, user_id: i64) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM crypto_invoices WHERE user_id=? AND status IN ('waiting','confirming')",
+            params![user_id],
+            |r| r.get::<_, i64>(0),
+        )
+        .unwrap_or(0)
+    }
+
+    pub fn last_crypto_invoice_at(&self, user_id: i64) -> Option<String> {
+        self.one(
+            "SELECT created_at FROM crypto_invoices WHERE user_id=? ORDER BY id DESC LIMIT 1",
+            params![user_id],
+            |r| r.get::<_, String>(0),
+        )
+    }
+
+    /// Invoices support must look at: a held deposit (banned owner) or a
+    /// payment that did not cover the invoice.
+    pub fn review_crypto_invoices(&self, limit: i64) -> Vec<CryptoInvoice> {
+        self.all(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE status IN ('held','underpaid') ORDER BY id DESC LIMIT ?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![limit.clamp(1, 50)],
+            crypto_invoice_from_row,
+        )
+    }
+
+    /// Move an invoice to a non-final state. A credited invoice never moves.
+    pub fn set_crypto_invoice_status(&self, reference: &str, status: &str) -> bool {
+        if !matches!(
+            status,
+            "waiting"
+                | "confirming"
+                | "expired"
+                | "failed"
+                | "underpaid"
+                | "held"
+        ) {
+            return false;
+        }
+        self.exec(
+            "UPDATE crypto_invoices SET status=?,updated_at=? WHERE reference=? AND status<>'credited'",
+            params![status, now_iso(), reference],
+        ) == 1
+    }
+
+    /// Credit a paid invoice exactly once and report the user and new balance.
+    /// A banned user's invoice is held for review instead of credited.
+    pub fn credit_crypto_invoice(
+        &self,
+        reference: &str,
+        points: i64,
+    ) -> Result<Option<(i64, i64)>, String> {
+        if !(1..=1_000_000_000).contains(&points) {
+            return Ok(None);
+        }
+        let mut conn = self.lock();
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        let row: Option<(i64, i64, String)> = tx
+            .query_row(
+                "SELECT id,user_id,status FROM crypto_invoices WHERE reference=?",
+                params![reference],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        let Some((id, user_id, status)) = row else {
+            return Ok(None);
+        };
+        // A credited invoice is settled and a failed (rejected) one was closed
+        // by support or the provider; neither may be credited later.
+        if status == "credited" || status == "failed" {
+            return Ok(None);
+        }
+        let now = now_iso();
+        let banned: Option<i64> = tx
+            .query_row(
+                "SELECT is_banned FROM users WHERE id=?",
+                params![user_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?;
+        if banned.unwrap_or(1) != 0 {
+            tx.execute(
+                "UPDATE crypto_invoices SET status='held',updated_at=? WHERE id=? AND status<>'credited'",
+                params![now, id],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.commit().map_err(|e| e.to_string())?;
+            return Ok(None);
+        }
+        let updated = tx
+            .execute(
+                "UPDATE crypto_invoices SET status='credited',credited_points=?,updated_at=? \
+                 WHERE id=? AND status<>'credited'",
+                params![points, now, id],
+            )
+            .map_err(|e| e.to_string())?;
+        if updated != 1 {
+            return Ok(None);
+        }
+        let changed = tx
+            .execute(
+                "UPDATE users SET points=points+? WHERE id=?",
+                params![points, user_id],
+            )
+            .map_err(|e| e.to_string())?;
+        if changed != 1 {
+            return Err("The deposit owner no longer exists.".into());
+        }
+        tx.execute(
+            "INSERT INTO points_ledger(user_id,delta,reason,actor_id,created_at) VALUES(?,?,?,NULL,?)",
+            params![user_id, points, format!("crypto_deposit:{reference}").chars().take(100).collect::<String>(), now],
+        )
+        .map_err(|e| e.to_string())?;
+        let balance: i64 = tx
+            .query_row(
+                "SELECT points FROM users WHERE id=?",
+                params![user_id],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Some((user_id, balance)))
+    }
+
     // ---------- key/value settings ----------
     pub fn get_setting(&self, key: &str, default: &str) -> String {
         self.one(
@@ -3202,7 +3454,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 6;
+    pub const SCHEMA_VERSION: i64 = 7;
 
     pub fn schema_version(&self) -> i64 {
         self.one(

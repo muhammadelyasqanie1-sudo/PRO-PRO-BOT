@@ -101,6 +101,9 @@ fn settings(db_path: PathBuf) -> Settings {
         otp_channel_id: String::new(),
         ksi_webhook_secret: String::new(),
         bot_token_encryption_key: String::new(),
+        crypto_api_base: proprob::crypto::DEFAULT_API_BASE.into(),
+        crypto_api_key: String::new(),
+        crypto_pay_currency: "usdttrc20".into(),
     }
 }
 

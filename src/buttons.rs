@@ -256,6 +256,14 @@ fn default_layout() -> Layout {
         "menu_send_points",
     ));
     wallet_buttons.push(b(
+        "menu_crypto",
+        "💳 TOP UP",
+        "💳 شارژ کیف پول",
+        "success",
+        "text",
+        "menu_crypto",
+    ));
+    wallet_buttons.push(b(
         "menu_wallet_back",
         "🏠 MAIN MENU",
         "🏠 منوی اصلی",
@@ -435,6 +443,14 @@ fn default_layout() -> Layout {
         "primary",
         "callback",
         "adm:pe",
+    ));
+    owner_rows.push(b(
+        "adm_crypto",
+        "₿ Crypto",
+        "₿ کریپتو",
+        "primary",
+        "callback",
+        "adm:crypto",
     ));
     for button in owner_rows.iter_mut() {
         button.owner_only = true;

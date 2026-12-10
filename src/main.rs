@@ -277,6 +277,21 @@ async fn main() {
         }
     });
 
+    // Crypto deposits: settle invoices the provider reports as paid, and close
+    // the ones that ran out of time. The loop is idle when no key is set.
+    let crypto_app = app.clone();
+    tokio::spawn(async move {
+        if crypto_app.settings.crypto_api_key.trim().is_empty() {
+            log::info!("Crypto top-up is disabled (CRYPTO_PAY_API_KEY is empty)");
+            return;
+        }
+        let mut ticker = tokio::time::interval(Duration::from_secs(45));
+        loop {
+            ticker.tick().await;
+            proprob::handlers::crypto_pay::poll_deposits(crypto_app.clone()).await;
+        }
+    });
+
     // Consistent snapshots of the database, pruned to the newest few.
     let backup_app = app.clone();
     tokio::spawn(async move {

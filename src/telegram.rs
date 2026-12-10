@@ -407,6 +407,8 @@ async fn handle_callback(ctx: &Ctx) {
         } else {
             admin::on_callback(ctx, &action, &arg).await;
         }
+    } else if let Some(rest) = data.strip_prefix("crypto:") {
+        crate::handlers::crypto_pay::on_callback(ctx, rest).await;
     } else if let Some(rest) = data.strip_prefix("number:") {
         user::on_number_request(ctx, rest).await;
     } else if data == "ui:close" {

@@ -3,6 +3,7 @@ pub mod app;
 pub mod backup;
 pub mod buttons;
 pub mod config;
+pub mod crypto;
 pub mod db;
 pub mod emoji;
 pub mod handlers;

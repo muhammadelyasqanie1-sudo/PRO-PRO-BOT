@@ -91,6 +91,9 @@ const AUDIT_READ_ONLY: &[&str] = &[
     "audit",
     "buttons",
     "user_info",
+    "crypto",
+    "crypto_invoices",
+    "crypto_inv",
 ];
 
 fn audit_action(action: &str) -> bool {
@@ -746,6 +749,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "num_stock" => show_number_stock(ctx, owner).await,
+        "crypto" | "crypto_rate" | "crypto_packages" | "crypto_invoices" | "crypto_inv"
+        | "crypto_credit" | "crypto_reject" => {
+            crate::handlers::crypto_admin::on_callback(ctx, action, arg).await;
+        }
         "audit" => show_audit_log(ctx).await,
         "num_ttl" => {
             let current = db.number_ttl_minutes();
@@ -1053,6 +1060,10 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
     ctx.app
         .db
         .log_action(ctx.user_id, &format!("state:{state}"), "");
+    if state.starts_with("crypto_") {
+        crate::handlers::crypto_admin::handle_state(ctx, state).await;
+        return;
+    }
     if state.starts_with("pe") {
         crate::handlers::emoji_admin::handle_state(ctx, state).await;
         return;

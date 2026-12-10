@@ -226,6 +226,54 @@ pub fn wallet_keyboard(lang: Option<&str>) -> Value {
     ])
 }
 
+/// Dollar packages for the crypto top-up. Each button carries only the amount
+/// in cents; the price itself is checked against the server-side list again.
+pub fn crypto_packages_keyboard(packages: &[i64], lang: Option<&str>, points_per_usd: i64) -> Value {
+    let mut rows: Vec<Vec<Value>> = Vec::new();
+    let mut row: Vec<Value> = Vec::new();
+    for cents in packages {
+        let dollars = *cents as f64 / 100.0;
+        let points = (dollars * points_per_usd as f64).floor() as i64;
+        row.push(ib(
+            &format!("💵  ${dollars:.0}  ·  🪙 {points}"),
+            Some("success"),
+            &[("callback_data", json!(format!("crypto:pack:{cents}")))],
+        ));
+        if row.len() == 2 {
+            rows.push(std::mem::take(&mut row));
+        }
+    }
+    if !row.is_empty() {
+        rows.push(row);
+    }
+    rows.push(vec![ib(
+        &t(lang, "menu_wallet_back"),
+        Some("danger"),
+        &[("callback_data", json!("bm:text:menu_wallet_back"))],
+    )]);
+    inline(rows)
+}
+
+pub fn crypto_invoice_keyboard(lang: Option<&str>, reference: &str, address: &str) -> Value {
+    inline(vec![
+        vec![ib(
+            &t(lang, "crypto_copy_address"),
+            Some("primary"),
+            &[("copy_text", json!({"text": address}))],
+        )],
+        vec![ib(
+            &t(lang, "crypto_check_btn"),
+            Some("success"),
+            &[("callback_data", json!(format!("crypto:check:{reference}")))],
+        )],
+        vec![ib(
+            &t(lang, "menu_wallet_back"),
+            Some("danger"),
+            &[("callback_data", json!("crypto:menu"))],
+        )],
+    ])
+}
+
 pub fn refer_keyboard(lang: Option<&str>, link: &str) -> Value {
     if let Some(markup) =
         crate::buttons::render_inline("refer", lang, false, false, &[("link", link.to_string())])
@@ -362,6 +410,7 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
             btn("📝 OTP settings", "adm:otp_settings"),
         ]);
         rows.push(vec![btn("🎭 Premium Emoji", "adm:pe")]);
+        rows.push(vec![btn("₿ Crypto", "adm:crypto")]);
     }
     rows.push(vec![btn(
         &format!(

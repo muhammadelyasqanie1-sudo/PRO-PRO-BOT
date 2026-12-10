@@ -361,6 +361,9 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             let markup = wallet_keyboard(Some(&lang));
             ctx.reply_markup(&text, Some(&markup)).await;
         }
+        "menu_crypto" => {
+            crate::handlers::crypto_pay::open(ctx).await;
+        }
         "menu_wallet_back" => {
             let markup = menu_keyboard(Some(&lang), ctx.is_admin());
             ctx.reply_markup(&t(Some(&lang), "wallet_back_message"), Some(&markup))

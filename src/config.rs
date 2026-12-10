@@ -23,6 +23,11 @@ pub struct Settings {
     pub ksi_webhook_secret: String,
     /// 32-byte hex key used to encrypt customer bot tokens at rest.
     pub bot_token_encryption_key: String,
+    /// Crypto deposit provider (NOWPayments-compatible API).
+    pub crypto_api_base: String,
+    pub crypto_api_key: String,
+    /// Asset the customer pays in, for example `usdttrc20`.
+    pub crypto_pay_currency: String,
 }
 
 impl Settings {
@@ -103,6 +108,23 @@ impl Settings {
             otp_channel_id: env_nonempty("OTP_CHANNEL_ID"),
             ksi_webhook_secret: env_nonempty("KSI_WEBHOOK_SECRET"),
             bot_token_encryption_key: env_nonempty("BOT_TOKEN_ENCRYPTION_KEY"),
+            crypto_api_base: {
+                let v = env_nonempty("CRYPTO_PAY_API_BASE");
+                if v.is_empty() {
+                    crate::crypto::DEFAULT_API_BASE.to_string()
+                } else {
+                    v
+                }
+            },
+            crypto_api_key: env_nonempty("CRYPTO_PAY_API_KEY"),
+            crypto_pay_currency: {
+                let v = env_nonempty("CRYPTO_PAY_CURRENCY");
+                if v.is_empty() {
+                    "usdttrc20".to_string()
+                } else {
+                    v.to_lowercase()
+                }
+            },
         })
     }
 }
