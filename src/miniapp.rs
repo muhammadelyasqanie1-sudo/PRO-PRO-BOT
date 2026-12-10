@@ -7,7 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{middleware, Json, Router};
 use hmac::{Hmac, Mac};
 use regex::Regex;
 use serde_json::{json, Value};
@@ -128,7 +128,9 @@ async fn telegram_user(
             json!({"ok": false, "error": "The service is temporarily under maintenance."}),
         ));
     }
-    if !app.api_rate_ok(user_id, Duration::from_secs(60), 120) {
+    let api_limit = if app.is_admin(user_id) { 300 } else { 90 };
+    if !app.api_rate_ok(user_id, Duration::from_secs(60), api_limit) {
+        crate::observability::record_rate_limited(user_id);
         return Err(json_response(
             StatusCode::TOO_MANY_REQUESTS,
             json!({"ok": false, "error": "Too many requests. Wait a moment and try again."}),
@@ -163,6 +165,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/", get(index))
         .route("/health", get(health))
         .route("/ready", get(ready))
+        .route("/api/admin/metrics", get(admin_metrics))
         .route("/webhooks/ksiiprn", post(ksi_webhook))
         .route("/api/me", get(me))
         .route("/api/catalog", get(catalog))
@@ -198,6 +201,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         // button editor sends the whole layout, which is larger than a normal
         // request, so the cap is 256 KB rather than the 64 KB used elsewhere.
         .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
+        .layer(middleware::from_fn(crate::observability::track_request))
         .with_state(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
@@ -210,12 +214,19 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+async fn admin_metrics(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    if let Err(error) = require_admin(&app, &headers).await {
+        return error;
+    }
+    json_response(StatusCode::OK, crate::observability::snapshot())
+}
+
 async fn index() -> Html<&'static str> {
     Html(include_str!("../webapp/index.html"))
 }
 
 async fn health() -> impl IntoResponse {
-    Json(json!({"ok": true, "service": "telegram-mini-app"}))
+    Json(json!({"ok": true, "service": "telegram-mini-app", "status": "alive"}))
 }
 
 async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
