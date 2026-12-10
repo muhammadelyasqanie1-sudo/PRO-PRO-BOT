@@ -537,19 +537,19 @@ body{font-family:var(--font);background:
     <div class="store-nav" aria-label="ناوبری فروشگاه">
       <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
       <div class="store-links">
-        <button type="button" data-store-scroll="storeCategories">دسته‌بندی‌ها</button>
-        <button type="button" data-store-scroll="catalog">محصولات</button>
-        <button type="button" data-store-scroll="storeFaq">سوالات متداول</button>
+        <button type="button" data-store-scroll="storeCategories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-scroll="catalog" data-store-i18n="nav_services">محصولات</button>
+        <button type="button" data-store-scroll="storeFaq" data-store-i18n="nav_faq">سوالات متداول</button>
       </div>
     </div>
     <section class="store-hero" aria-labelledby="storeHeroTitle">
       <div>
         <div class="store-eyebrow">SAMIOTECH STORE · DIGITAL ACCESS</div>
-        <h1 id="storeHeroTitle">دنیای دیجیتال، یک قدم نزدیک‌تر</h1>
-        <p>موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.</p>
+        <h1 id="storeHeroTitle" data-store-i18n="hero_title">دنیای دیجیتال، یک قدم نزدیک‌تر</h1>
+        <p data-store-i18n="hero_desc">موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.</p>
         <div class="store-actions">
-          <button class="btn" type="button" data-store-scroll="catalog">مشاهده سرویس‌ها</button>
-          <button class="btn secondary" type="button" data-store-tab="bots">اتصال ربات تلگرام</button>
+          <button class="btn" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button>
+          <button class="btn secondary" type="button" data-store-tab="bots" data-store-i18n="connect_telegram">اتصال ربات تلگرام</button>
         </div>
       </div>
       <div class="hero-visual" aria-hidden="true">
@@ -559,16 +559,16 @@ body{font-family:var(--font);background:
       </div>
     </section>
     <div class="section" id="storeCategories">
-      <div class="section-head"><h2>دنبال چی می‌گردی؟</h2><span class="chip">چهار مسیر اصلی</span></div>
+      <div class="section-head"><h2 data-store-i18n="categories_title">دنبال چی می‌گردی؟</h2><span class="chip" data-store-i18n="categories_count">چهار مسیر اصلی</span></div>
       <div class="store-categories">
-        <button class="store-category" type="button" data-store-scroll="catalog"><span class="ico">▣</span><strong>سرویس‌ها و شماره‌ها</strong><small>موجودی و کشورها</small></button>
-        <button class="store-category" type="button" data-store-tab="sessions"><span class="ico">⌁</span><strong>جلسات و OTP</strong><small>پیگیری درخواست‌ها</small></button>
-        <button class="store-category" type="button" data-store-tab="bots"><span class="ico">◈</span><strong>ابزارهای تلگرام</strong><small>ربات و کانال شما</small></button>
-        <button class="store-category" type="button" data-store-tab="sessions"><span class="ico">◇</span><strong>حساب و امتیاز</strong><small>وضعیت حساب کاربری</small></button>
+        <button class="store-category" type="button" data-store-scroll="catalog"><span class="ico">▣</span><strong data-store-i18n="cat_numbers">سرویس‌ها و شماره‌ها</strong><small data-store-i18n="cat_numbers_desc">موجودی و کشورها</small></button>
+        <button class="store-category" type="button" data-store-tab="sessions"><span class="ico">⌁</span><strong data-store-i18n="cat_sessions">جلسات و OTP</strong><small data-store-i18n="cat_sessions_desc">پیگیری درخواست‌ها</small></button>
+        <button class="store-category" type="button" data-store-tab="bots"><span class="ico">◈</span><strong data-store-i18n="cat_telegram">ابزارهای تلگرام</strong><small data-store-i18n="cat_telegram_desc">ربات و کانال شما</small></button>
+        <button class="store-category" type="button" data-store-tab="sessions"><span class="ico">◇</span><strong data-store-i18n="cat_account">حساب و امتیاز</strong><small data-store-i18n="cat_account_desc">وضعیت حساب کاربری</small></button>
       </div>
     </div>
     <div class="section" style="margin-top:6px">
-      <div class="section-head"><h2 id="hCatalog">Catalog</h2><span class="chip" id="catalogTotal">—</span></div>
+      <div class="section-head"><h2 id="hCatalog" data-store-i18n="catalog_title">Catalog</h2><span class="chip" id="catalogTotal">—</span></div>
       <div class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="input" id="search" placeholder="Search service or country" autocomplete="off">
@@ -577,43 +577,43 @@ body{font-family:var(--font);background:
     </div>
 
     <div class="section">
-      <div class="section-head"><h2>خرید و مدیریت آسان با ربات تلگرام</h2><span class="chip mint">یکپارچه</span></div>
+      <div class="section-head"><h2 data-store-i18n="bot_section_title">خرید و مدیریت آسان با ربات تلگرام</h2><span class="chip mint" data-store-i18n="integrated">یکپارچه</span></div>
       <div class="store-bot">
-        <div><h3>خرید راحت‌تر با ربات سامی‌وتک</h3><p>ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn" style="max-width:210px" type="button" data-store-tab="bots">ورود به بخش ربات‌ها</button></div>
+        <div><h3 data-store-i18n="bot_title">خرید راحت‌تر با ربات سامی‌وتک</h3><p data-store-i18n="bot_desc">ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn" style="max-width:210px" type="button" data-store-tab="bots" data-store-i18n="open_bots">ورود به بخش ربات‌ها</button></div>
         <div class="bot-device" aria-hidden="true"><span class="bubble">خوش آمدید 👋</span><span class="bubble alt">ربات متصل شد ✓</span><span class="bubble">مدیریت سفارش‌ها</span></div>
       </div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>چرا سامی‌وتک؟</h2></div>
+      <div class="section-head"><h2 data-store-i18n="why_title">چرا سامی‌وتک؟</h2></div>
       <div class="trust-grid">
-        <div class="trust-item"><span class="ico">⚡</span><strong>فرایند ساده</strong><p>انتخاب سرویس و کشور در چند مرحله روشن.</p></div>
-        <div class="trust-item"><span class="ico">◉</span><strong>مدیریت مستقیم</strong><p>جلسات و وضعیت درخواست‌ها در حساب خودت.</p></div>
-        <div class="trust-item"><span class="ico">✦</span><strong>سرویس‌های قابل انتخاب</strong><p>نمایش موجودی واقعی که از سامانه دریافت می‌شود.</p></div>
-        <div class="trust-item"><span class="ico">⌁</span><strong>پیگیری OTP</strong><p>مشاهده وضعیت پیام‌های مربوط به جلسات خودت.</p></div>
+        <div class="trust-item"><span class="ico">⚡</span><strong data-store-i18n="trust_simple">فرایند ساده</strong><p data-store-i18n="trust_simple_desc">انتخاب سرویس و کشور در چند مرحله روشن.</p></div>
+        <div class="trust-item"><span class="ico">◉</span><strong data-store-i18n="trust_control">مدیریت مستقیم</strong><p data-store-i18n="trust_control_desc">جلسات و وضعیت درخواست‌ها در حساب خودت.</p></div>
+        <div class="trust-item"><span class="ico">✦</span><strong data-store-i18n="trust_live">سرویس‌های قابل انتخاب</strong><p data-store-i18n="trust_live_desc">نمایش موجودی واقعی که از سامانه دریافت می‌شود.</p></div>
+        <div class="trust-item"><span class="ico">⌁</span><strong data-store-i18n="trust_otp">پیگیری OTP</strong><p data-store-i18n="trust_otp_desc">مشاهده وضعیت پیام‌های مربوط به جلسات خودت.</p></div>
       </div>
     </div>
     <div class="section">
-      <div class="section-head"><h2>بازخورد و اعتماد</h2></div>
+      <div class="section-head"><h2 data-store-i18n="trust_feedback">بازخورد و اعتماد</h2></div>
       <div class="review-grid">
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong>شفافیت موجودی</strong><p>موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.</p></div>
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong>کنترل حساب</strong><p>جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
-        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong>اتصال تلگرام</strong><p>امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
+        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_stock">شفافیت موجودی</strong><p data-store-i18n="review_stock_desc">موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.</p></div>
+        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_account">کنترل حساب</strong><p data-store-i18n="review_account_desc">جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
+        <div class="review-item"><div class="stars">✦ ✦ ✦</div><strong data-store-i18n="review_telegram">اتصال تلگرام</strong><p data-store-i18n="review_telegram_desc">امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
       </div>
-      <p class="hint" style="margin:9px 3px 0">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
+      <p class="hint" style="margin:9px 3px 0" data-store-i18n="review_note">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
     </div>
     <div class="section" id="storeFaq">
-      <div class="section-head"><h2>سوالی داری؟</h2></div>
+      <div class="section-head"><h2 data-store-i18n="faq_title">سوالی داری؟</h2></div>
       <div class="card faq-list">
-        <details><summary>چطور درخواست ثبت کنم؟</summary><p>از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کن و درخواست را تأیید کن.</p></details>
-        <details><summary>پیام OTP کجا نمایش داده می‌شود؟</summary><p>پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات من» نمایش داده می‌شود.</p></details>
-        <details><summary>چطور ربات و کانال خود را وصل کنم؟</summary><p>از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل بساز.</p></details>
-        <details><summary>اگر موجودی موجود نبود چه کنم؟</summary><p>بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.</p></details>
+        <details><summary data-store-i18n="faq_q1">چطور درخواست ثبت کنم؟</summary><p data-store-i18n="faq_a1">از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کن و درخواست را تأیید کن.</p></details>
+        <details><summary data-store-i18n="faq_q2">پیام OTP کجا نمایش داده می‌شود؟</summary><p data-store-i18n="faq_a2">پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات من» نمایش داده می‌شود.</p></details>
+        <details><summary data-store-i18n="faq_q3">چطور ربات و کانال خود را وصل کنم؟</summary><p data-store-i18n="faq_a3">از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل بساز.</p></details>
+        <details><summary data-store-i18n="faq_q4">اگر موجودی موجود نبود چه کنم؟</summary><p data-store-i18n="faq_a4">بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.</p></details>
       </div>
     </div>
     <div class="section">
-      <div class="store-final"><h3>آماده‌ای شروع کنیم؟</h3><p>سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn" style="max-width:210px" type="button" data-store-scroll="catalog">مشاهده سرویس‌ها</button></div>
+      <div class="store-final"><h3 data-store-i18n="final_title">آماده‌ای شروع کنیم؟</h3><p data-store-i18n="final_desc">سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn" style="max-width:210px" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button></div>
     </div>
-    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · <a href="https://t.me" target="_blank" rel="noopener">Telegram</a></span></footer>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
 
     <div class="section" data-admin-only>
       <div class="section-head"><h2 id="hAddNumber">Add number</h2></div>
@@ -941,6 +941,70 @@ body{font-family:var(--font);background:
       bc_pause: "توقف", bc_resume: "ادامه", bc_discard: "حذف",
       bc_paused_note: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
       pick_country: "برای دریافت شماره روی یک کشور بزنید"
+    }
+  };
+
+
+  var STORE_TEXT = {
+    en: {
+      nav_categories:"Categories", nav_services:"Services", nav_faq:"FAQ",
+      hero_title:"Your digital world, one step closer",
+      hero_desc:"Explore live service availability, choose a country and request a number in one clear experience.",
+      view_services:"Explore services", connect_telegram:"Connect Telegram bot",
+      categories_title:"What are you looking for?", categories_count:"Four key areas",
+      cat_numbers:"Services & numbers", cat_numbers_desc:"Live stock and countries",
+      cat_sessions:"Sessions & OTP", cat_sessions_desc:"Track your requests",
+      cat_telegram:"Telegram tools", cat_telegram_desc:"Your bot and channel",
+      cat_account:"Account & points", cat_account_desc:"Your account overview",
+      catalog_title:"Service catalog", bot_section_title:"Easy management with your Telegram bot",
+      integrated:"Integrated", bot_title:"Manage orders with your Samiotech bot",
+      bot_desc:"Connect your Telegram bot, configure an OTP channel and manage related customer orders here.",
+      open_bots:"Open bot settings", why_title:"Why Samiotech?",
+      trust_simple:"Simple process", trust_simple_desc:"Choose a service and country in a few clear steps.",
+      trust_control:"Direct control", trust_control_desc:"View sessions and request status in your account.",
+      trust_live:"Live availability", trust_live_desc:"Availability is loaded from the actual service catalog.",
+      trust_otp:"OTP tracking", trust_otp_desc:"Check messages and status for your own sessions.",
+      trust_feedback:"Platform features", review_stock:"Live inventory",
+      review_stock_desc:"Service availability is shown directly from the live catalog.",
+      review_account:"Account control", review_account_desc:"Sessions and account information stay in your private workspace.",
+      review_telegram:"Telegram connection", review_telegram_desc:"Connect your own bot and channel from My Bots.",
+      review_note:"These cards describe real platform features; they are not fabricated customer reviews or ratings.",
+      faq_title:"Frequently asked questions",
+      faq_q1:"How do I place a request?", faq_a1:"Choose a service and a country with available stock, then confirm your request.",
+      faq_q2:"Where can I see OTP messages?", faq_a2:"After a number is assigned, its status and OTP message appear in Sessions.",
+      faq_q3:"How do I connect my bot and channel?", faq_a3:"Open My Bots, add your bot token, then connect a channel where your bot is an administrator.",
+      faq_q4:"What if no stock is available?", faq_a4:"Refresh the catalog later. Only services and countries with available stock can be selected.",
+      final_title:"Ready to get started?", final_desc:"Find the service you need and check its current availability."
+    },
+    dr: {
+      nav_categories:"دسته‌بندی‌ها", nav_services:"سرویس‌ها", nav_faq:"پرسش‌های رایج",
+      hero_title:"دنیای دیجیتال، یک قدم نزدیک‌تر",
+      hero_desc:"موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.",
+      view_services:"مشاهده سرویس‌ها", connect_telegram:"اتصال ربات تلگرام",
+      categories_title:"دنبال چی می‌گردی؟", categories_count:"چهار بخش اصلی",
+      cat_numbers:"سرویس‌ها و شماره‌ها", cat_numbers_desc:"موجودی و کشورها",
+      cat_sessions:"جلسات و OTP", cat_sessions_desc:"پیگیری درخواست‌ها",
+      cat_telegram:"ابزارهای تلگرام", cat_telegram_desc:"ربات و کانال شما",
+      cat_account:"حساب و امتیاز", cat_account_desc:"وضعیت حساب کاربری",
+      catalog_title:"فهرست سرویس‌ها", bot_section_title:"خرید و مدیریت آسان با ربات تلگرام",
+      integrated:"یکپارچه", bot_title:"خرید راحت‌تر با ربات سامی‌وتک",
+      bot_desc:"ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.",
+      open_bots:"ورود به بخش ربات‌ها", why_title:"چرا سامی‌وتک؟",
+      trust_simple:"فرایند ساده", trust_simple_desc:"انتخاب سرویس و کشور در چند مرحله روشن.",
+      trust_control:"مدیریت مستقیم", trust_control_desc:"جلسات و وضعیت درخواست‌ها در حساب خودت.",
+      trust_live:"موجودی واقعی", trust_live_desc:"موجودی از فهرست واقعی سرویس‌ها دریافت می‌شود.",
+      trust_otp:"پیگیری OTP", trust_otp_desc:"وضعیت پیام‌های مربوط به جلسات خودت را ببین.",
+      trust_feedback:"قابلیت‌های سامانه", review_stock:"شفافیت موجودی",
+      review_stock_desc:"موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.",
+      review_account:"کنترل حساب", review_account_desc:"جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.",
+      review_telegram:"اتصال تلگرام", review_telegram_desc:"امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.",
+      review_note:"این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.",
+      faq_title:"پرسش‌های متداول",
+      faq_q1:"چطور درخواست ثبت کنم؟", faq_a1:"از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کن و درخواست را تأیید کن.",
+      faq_q2:"پیام OTP کجا نمایش داده می‌شود؟", faq_a2:"پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات من» نمایش داده می‌شود.",
+      faq_q3:"چطور ربات و کانال خود را وصل کنم؟", faq_a3:"از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل بساز.",
+      faq_q4:"اگر موجودی موجود نبود چه کنم؟", faq_a4:"بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.",
+      final_title:"آماده‌ای شروع کنیم؟", final_desc:"سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن."
     }
   };
 
@@ -1774,6 +1838,11 @@ body{font-family:var(--font);background:
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "dr" ? "rtl" : "ltr";
     try { localStorage.setItem("num_bot_lang", lang); } catch (e) { /* ignore */ }
+    document.querySelectorAll("[data-store-i18n]").forEach(function (el) {
+      var key = el.getAttribute("data-store-i18n");
+      var value = STORE_TEXT[lang] && STORE_TEXT[lang][key];
+      if (value != null) { el.textContent = value; }
+    });
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
       var key = el.getAttribute("data-i18n");
       if (STR[lang] && STR[lang][key]) { el.textContent = t(key); }
@@ -2053,7 +2122,7 @@ body{font-family:var(--font);background:
   function boot() {
     try {
       lang = localStorage.getItem("num_bot_lang") === "en" ? "en" : "dr";
-    } catch (e) { lang = "en"; }
+    } catch (e) { lang = "dr"; }
 
     if (tg) {
       try {
