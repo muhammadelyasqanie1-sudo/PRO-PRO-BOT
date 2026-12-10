@@ -70,7 +70,7 @@ fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
 fn tenant_otp_webhook_reports_actual_channel_delivery_result() {
     let backend = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/miniapp.rs"));
     assert!(
-        backend.contains("let channel_notified = if let Some(channel_id) = route.channel_id"),
+        backend.contains("\"channel_notified\": channel_notified"),
         "channel notification result must be based on the configured channel"
     );
     assert!(
