@@ -49,3 +49,17 @@ fn mini_app_ships_the_button_and_menu_editor() {
         assert!(HTML.contains(hook), "Mini App is missing {hook}");
     }
 }
+
+
+#[test]
+fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
+    for (hook) in [
+        "sessionsPollTimer",
+        "startSessionsPolling",
+        "stopSessionsPolling",
+        "document.visibilityState",
+        "}, 8000);",
+    ] {
+        assert!(HTML.contains(hook), "Mini App is missing OTP polling behavior: {hook}");
+    }
+}
