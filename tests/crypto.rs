@@ -152,3 +152,25 @@ fn a_held_invoice_can_be_credited_manually_once() {
     assert_eq!(db.credit_crypto_invoice("pp-1-a", 500).unwrap(), None);
     assert!(db.review_crypto_invoices(10).is_empty());
 }
+
+#[test]
+fn an_underpaid_invoice_stays_in_the_poller_until_it_settles() {
+    let (_dir, db) = temp_db();
+    seed_user(&db, 1);
+    db.create_crypto_invoice(1, "pp-1-a", 500, "usdttrc20", "2099-01-01T00:00:00+00:00")
+        .expect("invoice");
+    assert!(db.set_crypto_invoice_status("pp-1-a", "underpaid"));
+
+    // The customer may still send the rest, so the poller must keep it.
+    let rechecked: Vec<String> = db
+        .crypto_invoices_for_recheck(10)
+        .into_iter()
+        .map(|i| i.reference)
+        .collect();
+    assert_eq!(rechecked, vec!["pp-1-a".to_string()]);
+
+    // Once credited it leaves the poller and the review list.
+    assert_eq!(db.credit_crypto_invoice("pp-1-a", 500).unwrap(), Some((1, 500)));
+    assert!(db.crypto_invoices_for_recheck(10).is_empty());
+    assert!(db.review_crypto_invoices(10).is_empty());
+}

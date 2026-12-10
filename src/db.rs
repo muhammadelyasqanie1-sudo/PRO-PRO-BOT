@@ -3204,6 +3204,20 @@ impl Db {
         )
     }
 
+    /// Invoices the poller must keep checking. An underpaid invoice stays
+    /// here until it expires, so a customer who sends the rest of the amount
+    /// is still credited.
+    pub fn crypto_invoices_for_recheck(&self, limit: i64) -> Vec<CryptoInvoice> {
+        self.all(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE status IN ('waiting','confirming','underpaid') ORDER BY id ASC LIMIT ?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![limit.clamp(1, 200)],
+            crypto_invoice_from_row,
+        )
+    }
+
     pub fn open_crypto_invoices_for_user(&self, user_id: i64) -> i64 {
         self.one(
             "SELECT COUNT(*) FROM crypto_invoices WHERE user_id=? AND status IN ('waiting','confirming')",

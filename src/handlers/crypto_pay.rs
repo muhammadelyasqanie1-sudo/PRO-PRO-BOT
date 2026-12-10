@@ -277,20 +277,24 @@ pub async fn settle_invoice(
                     }
                     app.db
                         .set_crypto_invoice_status(&invoice.reference, "underpaid");
-                    // Partial payments stay uncredited and are visible to support.
-                    app.db.log_action(
-                        0,
-                        "crypto_underpaid",
-                        &format!("invoice {}", invoice.reference),
-                    );
-                    let text = fill(
-                        &t(lang.as_deref(), "crypto_underpaid"),
-                        &[("reference", html_escape(&invoice.reference))],
-                    );
-                    let _ = app
-                        .tg
-                        .send_message(&json!(invoice.user_id), &text, None)
-                        .await;
+                    // The poller keeps checking an underpaid invoice until it
+                    // expires, so warn the customer only on the first short
+                    // payment instead of every cycle.
+                    if invoice.status != "underpaid" {
+                        app.db.log_action(
+                            0,
+                            "crypto_underpaid",
+                            &format!("invoice {}", invoice.reference),
+                        );
+                        let text = fill(
+                            &t(lang.as_deref(), "crypto_underpaid"),
+                            &[("reference", html_escape(&invoice.reference))],
+                        );
+                        let _ = app
+                            .tg
+                            .send_message(&json!(invoice.user_id), &text, None)
+                            .await;
+                    }
                     None
                 }
             }
@@ -329,7 +333,7 @@ pub async fn poll_deposits(app: SharedApp) {
     if !crypto::enabled(&app.settings) {
         return;
     }
-    for invoice in app.db.open_crypto_invoices(50) {
+    for invoice in app.db.crypto_invoices_for_recheck(50) {
         if is_expired(&invoice.expires_at) {
             app.db
                 .set_crypto_invoice_status(&invoice.reference, "expired");
