@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="fa-AF" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a14">
+<meta name="color-scheme" content="dark light">
+<title>Samiotech Store · PRO PRO BOT</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#070a14;
+  --glow-a:rgba(111,140,255,.30);
+  --glow-b:rgba(62,224,180,.17);
+  --glow-c:rgba(176,108,255,.13);
+  --ink:#eef3ff;
+  --ink-2:#c6d0ea;
+  --dim:#8b98ba;
+  --line:rgba(255,255,255,.075);
+  --line-2:rgba(255,255,255,.14);
+  --glass:linear-gradient(180deg,rgba(255,255,255,.068),rgba(255,255,255,.026));
+  --brand:#7590ff;
+  --brand-2:#8a6dff;
+  --mint:#3ee0b4;
+  --gold:#f4c76a;
+  --rose:#ff7b90;
+  --brand-soft:rgba(117,144,255,.15);
+  --mint-soft:rgba(62,224,180,.14);
+  --gold-soft:rgba(244,199,106,.14);
+  --rose-soft:rgba(255,123,144,.14);
+  --r-xl:26px;
+  --r-lg:20px;
+  --r-md:16px;
+  --r-sm:12px;
+  --dock:78px;
+  --ease:cubic-bezier(.22,.8,.26,1);
+  --shadow-card:0 20px 42px -30px rgba(0,0,0,.95);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans","Noto Naskh Arabic",sans-serif;
+}
+:root[data-scheme="light"]{
+  color-scheme:light;
+  --bg:#f1f4fc;
+  --glow-a:rgba(117,144,255,.22);
+  --glow-b:rgba(62,224,180,.15);
+  --glow-c:rgba(176,108,255,.10);
+  --ink:#0d1224;
+  --ink-2:#222b46;
+  --dim:#5d688a;
+  --line:rgba(13,18,36,.08);
+  --line-2:rgba(13,18,36,.13);
+  --glass:linear-gradient(180deg,#ffffff,rgba(255,255,255,.88));
+  --brand:#4f6bff;
+  --shadow-card:0 18px 34px -26px rgba(15,25,60,.4);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.5;
+  min-height:100dvh;
+  overflow-x:hidden;
+  padding-bottom:calc(var(--dock) + 26px + env(safe-area-inset-bottom,0px));
+  background:
+    radial-gradient(1100px 540px at 8% -12%,var(--glow-a),transparent 62%),
+    radial-gradient(820px 460px at 96% 0%,var(--glow-b),transparent 60%),
+    radial-gradient(760px 520px at 50% 112%,var(--glow-c),transparent 68%),
+    var(--bg);
+  background-attachment:fixed;
+  -webkit-font-smoothing:antialiased;
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:radial-gradient(120% 80% at 50% 0%,#000 20%,transparent 80%);
+  -webkit-mask-image:radial-gradient(120% 80% at 50% 0%,#000 20%,transparent 80%);
+}
+:root[data-scheme="light"] body::after{
+  background-image:linear-gradient(rgba(13,18,36,.03) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(13,18,36,.03) 1px,transparent 1px);
+}
+#app{position:relative;z-index:1;padding:14px 16px 10px;max-width:540px;margin:0 auto;visibility:hidden}
+#app.ready{visibility:visible}
+h1,h2,h3,h4,p{margin:0}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:inherit}
+section[hidden],.tab[hidden],[hidden]{display:none!important}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex;align-items:center;gap:10px;padding:6px 2px 18px}
+.avatar{
+  width:46px;height:46px;flex:0 0 46px;border-radius:16px;display:grid;place-items:center;
+  font-weight:800;font-size:17px;color:#04141b;letter-spacing:-.02em;
+  background:linear-gradient(140deg,var(--mint),#57b6ff 55%,var(--brand));
+  box-shadow:0 10px 26px -12px rgba(62,224,180,.75),inset 0 1px 0 rgba(255,255,255,.5);
+  position:relative;
+}
+.avatar::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  border:1px solid rgba(255,255,255,.28);pointer-events:none;
+}
+.who{flex:1;min-width:0}
+.who .name{font-weight:650;font-size:15.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sub{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.icon-btn{
+  width:38px;height:38px;flex:0 0 38px;border-radius:14px;display:grid;place-items:center;
+  background:var(--glass);border:1px solid var(--line);color:var(--ink);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  transition:transform .16s var(--ease),background .16s var(--ease),border-color .16s;
+}
+.icon-btn:active{transform:scale(.92);background:rgba(255,255,255,.10)}
+.icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- hero ---------- */
+.hero{
+  position:relative;overflow:hidden;border-radius:var(--r-xl);padding:20px 20px 18px;
+  background:
+    linear-gradient(150deg,rgba(117,144,255,.38),rgba(138,109,255,.16) 46%,rgba(62,224,180,.20));
+  border:1px solid rgba(255,255,255,.13);
+  box-shadow:0 30px 60px -44px rgba(117,144,255,.95),inset 0 1px 0 rgba(255,255,255,.2);
+  animation:rise .55s var(--ease) both;
+}
+.hero::before{
+  content:"";position:absolute;width:230px;height:230px;right:-70px;top:-120px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.30),transparent 72%);pointer-events:none;
+}
+.hero::after{
+  content:"";position:absolute;left:-40px;bottom:-90px;width:180px;height:180px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(62,224,180,.30),transparent 70%);pointer-events:none;
+}
+.hero .label{
+  position:relative;display:flex;align-items:center;gap:8px;
+  font-size:10.5px;letter-spacing:.17em;text-transform:uppercase;color:rgba(255,255,255,.78);font-weight:650;
+}
+.hero .label::before{
+  content:"";width:7px;height:7px;border-radius:50%;background:#a9ffe8;
+  box-shadow:0 0 0 4px rgba(169,255,232,.18);animation:pulse 2.6s ease-in-out infinite;
+}
+.hero .value{
+  position:relative;font-size:43px;font-weight:800;letter-spacing:-.035em;line-height:1.02;
+  margin-top:8px;color:#fff;font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 24px rgba(9,14,30,.35);
+}
+.hero .foot{position:relative;display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}
+.hero .foot span{
+  font-size:11.5px;font-weight:600;color:rgba(255,255,255,.9);
+  padding:5px 11px;border-radius:999px;
+  background:rgba(6,10,22,.32);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(8px);
+}
+
+/* ---------- metrics ---------- */
+.grid{display:grid;gap:10px;grid-template-columns:repeat(2,1fr);margin-top:12px}
+.metric{
+  position:relative;overflow:hidden;padding:14px 15px 13px;border-radius:var(--r-md);
+  background:var(--glass);border:1px solid var(--line);
+  box-shadow:var(--shadow-card),inset 0 1px 0 rgba(255,255,255,.05);
+}
+.metric .k{font-size:11px;color:var(--dim);letter-spacing:.02em;font-weight:600;display:block}
+.metric .v{
+  display:block;font-size:27px;font-weight:750;letter-spacing:-.025em;margin-top:5px;
+  font-variant-numeric:tabular-nums;line-height:1.15;
+}
+.metric.accent .v{color:var(--mint)}
+.metric.gold .v{color:var(--gold)}
+.metric.danger .v{color:var(--rose)}
+
+/* ---------- sections ---------- */
+.section{margin-top:26px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding:0 2px}
+.section-head h2{font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--dim)}
+.link-btn{
+  font-size:12px;color:var(--brand);font-weight:650;padding:6px 11px;border-radius:999px;
+  background:var(--brand-soft);transition:transform .16s var(--ease),background .16s;
+}
+.link-btn:active{transform:scale(.94)}
+.card{
+  background:var(--glass);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;
+  box-shadow:var(--shadow-card),inset 0 1px 0 rgba(255,255,255,.05);
+  backdrop-filter:blur(12px);
+}
+.row{display:flex;align-items:center;gap:12px;padding:14px 15px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .grow{flex:1;min-width:0}
+.row .title{font-weight:600;font-size:14.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{font-size:11.8px;color:var(--dim);margin-top:3px}
+.row .mono{font-variant-numeric:tabular-nums;letter-spacing:.03em}
+
+/* ---------- chips ---------- */
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+  font-size:11.3px;font-weight:650;background:rgba(255,255,255,.07);color:var(--ink-2);white-space:nowrap;
+  border:1px solid var(--line);
+}
+.chip.mint{background:var(--mint-soft);color:var(--mint);border-color:rgba(62,224,180,.22)}
+.chip.gold{background:var(--gold-soft);color:var(--gold);border-color:rgba(244,199,106,.22)}
+.chip.danger{background:var(--rose-soft);color:var(--rose);border-color:rgba(255,123,144,.22)}
+.chip.off{background:rgba(255,255,255,.05);color:var(--dim)}
+button.chip.pick{cursor:pointer;font:inherit;transition:transform .15s var(--ease),border-color .15s var(--ease)}
+button.chip.pick:active{transform:scale(.96)}
+button.chip.pick:hover{border-color:rgba(62,224,180,.5)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+
+/* ---------- switch ---------- */
+.switch{
+  position:relative;width:46px;height:27px;flex:0 0 46px;border-radius:999px;cursor:pointer;
+  background:rgba(255,255,255,.10);border:1px solid var(--line-2);
+  transition:background .22s var(--ease),border-color .22s,box-shadow .22s;
+}
+.switch.on{
+  background:linear-gradient(120deg,var(--mint),#2cbb96);border-color:transparent;
+  box-shadow:0 8px 20px -10px rgba(62,224,180,.85);
+}
+.switch::after{
+  content:"";position:absolute;top:2.5px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .22s var(--ease);
+}
+.switch.on::after{transform:translateX(19px)}
+
+/* ---------- forms ---------- */
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:11.5px;color:var(--dim);letter-spacing:.03em;font-weight:600}
+.input,textarea.input,select.input{
+  width:100%;padding:13px 14px;border-radius:var(--r-sm);
+  background:rgba(5,8,16,.42);border:1px solid var(--line-2);color:var(--ink);
+  outline:none;transition:border-color .16s,box-shadow .16s,background .16s;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.input:focus{
+  border-color:rgba(117,144,255,.75);background:rgba(8,12,24,.6);
+  box-shadow:0 0 0 3.5px rgba(117,144,255,.16),inset 0 1px 2px rgba(0,0,0,.2);
+}
+.input::placeholder{color:rgba(139,152,186,.75)}
+textarea.input{min-height:106px;resize:vertical;line-height:1.55}
+select.input{
+  appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px;
+}
+:root[data-scheme="light"] .input{background:#fff;box-shadow:0 1px 2px rgba(15,25,60,.06)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:14px 16px;border-radius:14px;font-weight:700;font-size:14.5px;letter-spacing:.01em;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  box-shadow:0 16px 32px -20px rgba(117,144,255,.95),inset 0 1px 0 rgba(255,255,255,.22);
+  transition:transform .14s var(--ease),filter .16s;
+}
+.btn:active{transform:scale(.985);filter:brightness(1.07)}
+.btn.mint{
+  background:linear-gradient(135deg,#3ee0b4,#22b892);color:#03251c;
+  box-shadow:0 16px 32px -20px rgba(62,224,180,.9),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.btn.ghost{
+  background:var(--glass);color:var(--ink);border:1px solid var(--line-2);box-shadow:none;
+}
+.btn.danger{
+  background:linear-gradient(135deg,#ff7b90,#e8586f);color:#2a040c;
+  box-shadow:0 16px 32px -20px rgba(255,123,144,.9);
+}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.btn-row{display:flex;gap:8px}
+.btn-row .btn{flex:1}
+.hint{font-size:11.5px;color:var(--dim);margin-top:-4px;line-height:1.5}
+
+/* ---------- search ---------- */
+.search{position:relative;margin-bottom:12px}
+.search svg{
+  position:absolute;top:50%;left:14px;transform:translateY(-50%);
+  width:17px;height:17px;stroke:var(--dim);fill:none;stroke-width:1.9;
+}
+.search .input{padding-left:40px}
+
+/* ---------- empty / loading ---------- */
+.empty{padding:30px 18px;text-align:center;color:var(--dim);font-size:13px}
+.empty .big{font-size:28px;margin-bottom:8px;opacity:.85}
+.skel{
+  height:13px;border-radius:7px;
+  background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.13),rgba(255,255,255,.05));
+  background-size:200% 100%;animation:shimmer 1.3s infinite;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.skel-row{padding:15px}
+.skel-row .skel+.skel{margin-top:9px}
+
+/* ---------- tab dock ---------- */
+.tabbar{
+  position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:20;
+  display:flex;gap:3px;padding:7px;max-width:520px;margin:0 auto;border-radius:23px;
+  background:rgba(9,13,24,.78);border:1px solid var(--line-2);
+  backdrop-filter:blur(24px) saturate(165%);
+  box-shadow:0 26px 46px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.08);
+}
+.tab{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;
+  border-radius:16px;color:var(--dim);font-size:10px;font-weight:650;letter-spacing:.02em;
+  transition:color .18s var(--ease),background .18s var(--ease);
+}
+.tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab:active{transform:scale(.96)}
+.tab.active{
+  color:#fff;
+  background:linear-gradient(140deg,rgba(117,144,255,.34),rgba(138,109,255,.20));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 22px -16px rgba(117,144,255,.9);
+}
+:root[data-scheme="light"] .tabbar{background:rgba(255,255,255,.84)}
+:root[data-scheme="light"] .tab.active{color:#17224b;background:linear-gradient(140deg,rgba(79,107,255,.20),rgba(138,109,255,.12))}
+
+/* ---------- toast ---------- */
+#toast{
+  position:fixed;left:50%;bottom:calc(var(--dock) + 26px + env(safe-area-inset-bottom,0px));
+  transform:translate(-50%,14px) scale(.98);opacity:0;pointer-events:none;z-index:40;
+  max-width:88vw;padding:12px 17px;border-radius:14px;font-size:13px;font-weight:600;
+  background:rgba(17,23,39,.96);border:1px solid var(--line-2);color:var(--ink);
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.8);
+  transition:opacity .2s var(--ease),transform .2s var(--ease);
+  display:flex;align-items:center;gap:8px;
+}
+#toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#toast.ok{border-color:rgba(62,224,180,.55);box-shadow:0 18px 40px -18px rgba(62,224,180,.5)}
+#toast.err{border-color:rgba(255,123,144,.6);box-shadow:0 18px 40px -18px rgba(255,123,144,.5)}
+:root[data-scheme="light"] #toast{background:#fff}
+
+/* ---------- gate ---------- */
+.gate{padding:34px 22px;text-align:center;border-radius:var(--r-xl);background:var(--glass);border:1px solid var(--line);margin-top:10px}
+.gate .emoji{
+  width:64px;height:64px;margin:0 auto 14px;border-radius:20px;display:grid;place-items:center;
+  font-size:14px;background:var(--brand-soft);border:1px solid var(--line-2);
+}
+.gate h3{font-size:17px;margin-bottom:8px;letter-spacing:-.01em}
+.gate p{color:var(--dim);font-size:13px;max-width:320px;margin:0 auto 16px;line-height:1.6}
+.gate a{
+  display:inline-block;margin:4px 4px 0;padding:11px 16px;border-radius:12px;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  text-decoration:none;font-weight:650;font-size:13px;
+}
+
+/* ---------- motion ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(169,255,232,.18)}50%{box-shadow:0 0 0 8px rgba(169,255,232,.05)}}
+#app.ready section[data-view]:not([hidden])>*{animation:rise .5s var(--ease) both}
+#app.ready section[data-view]:not([hidden])>*:nth-child(2){animation-delay:.05s}
+#app.ready section[data-view]:not([hidden])>*:nth-child(3){animation-delay:.1s}
+#app.ready section[data-view]:not([hidden])>*:nth-child(4){animation-delay:.14s}
+#app.ready .hero{animation:none}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+
+/* ---------- rtl ---------- */
+[dir="rtl"] .search svg{left:auto;right:14px}
+[dir="rtl"] .search .input{padding-left:14px;padding-right:40px}
+[dir="rtl"] select.input{background-position:17px 50%,12px 50%;padding-right:14px;padding-left:34px}
+[dir="rtl"] .switch::after{left:auto;right:3px}
+[dir="rtl"] .switch.on::after{transform:translateX(-19px)}
+[dir="rtl"] .hero .value{letter-spacing:0}
+
+/* ===== Samiotech Store premium storefront layer ===== */
+:root{
+ --bg:#070817;--glow-a:rgba(48,93,227,.27);--glow-b:rgba(144,3,172,.16);--glow-c:rgba(211,35,234,.10);
+ --brand:#339bfb;--brand-2:#620a9a;--mint:#54b8ff;--brand-soft:rgba(51,155,251,.14);
+ --glass:linear-gradient(145deg,rgba(17,24,52,.88),rgba(11,14,31,.76));
+ --line:rgba(137,164,255,.13);--line-2:rgba(137,164,255,.24);
+ --shadow-card:0 22px 56px -34px rgba(0,0,0,.9);
+ --font:"Vazirmatn","Noto Sans Arabic","Noto Naskh Arabic",Tahoma,sans-serif;
+}
+:root[data-scheme="light"]{
+ --bg:#f4f6ff;--glow-a:rgba(48,93,227,.12);--glow-b:rgba(144,3,172,.08);--glow-c:rgba(211,35,234,.06);
+ --brand:#305de3;--brand-2:#620a9a;--mint:#168bff;--brand-soft:rgba(48,93,227,.10);
+ --glass:linear-gradient(145deg,rgba(255,255,255,.96),rgba(245,247,255,.9));
+ --line:rgba(48,65,130,.10);--line-2:rgba(48,65,130,.17);
+}
+body{font-family:var(--font);background:
+ radial-gradient(900px 520px at 8% -10%,var(--glow-a),transparent 65%),
+ radial-gradient(760px 500px at 96% 4%,var(--glow-b),transparent 62%),
+ radial-gradient(700px 520px at 50% 100%,var(--glow-c),transparent 70%),var(--bg)}
+#app{max-width:920px;padding:18px 20px 18px}
+.topbar{position:sticky;top:8px;z-index:30;margin:0 -2px 22px;padding:10px 13px;border:1px solid var(--line-2);
+ border-radius:20px;background:rgba(8,12,29,.78);backdrop-filter:blur(22px) saturate(160%);
+ box-shadow:0 18px 45px -32px #000}
+:root[data-scheme="light"] .topbar{background:rgba(255,255,255,.82)}
+.avatar{background:linear-gradient(140deg,#339bfb,#620a9a 70%,#d323ea);color:white;box-shadow:0 10px 30px -12px rgba(51,155,251,.75)}
+.who .name{font-weight:850;letter-spacing:-.03em}
+.who .sub{font-size:11px}
+.hero{background:linear-gradient(120deg,rgba(32,35,165,.88),rgba(48,93,227,.78) 48%,rgba(98,10,154,.76));
+ min-height:178px;padding:26px 25px;border-radius:28px;box-shadow:0 30px 70px -42px rgba(48,93,227,.9)}
+.hero .value{font-size:clamp(38px,7vw,58px)}
+.section{margin-top:30px}
+.section-head{margin-bottom:13px}
+.section-head h2{font-size:14px;letter-spacing:0;color:var(--ink);font-weight:800}
+.card,.metric{border-color:var(--line-2);box-shadow:var(--shadow-card),inset 0 1px 0 rgba(255,255,255,.045)}
+.btn{background:linear-gradient(120deg,#305de3,#339bfb 55%,#620a9a)}
+.btn.mint{background:linear-gradient(120deg,#339bfb,#620a9a);color:#fff}
+.chip.mint{background:rgba(51,155,251,.13);color:#75c4ff;border-color:rgba(51,155,251,.25)}
+.tabbar{max-width:680px;border-color:rgba(137,164,255,.2);background:rgba(7,10,27,.86)}
+.tab.active{background:linear-gradient(135deg,rgba(48,93,227,.36),rgba(144,3,172,.25))}
+.metric.accent .v{color:#65baff}
+.metric.gold .v{color:#d7a4ff}
+#catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:10px;background:transparent;border:0;box-shadow:none;overflow:visible}
+#catalog>.row{display:block;min-width:0;padding:16px;border:1px solid var(--line-2);border-radius:19px;background:var(--glass);box-shadow:var(--shadow-card);backdrop-filter:blur(14px)}
+#catalog>.row>.grow{display:block}
+#catalog>.row>.chip{display:inline-flex;margin-top:10px}
+#catalog .row .row{padding:10px 0 0}
+#catalog .chip.pick{margin:3px 0}
+#catalogTotal{font-variant-numeric:tabular-nums}
+.store-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;padding:11px 14px;border:1px solid var(--line-2);border-radius:17px;background:rgba(14,19,43,.62);backdrop-filter:blur(16px)}
+.store-brand{display:flex;align-items:center;gap:9px;font-weight:900;letter-spacing:-.03em}
+.store-logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(140deg,#339bfb,#620a9a 75%,#d323ea);color:#fff;font-size:17px;box-shadow:0 8px 24px -12px #339bfb}
+.store-links{display:flex;gap:6px;flex-wrap:wrap}
+.store-links button{font-size:11px;color:var(--ink-2);padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.045)}
+.store-hero{position:relative;display:grid;grid-template-columns:1.12fr .88fr;align-items:center;gap:20px;padding:30px 28px;margin-bottom:25px;overflow:hidden;border-radius:28px;border:1px solid rgba(137,164,255,.25);
+ background:radial-gradient(ellipse at 80% 20%,rgba(211,35,234,.24),transparent 45%),linear-gradient(125deg,rgba(22,31,83,.98),rgba(20,13,51,.96) 65%,rgba(53,17,83,.94));
+ box-shadow:0 34px 80px -48px rgba(48,93,227,.8)}
+.store-hero:after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;left:-100px;bottom:-180px;background:rgba(51,155,251,.23);filter:blur(30px)}
+.store-eyebrow{font-size:11px;font-weight:800;color:#8ecbff;letter-spacing:.08em;margin-bottom:12px}
+.store-hero h1{font-size:clamp(29px,5vw,48px);line-height:1.28;font-weight:950;letter-spacing:-.04em;color:#fff;max-width:530px}
+.store-hero p{font-size:13px;line-height:2;color:#c3cdec;margin:12px 0 18px;max-width:470px}
+.store-actions{display:flex;gap:9px;flex-wrap:wrap}
+.store-actions button{width:auto;min-width:132px;padding:12px 16px;font-size:12px}
+.store-actions .secondary{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.hero-visual{position:relative;min-height:205px;display:grid;place-items:center}
+.orbit{position:absolute;width:205px;height:205px;border-radius:50%;border:1px solid rgba(117,172,255,.28);box-shadow:0 0 55px rgba(48,93,227,.18),inset 0 0 45px rgba(144,3,172,.12)}
+.orbit:before,.orbit:after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(211,35,234,.28);inset:18px;transform:rotate(55deg) scaleX(.65)}
+.orbit:after{inset:37px;border-color:rgba(51,155,251,.36);transform:rotate(-42deg) scaleX(.7)}
+.device-card{position:relative;z-index:1;width:164px;padding:17px;border-radius:21px;border:1px solid rgba(180,202,255,.28);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.045));backdrop-filter:blur(18px);box-shadow:0 25px 55px rgba(0,0,0,.32);transform:rotate(-7deg)}
+.device-card .device-icon{font-size:38px;line-height:1.3}
+.device-card strong{display:block;color:#fff;font-size:13px;margin-top:9px}
+.device-card small{display:block;color:#b7c8ed;font-size:10px;margin-top:3px}
+.float-chip{position:absolute;z-index:2;padding:8px 11px;border-radius:12px;border:1px solid rgba(170,195,255,.25);background:rgba(12,20,49,.8);color:#dceaff;font-size:10px;box-shadow:0 14px 30px rgba(0,0,0,.2);backdrop-filter:blur(12px)}
+.float-chip.one{top:20px;right:0}.float-chip.two{bottom:18px;left:0}
+.store-categories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.store-category{padding:16px 12px;text-align:center;border:1px solid var(--line-2);border-radius:18px;background:var(--glass);box-shadow:var(--shadow-card);cursor:pointer;transition:transform .2s,border-color .2s}
+.store-category:active{transform:scale(.97)}
+.store-category:focus-visible,.store-links button:focus-visible,.store-actions button:focus-visible{outline:2px solid #8ecbff;outline-offset:3px}
+.store-category .ico{font-size:24px;margin-bottom:8px}
+.store-category strong{display:block;font-size:12px}
+.store-category small{display:block;color:var(--dim);font-size:10px;margin-top:4px}
+.store-bot{display:grid;grid-template-columns:1fr .7fr;gap:18px;align-items:center;padding:23px;border-radius:23px;border:1px solid rgba(51,155,251,.25);
+ background:radial-gradient(ellipse at 80% 50%,rgba(98,10,154,.2),transparent 50%),linear-gradient(120deg,rgba(19,29,72,.94),rgba(17,13,43,.94))}
+.store-bot h3{font-size:19px;font-weight:900;margin-bottom:7px}
+.store-bot p{font-size:12px;line-height:1.9;color:var(--dim);margin-bottom:13px}
+.bot-device{margin:auto;width:125px;height:175px;border:5px solid #26365f;border-radius:25px;background:linear-gradient(160deg,#152b5b,#10142b);padding:12px 8px;box-shadow:0 18px 45px rgba(0,0,0,.3);display:flex;flex-direction:column;justify-content:space-between}
+.bot-device .bubble{font-size:9px;padding:7px;border-radius:10px;background:rgba(51,155,251,.2);color:#dceaff}
+.bot-device .bubble.alt{align-self:flex-end;background:rgba(144,3,172,.25)}
+.trust-grid,.review-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.trust-item,.review-item{padding:15px;border-radius:17px;border:1px solid var(--line);background:var(--glass)}
+.trust-item .ico{font-size:22px}
+.trust-item strong{display:block;font-size:12px;margin:7px 0 4px}
+.trust-item p,.review-item p{font-size:10.5px;line-height:1.8;color:var(--dim)}
+.review-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.review-item{min-height:110px}
+.faq-list details{padding:14px 16px;border-bottom:1px solid var(--line)}
+.faq-list details:last-child{border:0}
+.faq-list summary{cursor:pointer;font-size:12px;font-weight:750;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.faq-list summary:after{content:"＋";color:#77bdff}
+.faq-list details[open] summary:after{content:"−"}
+.faq-list p{font-size:11px;line-height:1.9;color:var(--dim);padding-top:10px}
+.store-final{padding:25px;text-align:center;border-radius:23px;border:1px solid rgba(137,164,255,.24);background:radial-gradient(ellipse at 50% 0,rgba(98,10,154,.25),transparent 65%),linear-gradient(130deg,rgba(32,35,165,.35),rgba(13,17,43,.9))}
+.store-final h3{font-size:23px;font-weight:950}
+.store-final p{font-size:12px;color:var(--dim);margin:8px 0 15px}
+.store-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 4px 8px;color:var(--dim);font-size:10px}
+.store-footer a{color:#81bfff;text-decoration:none;margin-inline-start:10px}
+@media(min-width:700px){
+ #app{padding:22px 28px 24px}
+ .grid{grid-template-columns:repeat(4,1fr)}
+ .tabbar{bottom:18px}
+}
+@media(max-width:600px){
+ #app{padding:12px 12px 10px}
+ .topbar{top:5px;margin-bottom:14px}
+ .store-nav{align-items:stretch;flex-direction:column;gap:9px;padding:10px 12px}
+ .store-links{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .store-links button{min-width:0;min-height:40px;padding:7px 4px;font-size:10px;line-height:1.45;white-space:normal}
+ .store-hero{grid-template-columns:1fr;padding:23px 19px;gap:4px}
+ .hero-visual{min-height:150px}
+ .orbit{width:150px;height:150px}
+ .device-card{width:135px;padding:12px}
+ .device-card .device-icon{font-size:29px}
+ .float-chip.one{right:8%}.float-chip.two{left:8%}
+ .store-categories{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .store-bot{grid-template-columns:minmax(0,1fr) 92px;padding:17px;gap:12px}
+ .bot-device{width:88px;height:132px;padding:9px 6px}
+ .bot-device .bubble{font-size:8px;padding:6px}
+ .trust-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .review-grid{grid-template-columns:1fr}
+ #catalog{grid-template-columns:1fr;padding:0}
+}
+@media(max-width:360px){
+ .store-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .store-links button:last-child{grid-column:auto}
+ .store-hero{padding:20px 15px}
+ .store-bot{grid-template-columns:minmax(0,1fr) 76px;padding:14px 12px}
+ .bot-device{width:74px;height:120px}
+}
+
+/* ===== Store pages layer · Products / Details / Categories / About / Support / FAQ ===== */
+.store-links button.active{color:#fff;background:linear-gradient(135deg,rgba(48,93,227,.44),rgba(144,3,172,.30));box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+:root[data-scheme="light"] .store-links button.active{color:#17224b}
+.store-page-head{margin:2px 0 16px}
+.store-page-head h1{font-size:clamp(22px,4.6vw,31px);font-weight:950;letter-spacing:-.03em;line-height:1.28}
+.store-page-head>p,.store-page-head .page-intro{font-size:12px;line-height:1.95;color:var(--dim);margin-top:8px;max-width:600px}
+.store-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 15px;font-size:11px;color:var(--dim)}
+.store-crumb button{font-size:11px;font-weight:650;color:#77bdff;padding:5px 10px;border-radius:10px;background:rgba(51,155,251,.10);transition:transform .15s var(--ease)}
+.store-crumb button:active{transform:scale(.95)}
+.store-crumb button:focus-visible,.product-card .btn:focus-visible,.pd-thumb:focus-visible,.store-cats button:focus-visible,.faq-page summary:focus-visible{outline:2px solid #8ecbff;outline-offset:3px}
+.demo-note{display:flex;align-items:flex-start;gap:9px;margin:0 0 15px;padding:11px 13px;border-radius:15px;border:1px dashed rgba(244,199,106,.5);background:rgba(244,199,106,.08);color:var(--ink-2);font-size:11px;line-height:1.85}
+.demo-note .chip{flex:0 0 auto;margin-top:2px}
+.store-filters{display:grid;grid-template-columns:minmax(0,1fr) 148px 148px;gap:8px;margin-bottom:12px}
+.store-cats{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 15px}
+.store-cats button{
+ display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font-size:11.5px;font-weight:700;
+ color:var(--ink-2);background:rgba(255,255,255,.06);border:1px solid var(--line-2);white-space:nowrap;
+ transition:transform .15s var(--ease),border-color .15s,color .15s,background .15s}
+.store-cats button:active{transform:scale(.95)}
+.store-cats button.active{color:#fff;background:linear-gradient(135deg,rgba(48,93,227,.5),rgba(144,3,172,.32));border-color:transparent;box-shadow:0 10px 24px -14px rgba(51,155,251,.9)}
+:root[data-scheme="light"] .store-cats button.active{color:#17224b}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:11px}
+.product-card{display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line-2);border-radius:19px;background:var(--glass);box-shadow:var(--shadow-card);backdrop-filter:blur(14px);transition:transform .2s var(--ease),border-color .2s}
+.product-card:hover{transform:translateY(-3px);border-color:rgba(51,155,251,.55)}
+.product-art{height:116px;display:grid;place-items:center;font-size:33px;color:#fff;background:var(--pa,linear-gradient(140deg,#339bfb,#620a9a));position:relative;overflow:hidden;flex:0 0 auto}
+.product-art::after{content:"";position:absolute;width:130px;height:130px;border-radius:50%;right:-42px;top:-56px;background:rgba(255,255,255,.18);filter:blur(7px);pointer-events:none}
+[dir="ltr"] .product-art::after{right:auto;left:-42px}
+.product-body{display:flex;flex-direction:column;gap:7px;padding:13px 13px 14px;flex:1;min-width:0}
+.product-chips{display:flex;gap:5px;flex-wrap:wrap}
+.product-name{font-size:13.5px;font-weight:800;letter-spacing:-.01em;line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.product-price{display:flex;align-items:baseline;gap:6px;font-size:11px;color:var(--dim);min-height:19px}
+.product-price strong{font-size:15px;font-weight:850;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.product-card .btn{margin-top:auto;width:auto;padding:10px 12px;font-size:11.5px;border-radius:12px}
+.product-skel{border:1px solid var(--line-2);border-radius:19px;background:var(--glass);overflow:hidden}
+.product-skel .product-art{height:116px;display:block;padding:0}
+.live-chip{background:rgba(84,184,255,.14);color:#8ecbff;border-color:rgba(84,184,255,.3)}
+
+/* product details */
+.pd-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.pd-gallery{border:1px solid var(--line-2);border-radius:21px;background:var(--glass);box-shadow:var(--shadow-card);padding:12px;backdrop-filter:blur(14px)}
+.pd-main-art{height:250px;border-radius:16px;display:grid;place-items:center;font-size:52px;color:#fff;background:var(--pa,linear-gradient(140deg,#339bfb,#620a9a));position:relative;overflow:hidden}
+.pd-main-art::after{content:"";position:absolute;width:170px;height:170px;border-radius:50%;right:-60px;top:-70px;background:rgba(255,255,255,.17);filter:blur(8px);pointer-events:none}
+[dir="ltr"] .pd-main-art::after{right:auto;left:-60px}
+.pd-thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pd-thumb{width:56px;height:56px;border-radius:13px;display:grid;place-items:center;font-size:19px;color:#fff;background:var(--pa,linear-gradient(140deg,#339bfb,#620a9a));border:2px solid transparent;transition:transform .15s var(--ease),border-color .15s;position:relative;overflow:hidden}
+.pd-thumb:active{transform:scale(.94)}
+.pd-thumb.active{border-color:#77bdff;box-shadow:0 0 0 3px rgba(119,189,255,.18)}
+.pd-info{display:flex;flex-direction:column;gap:13px;min-width:0}
+.pd-info h1{font-size:clamp(19px,4vw,26px);font-weight:950;letter-spacing:-.02em;line-height:1.35}
+.pd-price{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--dim)}
+.pd-price strong{font-size:24px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.pd-desc{font-size:12.5px;line-height:2;color:var(--ink-2)}
+.pd-feature-list{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.pd-feature{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.8;color:var(--ink-2)}
+.pd-feature .tick{flex:0 0 18px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;color:#04141b;background:linear-gradient(140deg,#54b8ff,#339bfb);margin-top:3px}
+.pd-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:2px}
+.pd-actions .btn{width:auto;min-width:150px;padding:13px 17px;font-size:12.5px}
+.pd-meta-card .row{padding:11px 14px}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.related-grid .product-art{height:88px;font-size:26px}
+
+/* categories page */
+.cat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.cat-card{display:flex;flex-direction:column;gap:9px;padding:18px 15px;text-align:start;border:1px solid var(--line-2);border-radius:20px;background:var(--glass);box-shadow:var(--shadow-card);backdrop-filter:blur(14px);cursor:pointer;transition:transform .2s var(--ease),border-color .2s}
+.cat-card:hover{transform:translateY(-3px);border-color:rgba(51,155,251,.55)}
+.cat-card:active{transform:scale(.97)}
+.cat-card:focus-visible{outline:2px solid #8ecbff;outline-offset:3px}
+.cat-card .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:21px;color:#fff;background:linear-gradient(140deg,#339bfb,#620a9a 78%,#d323ea);box-shadow:0 10px 26px -12px rgba(51,155,251,.8)}
+.cat-card strong{font-size:13.5px;font-weight:850;letter-spacing:-.01em}
+.cat-card small{font-size:11px;line-height:1.8;color:var(--dim)}
+.cat-card .cat-count{align-self:flex-start;margin-top:2px}
+
+/* about page */
+.about-panel{position:relative;overflow:hidden;border-radius:24px;border:1px solid rgba(137,164,255,.25);padding:24px;margin-bottom:16px;
+ background:radial-gradient(ellipse at 82% 12%,rgba(211,35,234,.22),transparent 48%),linear-gradient(125deg,rgba(22,31,83,.96),rgba(20,13,51,.95) 62%,rgba(53,17,83,.93));box-shadow:0 30px 70px -48px rgba(48,93,227,.8)}
+.about-panel h2{font-size:clamp(19px,4vw,27px);font-weight:950;color:#fff;letter-spacing:-.02em;line-height:1.4}
+.about-panel p{font-size:12.5px;line-height:2.05;color:#c3cdec;margin-top:10px;max-width:600px}
+.about-panel .store-eyebrow{margin-bottom:9px}
+.about-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-bottom:16px}
+.about-mission{position:relative;padding:19px 17px;border-radius:19px;border:1px solid var(--line-2);background:var(--glass);box-shadow:var(--shadow-card);backdrop-filter:blur(14px)}
+.about-mission .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--brand-soft);border:1px solid var(--line-2);margin-bottom:10px}
+.about-mission strong{display:block;font-size:14px;font-weight:850;margin-bottom:6px}
+.about-mission p{font-size:11.5px;line-height:1.95;color:var(--dim)}
+.values-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.value-card{padding:16px 14px;border-radius:18px;border:1px solid var(--line);background:var(--glass);box-shadow:var(--shadow-card);text-align:center}
+.value-card .ico{width:42px;height:42px;margin:0 auto 9px;border-radius:13px;display:grid;place-items:center;font-size:19px;background:var(--mint-soft);border:1px solid rgba(62,224,180,.22)}
+.value-card strong{display:block;font-size:12.5px;font-weight:800;margin-bottom:5px}
+.value-card p{font-size:10.5px;line-height:1.85;color:var(--dim)}
+
+/* support page */
+.support-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.support-card{padding:17px;border-radius:20px;border:1px solid var(--line-2);background:var(--glass);box-shadow:var(--shadow-card);backdrop-filter:blur(14px)}
+.support-card h3{font-size:14.5px;font-weight:850;margin-bottom:12px}
+.support-quick{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.support-quick button{display:flex;align-items:center;gap:11px;width:100%;padding:12px 13px;text-align:start;border-radius:15px;border:1px solid var(--line);background:rgba(255,255,255,.045);transition:transform .15s var(--ease),border-color .15s}
+.support-quick button:active{transform:scale(.98)}
+.support-quick button:focus-visible{outline:2px solid #8ecbff;outline-offset:3px}
+.support-quick .ico{flex:0 0 34px;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;background:var(--brand-soft);border:1px solid var(--line-2)}
+.support-quick strong{display:block;font-size:12.5px;font-weight:800}
+.support-quick small{display:block;font-size:10.5px;color:var(--dim);margin-top:2px}
+.support-contact{display:flex;flex-direction:column;gap:10px}
+.support-contact .row{padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.form-err{display:none;font-size:10.5px;color:var(--rose);line-height:1.7}
+.form-err.show{display:block}
+.field.has-error .input{border-color:rgba(255,123,144,.75);box-shadow:0 0 0 3.5px rgba(255,123,144,.14)}
+.form-status{display:none;margin-top:13px;padding:12px 14px;border-radius:14px;font-size:11.5px;line-height:1.9;border:1px dashed rgba(244,199,106,.5);background:rgba(244,199,106,.08);color:var(--ink-2)}
+.form-status.show{display:block}
+
+/* faq page */
+.faq-group{margin-bottom:18px}
+.faq-group>.section-head{margin-bottom:9px}
+.faq-page details{padding:15px 16px;border-bottom:1px solid var(--line)}
+.faq-page details:last-child{border-bottom:0}
+.faq-page summary{cursor:pointer;font-size:12.5px;font-weight:750;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:24px}
+.faq-page summary::-webkit-details-marker{display:none}
+.faq-page summary .faq-caret{flex:0 0 22px;width:22px;height:22px;border-radius:8px;display:grid;place-items:center;color:#77bdff;background:rgba(51,155,251,.12);transition:transform .25s var(--ease)}
+.faq-page summary .faq-caret svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.faq-page details[open] summary .faq-caret{transform:rotate(180deg)}
+.faq-page details>p{font-size:11.5px;line-height:2;color:var(--dim);padding-top:11px;max-width:640px}
+@media(max-width:760px){
+ .pd-wrap{grid-template-columns:1fr}
+ .pd-main-art{height:200px}
+ .support-grid{grid-template-columns:1fr}
+ .about-split{grid-template-columns:1fr}
+}
+@media(min-width:700px){
+ .cat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .values-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .store-filters{grid-template-columns:1fr}
+ .store-filters .input{width:100%}
+ .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .product-art{height:96px;font-size:28px}
+ .cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .values-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .about-panel{padding:20px 17px}
+ .related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px){
+ .product-grid{grid-template-columns:1fr}
+ .cat-grid{grid-template-columns:1fr}
+ .values-grid{grid-template-columns:1fr}
+}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="avatar" id="avatar">S</div>
+    <div class="who">
+      <div class="name" id="firstName">Samiotech Store</div>
+      <div class="sub" id="userSub">فروشگاه سامی‌وتک · PRO PRO BOT</div>
+    </div>
+    <button class="icon-btn" id="langBtn" aria-label="Language" title="Language">
+      <svg viewBox="0 0 24 24"><path d="M3 5h12M9 3v2c0 4-2 7-6 9M5 9c1 3 3 5 6 6"/><path d="M12 21l4.5-10L21 21M14 17h5"/></svg>
+    </button>
+    <button class="icon-btn" id="refreshBtn" aria-label="Refresh" title="Refresh">
+      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg>
+    </button>
+  </header>
+
+  <!-- ============ OVERVIEW ============ -->
+  <section data-view="overview">
+    <div class="hero">
+      <div class="label" id="heroLabel">Available inventory</div>
+      <div class="value" id="heroValue">—</div>
+      <div class="foot">
+        <span id="heroServices">—</span>
+        <span id="heroPending">—</span>
+      </div>
+    </div>
+    <div class="grid" id="metrics"></div>
+
+    <div class="section">
+      <div class="section-head">
+        <h2 id="hServices">Services</h2>
+        <button class="link-btn" data-admin-only id="syncProvider">Provider sync</button>
+      </div>
+      <div class="card" id="serviceStatus"><div class="skel-row"><div class="skel" style="width:62%"></div><div class="skel" style="width:38%"></div></div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hStock">Stock by service</h2></div>
+      <div class="card" id="stockList"><div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ INVENTORY ============ -->
+  <section data-view="inventory" hidden>
+
+    <div class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" class="active" aria-current="page" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </div>
+    <section class="store-hero" aria-labelledby="storeHeroTitle">
+      <div>
+        <div class="store-eyebrow">SAMIOTECH STORE · DIGITAL ACCESS</div>
+        <h1 id="storeHeroTitle" data-store-i18n="hero_title">دنیای دیجیتال، یک قدم نزدیک‌تر</h1>
+        <p data-store-i18n="hero_desc">موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.</p>
+        <div class="store-actions">
+          <button class="btn" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button>
+          <button class="btn secondary" type="button" data-store-tab="bots" data-store-i18n="connect_telegram">اتصال ربات تلگرام</button>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="orbit"></div>
+        <div class="device-card"><div class="device-icon">⌘</div><strong>Digital Hub</strong><small>One place · Smart access</small></div>
+        <span class="float-chip one">✦ انتخاب هوشمند</span><span class="float-chip two">● اتصال تلگرام</span>
+      </div>
+    </section>
+    <div class="section" id="storeCategories">
+      <div class="section-head"><h2 data-store-i18n="categories_title">دنبال چی می‌گردی؟</h2><span class="chip" data-store-i18n="categories_count">چهار مسیر اصلی</span></div>
+      <div class="store-categories">
+        <button class="store-category" type="button" data-store-scroll="catalog"><span class="ico">▣</span><strong data-store-i18n="cat_numbers">سرویس‌ها و شماره‌ها</strong><small data-store-i18n="cat_numbers_desc">موجودی و کشورها</small></button>
+        <button class="store-category" type="button" data-store-tab="sessions"><span class="ico">⌁</span><strong data-store-i18n="cat_sessions">جلسات و OTP</strong><small data-store-i18n="cat_sessions_desc">پیگیری درخواست‌ها</small></button>
+        <button class="store-category" type="button" data-store-tab="bots"><span class="ico">◈</span><strong data-store-i18n="cat_telegram">ابزارهای تلگرام</strong><small data-store-i18n="cat_telegram_desc">ربات و کانال شما</small></button>
+        <button class="store-category" type="button" data-store-tab="overview"><span class="ico">◇</span><strong data-store-i18n="cat_account">حساب و امتیاز</strong><small data-store-i18n="cat_account_desc">وضعیت حساب کاربری</small></button>
+      </div>
+    </div>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hCatalog" data-store-i18n="catalog_title">Catalog</h2><span class="chip" id="catalogTotal">—</span></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="search" placeholder="Search service or country" autocomplete="off">
+      </div>
+      <div class="card" id="catalog"><div class="skel-row"><div class="skel" style="width:55%"></div><div class="skel" style="width:72%"></div><div class="skel" style="width:40%"></div></div></div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 data-store-i18n="bot_section_title">خرید و مدیریت آسان با ربات تلگرام</h2><span class="chip mint" data-store-i18n="integrated">یکپارچه</span></div>
+      <div class="store-bot">
+        <div><h3 data-store-i18n="bot_title">خرید راحت‌تر با ربات سامی‌وتک</h3><p data-store-i18n="bot_desc">ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn" style="max-width:210px" type="button" data-store-tab="bots" data-store-i18n="open_bots">ورود به بخش ربات‌ها</button></div>
+        <div class="bot-device" aria-hidden="true"><span class="bubble">خوش آمدید 👋</span><span class="bubble alt">ربات متصل شد ✓</span><span class="bubble">مدیریت سفارش‌ها</span></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2 data-store-i18n="why_title">چرا سامی‌وتک؟</h2></div>
+      <div class="trust-grid">
+        <div class="trust-item"><span class="ico">⚡</span><strong data-store-i18n="trust_simple">فرایند ساده</strong><p data-store-i18n="trust_simple_desc">انتخاب سرویس و کشور در چند مرحله روشن.</p></div>
+        <div class="trust-item"><span class="ico">◉</span><strong data-store-i18n="trust_control">مدیریت مستقیم</strong><p data-store-i18n="trust_control_desc">جلسات و وضعیت درخواست‌ها در حساب خودت.</p></div>
+        <div class="trust-item"><span class="ico">✦</span><strong data-store-i18n="trust_live">سرویس‌های قابل انتخاب</strong><p data-store-i18n="trust_live_desc">نمایش موجودی واقعی که از سامانه دریافت می‌شود.</p></div>
+        <div class="trust-item"><span class="ico">⌁</span><strong data-store-i18n="trust_otp">پیگیری OTP</strong><p data-store-i18n="trust_otp_desc">مشاهده وضعیت پیام‌های مربوط به جلسات خودت.</p></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2 data-store-i18n="trust_feedback">بازخورد و اعتماد</h2></div>
+      <div class="review-grid">
+        <div class="review-item"><strong data-store-i18n="review_stock">شفافیت موجودی</strong><p data-store-i18n="review_stock_desc">موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.</p></div>
+        <div class="review-item"><strong data-store-i18n="review_account">کنترل حساب</strong><p data-store-i18n="review_account_desc">جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
+        <div class="review-item"><strong data-store-i18n="review_telegram">اتصال تلگرام</strong><p data-store-i18n="review_telegram_desc">امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
+      </div>
+      <p class="hint" style="margin:9px 3px 0" data-store-i18n="review_note">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
+    </div>
+    <div class="section" id="storeFaq">
+      <div class="section-head"><h2 data-store-i18n="faq_title">سوالی داری؟</h2></div>
+      <div class="card faq-list">
+        <details><summary data-store-i18n="faq_q1">چطور درخواست ثبت کنم؟</summary><p data-store-i18n="faq_a1">از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کن و درخواست را تأیید کن.</p></details>
+        <details><summary data-store-i18n="faq_q2">پیام OTP کجا نمایش داده می‌شود؟</summary><p data-store-i18n="faq_a2">پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات من» نمایش داده می‌شود.</p></details>
+        <details><summary data-store-i18n="faq_q3">چطور ربات و کانال خود را وصل کنم؟</summary><p data-store-i18n="faq_a3">از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل بساز.</p></details>
+        <details><summary data-store-i18n="faq_q4">اگر موجودی موجود نبود چه کنم؟</summary><p data-store-i18n="faq_a4">بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.</p></details>
+      </div>
+    </div>
+    <div class="section">
+      <div class="store-final"><h3 data-store-i18n="final_title">آماده‌ای شروع کنیم؟</h3><p data-store-i18n="final_desc">سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn" style="max-width:210px" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button></div>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+
+    <div class="section" data-admin-only>
+      <div class="section-head"><h2 id="hAddNumber">Add number</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="adminService">Service</label><input class="input" id="adminService" list="serviceOptions" placeholder="e.g. WhatsApp"></div>
+        <datalist id="serviceOptions"></datalist>
+        <div class="field"><label for="adminCountry">Country</label><input class="input" id="adminCountry" placeholder="e.g. Sweden"></div>
+        <div class="field"><label for="adminNumber">Number</label><input class="input" id="adminNumber" inputmode="tel" placeholder="+46 000 000 000"></div>
+        <label class="row" style="border:0;padding:0 0 14px;background:none;align-items:center;gap:12px">
+          <span class="grow"><span class="title" style="display:block">Activate service</span><span class="meta" style="display:block">Enable it for users immediately</span></span>
+          <span class="switch on" id="adminActivate" role="switch" aria-checked="true" tabindex="0"></span>
+        </label>
+        <button class="btn mint" id="adminAddNumberBtn">Add to inventory</button>
+      </div>
+    </div>
+
+    <div class="section" data-admin-only>
+      <div class="section-head"><h2 id="hNewService">New service</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="adminNewService">Service name</label><input class="input" id="adminNewService" placeholder="e.g. Telegram"></div>
+        <button class="btn ghost" id="adminCreateService">Create service</button>
+        <div class="hint" style="margin-top:10px">New services start disabled. Turn one on from the overview.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STORE · PRODUCTS ============ -->
+  <section data-view="products" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" class="active" aria-current="page" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div class="store-crumb">
+      <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+      <span class="sep">/</span>
+      <span data-store-i18n="products_title">محصولات</span>
+    </div>
+    <header class="store-page-head">
+      <h1 data-store-i18n="products_title">محصولات</h1>
+      <p data-store-i18n="products_intro">تمام محصولات فروشگاه را جست‌وجو، فیلتر و مرتب کنید؛ سرویس‌های زنده سامانه در کنار نمونه‌محصولات نمایشی با برچسب مشخص فهرست می‌شوند.</p>
+    </header>
+    <div class="demo-note"><span class="chip gold" data-store-i18n="demo_badge">نمونه</span><span data-store-i18n="products_demo_note">کارت‌های دارای برچسب «نمونه» صرفاً برای نمایش طراحی صفحه ساخته شده‌اند و محصول واقعی نیستند؛ کارت‌های دارای برچسب «زنده» از موجودی واقعی سامانه می‌آیند.</span></div>
+    <div class="store-filters">
+      <div class="search" style="margin:0">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="storeSearch" type="search" data-store-i18n-ph="products_search_ph" placeholder="جستجوی محصول یا دسته…" autocomplete="off">
+      </div>
+      <select class="input" id="storeTypeFilter" data-store-i18n-label="filter_type_label">
+        <option value="all" data-store-i18n="filter_all">همه انواع</option>
+        <option value="digital" data-store-i18n="filter_digital">دیجیتال</option>
+        <option value="physical" data-store-i18n="filter_physical">فیزیکی</option>
+      </select>
+      <select class="input" id="storeSort" data-store-i18n-label="sort_label">
+        <option value="default" data-store-i18n="sort_default">ترتیب پیشنهادی</option>
+        <option value="name_asc" data-store-i18n="sort_name_asc">نام (الف به ی)</option>
+        <option value="name_desc" data-store-i18n="sort_name_desc">نام (ی به الف)</option>
+        <option value="price_asc" data-store-i18n="sort_price_asc">قیمت (کم به زیاد)</option>
+        <option value="price_desc" data-store-i18n="sort_price_desc">قیمت (زیاد به کم)</option>
+        <option value="stock_desc" data-store-i18n="sort_stock_desc">بیشترین موجودی</option>
+      </select>
+    </div>
+    <div class="store-cats" id="storeCats" role="group" data-store-i18n-label="filter_cat_label"></div>
+    <div class="product-grid" id="storeProductGrid">
+      <div class="product-skel"><div class="product-art skel" style="background:rgba(255,255,255,.05)"></div><div style="padding:13px;display:flex;flex-direction:column;gap:9px"><div class="skel" style="width:72%"></div><div class="skel" style="width:46%"></div><div class="skel" style="width:58%"></div></div></div>
+      <div class="product-skel"><div class="product-art skel" style="background:rgba(255,255,255,.05)"></div><div style="padding:13px;display:flex;flex-direction:column;gap:9px"><div class="skel" style="width:64%"></div><div class="skel" style="width:52%"></div><div class="skel" style="width:40%"></div></div></div>
+      <div class="product-skel"><div class="product-art skel" style="background:rgba(255,255,255,.05)"></div><div style="padding:13px;display:flex;flex-direction:column;gap:9px"><div class="skel" style="width:70%"></div><div class="skel" style="width:38%"></div><div class="skel" style="width:55%"></div></div></div>
+    </div>
+    <div class="empty" id="storeProductsEmpty" hidden>
+      <div class="big">🔍</div>
+      <p id="storeProductsEmptyText">نتیجه‌ای پیدا نشد.</p>
+      <button class="btn ghost" type="button" id="storeClearFilters" style="width:auto;margin:14px auto 0;padding:10px 18px;font-size:12px" data-store-i18n="clear_filters">پاک کردن فیلترها</button>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ STORE · PRODUCT DETAILS ============ -->
+  <section data-view="product" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div id="productDetail">
+      <div class="empty"><div class="big">📦</div><span data-store-i18n="product_none">محصولی برای نمایش انتخاب نشده است.</span></div>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ STORE · CATEGORIES ============ -->
+  <section data-view="categories" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" class="active" aria-current="page" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div class="store-crumb">
+      <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+      <span class="sep">/</span>
+      <span data-store-i18n="categories_page_title">دسته‌بندی‌ها</span>
+    </div>
+    <header class="store-page-head">
+      <h1 data-store-i18n="categories_page_title">دسته‌بندی‌ها</h1>
+      <p data-store-i18n="categories_intro">دسته مورد نظرتان را انتخاب کنید تا محصولات همان دسته در صفحه محصولات نمایش داده شود.</p>
+    </header>
+    <div class="demo-note"><span class="chip gold" data-store-i18n="demo_badge">نمونه</span><span data-store-i18n="categories_demo_note">دسته «سرویس‌ها و شماره‌ها» به موجودی زنده سامانه متصل است؛ سایر دسته‌ها نمونه‌اند و تعداد آن‌ها فقط شامل محصولات نمایشی می‌شود.</span></div>
+    <div class="cat-grid" id="storeCategoryGrid"></div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ STORE · ABOUT ============ -->
+  <section data-view="about" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" class="active" aria-current="page" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div class="store-crumb">
+      <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+      <span class="sep">/</span>
+      <span data-store-i18n="about_title">درباره ما</span>
+    </div>
+    <header class="store-page-head">
+      <h1 data-store-i18n="about_title">درباره ما</h1>
+      <p data-store-i18n="about_intro">آشنایی با فروشگاه سامی‌وتک؛ ویترین دیجیتال پلتفرم PRO PRO BOT.</p>
+    </header>
+    <div class="about-panel">
+      <div class="store-eyebrow">SAMIOTECH STORE · PRO PRO BOT</div>
+      <h2 data-store-i18n="about_panel_title">فروشگاه سامی‌وتک؛ دسترسی دیجیتال، شفاف و ساده</h2>
+      <p data-store-i18n="about_panel_text">فروشگاه سامی‌وتک ویترین دیجیتال پلتفرم PRO PRO BOT است؛ همین‌جا می‌توانید موجودی واقعی سرویس‌ها را ببینید، کشور مورد نظر را انتخاب کنید و درخواست خود را در چند مرحله کوتاه ثبت کنید. این Mini App مستقیماً به سامانه متصل است و موجودی نمایش‌داده‌شده از کاتالوگ واقعی خوانده می‌شود.</p>
+    </div>
+    <div class="about-split">
+      <div class="about-mission">
+        <span class="ico">◎</span>
+        <strong data-store-i18n="about_mission_t">مأموریت ما</strong>
+        <p data-store-i18n="about_mission_p">فراهم کردن تجربه‌ای روشن و قابل اعتماد برای دیدن موجودی، انتخاب سرویس و پیگیری درخواست‌ها؛ بدون پیچیدگی اضافه و با اطلاعاتی که مستقیماً از سامانه می‌آید.</p>
+      </div>
+      <div class="about-mission">
+        <span class="ico">◈</span>
+        <strong data-store-i18n="about_vision_t">چشم‌انداز ما</strong>
+        <p data-store-i18n="about_vision_p">تبدیل شدن به فروشگاه دیجیتالی که کاربر با یک نگاه به موجودی اعتماد می‌کند؛ با رابطی سریع، چندزبانه و مناسب موبایل که در تلگرام بدون نصب اپ جداگانه کار می‌کند.</p>
+      </div>
+    </div>
+    <div class="section" style="margin-top:0">
+      <div class="section-head"><h2 data-store-i18n="about_values_t">ارزش‌های اصلی</h2></div>
+      <div class="values-grid">
+        <div class="value-card"><span class="ico">◉</span><strong data-store-i18n="about_v1_t">شفافیت</strong><p data-store-i18n="about_v1_p">موجودی واقعی نمایش داده می‌شود؛ چیزی پنهان یا ساختگی فهرست نمی‌شود.</p></div>
+        <div class="value-card"><span class="ico">✦</span><strong data-store-i18n="about_v2_t">سادگی</strong><p data-store-i18n="about_v2_p">انتخاب سرویس و کشور در چند مرحله کوتاه و روشن انجام می‌شود.</p></div>
+        <div class="value-card"><span class="ico">⌁</span><strong data-store-i18n="about_v3_t">کنترل کاربر</strong><p data-store-i18n="about_v3_p">جلسات، درخواست‌ها و وضعیت آن‌ها در فضای خصوصی خود کاربر دیده می‌شود.</p></div>
+        <div class="value-card"><span class="ico">▣</span><strong data-store-i18n="about_v4_t">حفظ حریم خصوصی</strong><p data-store-i18n="about_v4_p">شماره‌ها برای دیگران مخفی می‌مانند و کد OTP هرگز به اشتراک گذاشته نمی‌شود.</p></div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2 data-store-i18n="about_story_t">داستان برند</h2></div>
+      <div class="card" style="padding:17px">
+        <p data-store-i18n="about_story_p" style="font-size:12.5px;line-height:2.05;color:var(--ink-2);margin:0">سامی‌وتک از یک نیاز ساده شروع شد: دیدن موجودی و گرفتن شماره نباید به گفت‌وگوی طولانی در ربات نیاز داشته باشد. با همین نگاه، ویترین فروشگاه در دل تلگرام ساخته شد تا کاربر بدون خروج از محیط چت، موجودی را ببیند، انتخاب کند و درخواستش را ثبت کند. امروز همین مسیر با صفحات محصولات، دسته‌بندی‌ها و پشتیبانی کامل‌تر می‌شود؛ گام‌به‌گام و همراه با بازخورد کاربران.</p>
+      </div>
+    </div>
+    <div class="section">
+      <div class="store-final"><h3 data-store-i18n="about_cta_t">دوست دارید فروشگاه را ببینید؟</h3><p data-store-i18n="about_cta_p">محصولات را مرور کنید یا اگر سوالی دارید با پشتیبانی در تماس باشید.</p>
+        <div class="store-actions" style="justify-content:center">
+          <button class="btn" type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+          <button class="btn secondary" type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        </div>
+      </div>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ STORE · SUPPORT & CONTACT ============ -->
+  <section data-view="support" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" class="active" aria-current="page" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div class="store-crumb">
+      <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+      <span class="sep">/</span>
+      <span data-store-i18n="support_title">پشتیبانی و تماس با ما</span>
+    </div>
+    <header class="store-page-head">
+      <h1 data-store-i18n="support_title">پشتیبانی و تماس با ما</h1>
+      <p data-store-i18n="support_intro">سوالی درباره سفارش‌ها، جلسات یا ربات‌ها دارید؟ از راهنمای سریع استفاده کنید یا پیام بگذارید تا در اولین فرصت بررسی شود.</p>
+    </header>
+    <div class="support-grid">
+      <div class="support-card">
+        <h3 data-store-i18n="support_form_t">فرم تماس</h3>
+        <div class="demo-note" style="margin:0 0 14px"><span class="chip gold" data-store-i18n="demo_badge">نمونه</span><span data-store-i18n="support_form_demo">این فرم در نسخه فعلی «نمایشی» است؛ تا زمان اتصال به سیستم پیام‌رسانی، ارسال واقعی پیام انجام نمی‌شود و پیام موفقیت نمایش داده نمی‌شود.</span></div>
+        <form id="supportForm" novalidate>
+          <div class="field" id="supportFieldName">
+            <label for="supportName" data-store-i18n="support_name">نام</label>
+            <input class="input" id="supportName" autocomplete="name" data-store-i18n-ph="support_name_ph" placeholder="نام شما">
+            <span class="form-err" id="supportNameErr" role="alert"></span>
+          </div>
+          <div class="field" id="supportFieldEmail">
+            <label for="supportEmail" data-store-i18n="support_email">ایمیل (اختیاری)</label>
+            <input class="input" id="supportEmail" type="email" autocomplete="email" dir="ltr" placeholder="name@example.com">
+            <span class="form-err" id="supportEmailErr" role="alert"></span>
+          </div>
+          <div class="field" id="supportFieldSubject">
+            <label for="supportSubject" data-store-i18n="support_subject">موضوع</label>
+            <input class="input" id="supportSubject" data-store-i18n-ph="support_subject_ph" placeholder="موضوع پیام">
+            <span class="form-err" id="supportSubjectErr" role="alert"></span>
+          </div>
+          <div class="field" id="supportFieldMessage">
+            <label for="supportMessage" data-store-i18n="support_message">متن پیام</label>
+            <textarea class="input" id="supportMessage" data-store-i18n-ph="support_message_ph" placeholder="پیام خود را بنویسید…"></textarea>
+            <span class="form-err" id="supportMessageErr" role="alert"></span>
+          </div>
+          <button class="btn" type="submit" id="supportSend" data-store-i18n="support_send">ارسال پیام</button>
+          <div class="form-status" id="supportStatus" role="status"></div>
+        </form>
+      </div>
+      <div>
+        <div class="support-card">
+          <h3 data-store-i18n="support_contact_t">راه‌های ارتباط</h3>
+          <div class="support-contact" id="supportContact"></div>
+        </div>
+        <div class="support-card" style="margin-top:13px">
+          <h3 data-store-i18n="support_quick_t">راهنمای سریع</h3>
+          <div class="support-quick">
+            <button type="button" data-store-page="faq"><span class="ico">؟</span><span><strong data-store-i18n="support_q1">سوالات متداول</strong><small data-store-i18n="support_q1d">پاسخ پرسش‌های رایج فروشگاه</small></span></button>
+            <button type="button" data-store-tab="sessions"><span class="ico">⌁</span><span><strong data-store-i18n="support_q2">جلسات و OTP</strong><small data-store-i18n="support_q2d">وضعیت درخواست‌های شما</small></span></button>
+            <button type="button" data-store-tab="bots"><span class="ico">◈</span><span><strong data-store-i18n="support_q3">ربات‌های من</strong><small data-store-i18n="support_q3d">اتصال ربات و کانال شخصی</small></span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ STORE · FAQ ============ -->
+  <section data-view="faq" hidden>
+    <nav class="store-nav" aria-label="ناوبری فروشگاه">
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-links">
+        <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+        <button type="button" data-store-page="products" data-store-i18n="nav_products">محصولات</button>
+        <button type="button" data-store-page="categories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
+        <button type="button" data-store-page="about" data-store-i18n="nav_about">درباره ما</button>
+        <button type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        <button type="button" class="active" aria-current="page" data-store-page="faq" data-store-i18n="nav_faq">سوالات متداول</button>
+      </div>
+    </nav>
+    <div class="store-crumb">
+      <button type="button" data-store-page="inventory" data-store-i18n="nav_home">خانه</button>
+      <span class="sep">/</span>
+      <span data-store-i18n="faq_page_title">سوالات متداول</span>
+    </div>
+    <header class="store-page-head">
+      <h1 data-store-i18n="faq_page_title">سوالات متداول</h1>
+      <p data-store-i18n="faq_intro">پاسخ پرسش‌های رایج درباره سفارش‌ها، جلسات، ربات‌ها و حریم خصوصی؛ پاسخ‌ها فقط توضیح قابلیت‌های واقعی سامانه است.</p>
+    </header>
+    <div class="faq-group">
+      <div class="section-head"><h2 data-store-i18n="faq_g_orders">درخواست و شماره‌ها</h2></div>
+      <div class="card faq-page">
+        <details>
+          <summary><span data-store-i18n="faq_p_q1">چطور درخواست ثبت کنم؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a1">از صفحه محصولات یا فهرست سرویس‌های صفحه اصلی، سرویس و کشورِ دارای موجودی را انتخاب کنید و درخواست را تأیید کنید. شماره بلافاصله به جلسات شما اختصاص می‌یابد.</p>
+        </details>
+        <details>
+          <summary><span data-store-i18n="faq_p_q2">اگر موجودی موجود نبود چه کنم؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a2">کاتالوگ را بعداً تازه‌سازی کنید؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند و موجودی نمایش‌داده‌شده از سامانه واقعی می‌آید.</p>
+        </details>
+        <details>
+          <summary><span data-store-i18n="faq_p_q3">قیمت‌ها در فروشگاه چطور نمایش داده می‌شوند؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a3">برای سرویس‌های زنده، موجودی و کشورها نمایش داده می‌شود و اعتبار حساب (بای‌کوین) در نمای کلی دیده می‌شود؛ جزییات شرایط هر درخواست را می‌توانید از پشتیبانی بپرسید. قیمت‌های کارت‌های «نمونه» فقط برای نمایش طراحی‌اند.</p>
+        </details>
+      </div>
+    </div>
+    <div class="faq-group">
+      <div class="section-head"><h2 data-store-i18n="faq_g_sessions">جلسات و OTP</h2></div>
+      <div class="card faq-page">
+        <details>
+          <summary><span data-store-i18n="faq_p_q4">پیام OTP کجا نمایش داده می‌شود؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a4">پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات» نمایش داده می‌شود و تا آزادسازی شماره در اختیار شماست.</p>
+        </details>
+        <details>
+          <summary><span data-store-i18n="faq_p_q5">آیا اطلاعات من نزد دیگران دیده می‌شود؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a5">شماره‌ها در بخش سفارش‌های مالکِ ربات پوشانده می‌شوند و کد OTP هرگز به مالکان ربات نمایش داده نمی‌شود؛ این سیاست در کل پلتفرم اعمال می‌شود.</p>
+        </details>
+      </div>
+    </div>
+    <div class="faq-group">
+      <div class="section-head"><h2 data-store-i18n="faq_g_bots">ربات‌ها و کانال</h2></div>
+      <div class="card faq-page">
+        <details>
+          <summary><span data-store-i18n="faq_p_q6">چطور ربات و کانال خود را وصل کنم؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a6">از بخش «ربات‌های من»، توکن ربات را اضافه کنید و سپس کانالی را که ربات در آن مدیر است متصل بسازید تا اعلان‌های OTP دریافت شود.</p>
+        </details>
+        <details>
+          <summary><span data-store-i18n="faq_p_q7">منوهای ربات من قابل شخصی‌سازی است؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a7">بله؛ در بخش «ربات‌های من» می‌توانید متن خوش‌آمد، منوها و دکمه‌های ربات خود را به دو زبان ویرایش کنید و ترتیب آن‌ها را تغییر دهید.</p>
+        </details>
+      </div>
+    </div>
+    <div class="faq-group">
+      <div class="section-head"><h2 data-store-i18n="faq_g_privacy">حریم خصوصی و امنیت</h2></div>
+      <div class="card faq-page">
+        <details>
+          <summary><span data-store-i18n="faq_p_q8">توکن ربات من چگونه ذخیره می‌شود؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a8">توکن پیش از ذخیره‌سازی رمزگذاری می‌شود و پس از ثبت، دوباره نمایش داده نخواهد شد.</p>
+        </details>
+        <details>
+          <summary><span data-store-i18n="faq_p_q9">آیا این فروشگاه درگاه پرداخت دارد؟</span><span class="faq-caret" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+          <p data-store-i18n="faq_p_a9">در این نسخه از Mini App درگاه پرداخت مستقل وجود ندارد و اعتبار حساب (بای‌کوین) در بخش نمای کلی مدیریت می‌شود؛ برای موارد خاص با پشتیبانی تماس بگیرید.</p>
+        </details>
+      </div>
+    </div>
+    <div class="section">
+      <div class="store-final"><h3 data-store-i18n="faq_cta_t">پاسختان را پیدا نکردید؟</h3><p data-store-i18n="faq_cta_p">از صفحه پشتیبانی پیام بگذارید یا سوالتان را مستقیماً با ما در میان بگذارید.</p>
+        <div class="store-actions" style="justify-content:center">
+          <button class="btn" type="button" data-store-page="support" data-store-i18n="nav_support">پشتیبانی</button>
+        </div>
+      </div>
+    </div>
+    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+  </section>
+
+  <!-- ============ CUSTOMER BOTS ============ -->
+  <section data-view="bots" hidden>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 data-i18n="h_my_bots">Connect your Telegram bot</h2><button class="link-btn" id="botsRefresh" data-i18n="refresh">Refresh</button></div>
+      <div class="card" style="padding:15px">
+        <div class="field">
+          <label for="tenantBotToken" data-i18n="bot_token">BotFather token</label>
+          <input class="input" id="tenantBotToken" type="password" autocomplete="off" placeholder="Paste your BotFather token">
+        </div>
+        <button class="btn mint" id="connectTenantBot" data-i18n="connect_bot">Connect bot</button>
+        <div class="hint" style="margin-top:10px" data-i18n="bot_token_hint">The token is encrypted before storage and is never shown again.</div>
+      </div>
+      <div class="card" id="tenantBotList" style="margin-top:12px"><div class="skel-row"><div class="skel" style="width:55%"></div></div></div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2 data-i18n="h_otp_channel">OTP channel</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="tenantBotSelect" data-i18n="choose_bot">Choose your bot</label><select class="input" id="tenantBotSelect"></select></div>
+        <div class="field"><label for="tenantChannel" data-i18n="channel_id">Channel username or ID</label><input class="input" id="tenantChannel" placeholder="@your_channel or -100…"></div>
+        <button class="btn ghost" id="connectTenantChannel" data-i18n="connect_channel">Connect channel</button>
+        <div class="hint" style="margin-top:10px" data-i18n="channel_hint">Add your bot as a channel administrator and allow it to post before connecting.</div>
+      </div>
+    </div>
+    <div class="section" id="customerMenuEditor" hidden>
+      <div class="section-head"><h2>Complete customer menu editor</h2><span class="chip">Customer bot</span></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="tenantWelcomeText">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
+        <div class="row" style="justify-content:space-between;border:0;padding:0;background:none">
+          <div class="title">Menus and submenus</div>
+          <button class="btn ghost" id="tenantAddMenu" style="width:auto;padding:9px 12px">+ Add menu</button>
+        </div>
+        <div id="tenantMenuWorkspace"></div>
+        <button class="btn mint" id="saveTenantMenu">Save all menus and buttons</button>
+        <div class="hint" style="margin-top:8px">Edit menu titles, add or remove menus and buttons, change labels in English and Dari, enable/disable, reorder, and select safe actions. Callback/security actions stay controlled by the platform.</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-head"><h2 data-i18n="h_customer_orders">Recent customer orders</h2><span class="chip" id="tenantOrderCount">0</span></div>
+      <div class="card" id="tenantOrders"><div class="skel-row"><div class="skel" style="width:60%"></div></div></div>
+      <div class="hint" style="margin-top:8px" data-i18n="orders_privacy">Phone numbers are masked here. OTP messages and codes are never shown to bot owners.</div>
+    </div>
+
+  <section id="platformTenantControls" class="section" hidden>
+    <div class="section-head"><h2>Platform owner · Customer bot controls</h2><button class="link-btn" id="adminTenantBotsRefresh">Refresh</button></div>
+    <div class="card" id="adminTenantBots"><div class="empty">Loading customer bots…</div></div>
+    <div class="hint" style="margin-top:8px">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock. Revoked bots must be connected again by their owner.</div>
+  </section>
+  </section>
+
+  <!-- ============ SESSIONS ============ -->
+  <section data-view="sessions" hidden>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hSessions">Assigned numbers &amp; OTP</h2><button class="link-btn" id="sessionsRefresh">Refresh</button></div>
+      <div class="card" id="sessions"><div class="skel-row"><div class="skel" style="width:48%"></div><div class="skel" style="width:66%"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ============ PEOPLE ============ -->
+  <section data-view="people" hidden data-admin-only>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hPeople">User lookup</h2></div>
+      <div class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="input" id="userQuery" placeholder="Telegram ID or @username" autocomplete="off">
+      </div>
+      <button class="btn" id="findUser">Find user</button>
+      <div id="userResult" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section data-view="settings" hidden data-admin-only>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hRuntime">Runtime</h2></div>
+      <div class="card">
+        <div class="row">
+          <div class="grow"><div class="title" id="maintenanceTitle">Maintenance mode</div><div class="meta" id="maintenanceMeta">Users see a maintenance notice</div></div>
+          <span class="switch" id="settingMaintenance" role="switch" aria-checked="false" tabindex="0"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hBroadcast">Broadcast</h2></div>
+      <div class="card" style="padding:15px">
+        <div id="broadcastStatus" class="meta">—</div>
+        <div class="row" style="gap:8px;margin-top:12px;border:0;padding:0;background:none">
+          <button class="btn ghost" id="bcPause" style="padding:11px 14px">Pause</button>
+          <button class="btn mint" id="bcResume" style="padding:11px 14px">Resume</button>
+          <button class="btn ghost" id="bcDiscard" style="padding:11px 14px">Discard</button>
+        </div>
+        <div class="hint" style="margin-top:10px">Pausing stops after the current message and keeps the progress.</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hLinks">Links</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" placeholder="https://t.me/…"></div>
+        <div class="field"><label for="settingOfficial">Official channel URL</label><input class="input" id="settingOfficial" placeholder="https://t.me/…"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hMessages">OTP message</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field">
+          <label for="settingOtp">Template</label>
+          <textarea class="input" id="settingOtp" spellcheck="false"></textarea>
+        </div>
+        <div class="hint" dir="ltr">{service} · {country} · {number} · {code} · {time} · {message} · {language}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2 id="hButtons">Button customisation</h2></div>
+      <div class="card" style="padding:15px">
+        <div class="field">
+          <label for="settingButtons">JSON</label>
+          <textarea class="input" id="settingButtons" spellcheck="false" placeholder="{}"></textarea>
+        </div>
+        <div class="hint" dir="ltr">Per-key labels: {"menu_numbers": {"en": "Get number", "dr": "دریافت شماره"}}</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <button class="btn mint" id="saveSettings">Save changes</button>
+      <div class="hint" style="text-align:center;margin-top:12px" id="settingsStamp"></div>
+    </div>
+  </section>
+
+  <section data-view="buttons" hidden data-admin-only>
+    <div class="section" style="margin-top:6px">
+      <div class="section-head"><h2 id="hButtonsEditor">Buttons &amp; menus</h2>
+        <button class="link-btn" id="addMenu">+ Menu</button></div>
+      <div class="field"><label for="menuPicker">Menu</label>
+        <select class="input" id="menuPicker"></select></div>
+      <div class="card" style="padding:15px">
+        <div class="field"><label for="menuId">Menu id</label><input class="input mono" id="menuId"></div>
+        <div class="field"><label for="menuEn">Title (English)</label><input class="input" id="menuEn"></div>
+        <div class="field"><label for="menuDr">Title (Dari)</label><input class="input" id="menuDr"></div>
+        <div class="field"><label for="menuKind">Keyboard type</label>
+          <select class="input" id="menuKind"><option value="inline">Inline</option><option value="reply">Reply</option></select></div>
+        <div class="field"><label for="menuParent">Parent menu</label>
+          <select class="input" id="menuParent"></select></div>
+        <button class="btn ghost" id="deleteMenu" style="padding:11px 14px">Delete menu</button>
+      </div>
+      <div class="section-head" style="margin-top:18px"><h2>Buttons</h2>
+        <button class="link-btn" id="addButton">+ Button</button></div>
+      <div class="card" id="buttonList"></div>
+      <button class="btn mint" id="saveButtons" style="margin-top:14px">Save buttons</button>
+      <div class="hint" style="margin-top:8px" id="buttonsStamp"></div>
+    </div>
+  </section>
+
+  <div id="gate"></div>
+</div>
+
+<div id="toast"></div>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-tab="overview">
+    <svg viewBox="0 0 24 24"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>
+    <span data-i18n="tab_overview">Overview</span>
+  </button>
+  <button class="tab" data-tab="inventory">
+    <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+    <span data-i18n="tab_inventory">Inventory</span>
+  </button>
+  <button class="tab" data-tab="sessions">
+    <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>
+    <span data-i18n="tab_sessions">Sessions</span>
+  </button>
+  <button class="tab" data-tab="bots">
+    <svg viewBox="0 0 24 24"><path d="M12 3v3M8 7h8a4 4 0 0 1 4 4v7H4v-7a4 4 0 0 1 4-4z"/><path d="M9 12h.01M15 12h.01M9 15h6"/></svg>
+    <span data-i18n="tab_bots">My bots</span>
+  </button>
+  <button class="tab" data-tab="people" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.6 4-5.4 7-5.4S17.8 16.4 19 20"/></svg>
+    <span data-i18n="tab_people">People</span>
+  </button>
+  <button class="tab" data-tab="buttons" hidden>
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="5" rx="2"/><rect x="3" y="14" width="11" height="5" rx="2"/></svg>
+    <span data-i18n="tab_buttons">Buttons</span>
+  </button>
+  <button class="tab" data-tab="settings" hidden>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15.1 4.7a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.1a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    <span data-i18n="tab_settings">Settings</span>
+  </button>
+</nav>
+
+
+<script>
+(function () {
+  "use strict";
+
+  var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+  var initData = tg && tg.initData ? tg.initData : "";
+
+  var STR = {
+    en: {
+      tab_overview: "Overview", tab_inventory: "Inventory", tab_sessions: "Sessions", tab_bots: "My bots",
+      tab_people: "People", tab_settings: "Settings", tab_buttons: "Buttons",
+      h_my_bots: "Connect your Telegram bot", bot_token: "BotFather token", connect_bot: "Connect bot",
+      bot_token_hint: "The token is encrypted before storage and is never shown again.",
+      h_otp_channel: "OTP channel", choose_bot: "Choose your bot", channel_id: "Channel username or ID",
+      connect_channel: "Connect channel", channel_hint: "Add your bot as a channel administrator and allow it to post before connecting.",
+      h_customer_orders: "Recent customer orders", orders_privacy: "Phone numbers are masked here. OTP messages and codes are never shown to bot owners.",
+      no_bots: "No customer bots connected yet.", no_orders: "No customer orders yet.",
+      h_buttons_editor: "Buttons & menus",
+      available: "Available inventory", services_online: "{n} services online",
+      pending: "{n} awaiting review", pending_review: "Pending review", users: "Users",
+      active: "Active", banned: "Banned", available_numbers: "Available numbers",
+      h_services: "Services", h_stock: "Stock by service", h_catalog: "Catalog",
+      h_add: "Add number", h_new_service: "New service", h_sessions: "Assigned numbers & OTP",
+      h_people: "User lookup", h_runtime: "Runtime", h_links: "Links",
+      h_messages: "OTP message", h_buttons: "Button customisation",
+      service: "Service", country: "Country", number: "Number",
+      activate: "Activate service", activate_meta: "Enable it for users immediately",
+      add: "Add to inventory", create: "Create service",
+      new_service_hint: "New services start disabled. Turn one on from the overview.",
+      save: "Save changes", maintenance: "Maintenance mode",
+      maintenance_meta: "Users see a maintenance notice",
+      support: "Support URL", official: "Official channel URL", template: "Template",
+      search: "Search service or country", search_user: "Telegram ID or @username",
+      find: "Find user", refresh: "Refresh", provider: "Provider sync",
+      on: "On", off: "Off", empty: "Nothing here yet.",
+      no_services: "No services are enabled. Add a service and switch it on.",
+      no_sessions: "No numbers are assigned to you yet.",
+      no_stock: "No reserved stock for this service.",
+      otp_waiting: "Waiting for OTP", copied: "Copied", copy: "Copy",
+      saved: "Saved", loading: "Loading…", failed: "Something went wrong",
+      banned_chip: "Banned", give_points: "Adjust Buy Coin", apply: "Apply",
+      delta_ph: "e.g. 100 or -50", user_not_found: "User not found",
+      restricted: "Restricted area",
+      restricted_body: "This console is only available to the bot owner and administrators.",
+      open_bot: "Open the bot", join: "Join channel",
+      session_expired: "Reopening from Telegram usually fixes this.",
+      service_created: "Service created", number_added: "Number added",
+      sync_done: "Provider sync finished", delta_applied: "Buy Coin updated",
+      balance: "Buy Coin", invites: "Invites", joined: "Joined",
+      stock_count: "{n} numbers", countries: "{n} countries",
+      get_number: "Get number", releasing: "Release number", released: "Number released",
+      confirm_get: "Assign a number for {service} · {country}?",
+      no_numbers_now: "No numbers are available for this selection right now.",
+      h_broadcast: "Broadcast", bc_none: "No broadcast is running.",
+      bc_running: "Running", bc_paused: "Paused", bc_remaining: "{n} left",
+      bc_pause: "Pause", bc_resume: "Resume", bc_discard: "Discard",
+      bc_paused_note: "Pausing stops after the current message and keeps the progress.",
+      pick_country: "Tap a country to get a number"
+    },
+    dr: {
+      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌های من",
+      tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
+      h_my_bots: "اتصال ربات تلگرام شما", bot_token: "توکن BotFather", connect_bot: "اتصال ربات",
+      bot_token_hint: "توکن پیش از ذخیره رمزگذاری می‌شود و دوباره نمایش داده نخواهد شد.",
+      h_otp_channel: "کانال دریافت اعلان OTP", choose_bot: "ربات خود را انتخاب کنید", channel_id: "نام کاربری یا شناسه کانال",
+      connect_channel: "اتصال کانال", channel_hint: "پیش از اتصال، ربات را مدیر کانال بسازید و اجازه ارسال پیام بدهید.",
+      h_customer_orders: "سفارش‌های اخیر مشتریان", orders_privacy: "شماره‌ها در این بخش مخفی هستند. پیام و کد OTP برای مالک ربات نمایش داده نمی‌شود.",
+      no_bots: "هنوز هیچ ربات مشتری متصل نشده است.", no_orders: "هنوز سفارشی ثبت نشده است.",
+      h_buttons_editor: "دکمه‌ها و منوها",
+      available: "موجودی قابل عرضه", services_online: "{n} سرویس فعال",
+      pending: "{n} در انتظار بررسی", pending_review: "در انتظار بررسی", users: "کاربران",
+      active: "فعال", banned: "مسدود", available_numbers: "شماره‌های موجود",
+      h_services: "سرویس‌ها", h_stock: "موجودی هر سرویس", h_catalog: "فهرست سرویس‌ها",
+      h_add: "افزودن شماره", h_new_service: "سرویس جدید", h_sessions: "شماره‌های اختصاص‌یافته و OTP",
+      h_people: "جستجوی کاربر", h_runtime: "وضعیت اجرا", h_links: "لینک‌ها",
+      h_messages: "پیام OTP", h_buttons: "شخصی‌سازی دکمه‌ها",
+      service: "سرویس", country: "کشور", number: "شماره",
+      activate: "فعال‌سازی سرویس", activate_meta: "بی‌درنگ برای کاربران فعال شود",
+      add: "افزودن به موجودی", create: "ساخت سرویس",
+      new_service_hint: "سرویس جدید غیرفعال ساخته می‌شود؛ از نمای کلی فعالش کنید.",
+      save: "ذخیره تغییرات", maintenance: "حالت تعمیر",
+      maintenance_meta: "کاربران پیام تعمیر می‌بینند",
+      support: "لینک پشتیبانی", official: "لینک کانال رسمی", template: "قالب",
+      search: "جستجوی سرویس یا کشور", search_user: "آی‌دی تلگرام یا @نام‌کاربری",
+      find: "جستجو", refresh: "بروزرسانی", provider: "همگام‌سازی ارائه‌دهنده",
+      on: "روشن", off: "خاموش", empty: "هنوز چیزی نیست.",
+      no_services: "هیچ سرویسی فعال نیست. یک سرویس بسازید و روشنش کنید.",
+      no_sessions: "هنوز شماره‌ای به شما اختصاص نیافته است.",
+      no_stock: "برای این سرویس موجودی رزرو نشده است.",
+      otp_waiting: "در انتظار OTP", copied: "کپی شد", copy: "کپی",
+      saved: "ذخیره شد", loading: "در حال بارگذاری…", failed: "خطایی رخ داد",
+      banned_chip: "مسدود", give_points: "تغییر بای‌کوین", apply: "اعمال",
+      delta_ph: "مثلاً 100 یا ۵0-", user_not_found: "کاربر پیدا نشد",
+      restricted: "بخش محدود",
+      restricted_body: "این کنسول فقط برای مالک ربات و مدیران در دسترس است.",
+      open_bot: "باز کردن ربات", join: "عضویت در کانال",
+      session_expired: "باز کردن از داخل تلگرام معمولاً این را حل می‌کند.",
+      service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
+      sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین بروزرسانی شد",
+      balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
+      stock_count: "{n} شماره", countries: "{n} کشور",
+      get_number: "دریافت شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
+      confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
+      no_numbers_now: "برای این انتخاب در حال حاضر شماره‌ای موجود نیست.",
+      h_broadcast: "ارسال همگانی", bc_none: "هیچ ارسال همگانی در حال اجرا نیست.",
+      bc_running: "در حال اجرا", bc_paused: "متوقف", bc_remaining: "{n} باقی‌مانده",
+      bc_pause: "توقف", bc_resume: "ادامه", bc_discard: "حذف",
+      bc_paused_note: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
+      pick_country: "برای دریافت شماره روی یک کشور بزنید"
+    }
+  };
