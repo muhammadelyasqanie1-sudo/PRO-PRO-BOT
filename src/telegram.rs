@@ -40,12 +40,9 @@ impl Ctx {
         // When a screen has no action-specific keyboard, provide a consistent
         // inline route back to the main menu instead of leaving stale buttons.
         if self.callback_id.is_some() {
+            let lang = self.app.lang_of(self.user_id);
             let fallback = json!({"inline_keyboard": [[{
-                "text": if self.app.lang_of(self.user_id).as_deref() == Some("dr") {
-                    "🏠 منوی اصلی"
-                } else {
-                    "🏠 Main menu"
-                },
+                "text": t(lang.as_deref(), "menu_wallet_back"),
                 "callback_data": "bm:open:main"
             }]]});
             let keyboard = markup.or(Some(&fallback));

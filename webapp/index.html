@@ -554,7 +554,7 @@ body{font-family:var(--font);background:
     </div>
     <section class="store-hero" aria-labelledby="storeHeroTitle">
       <div>
-        <div class="store-eyebrow">SAMIOTECH STORE · DIGITAL ACCESS</div>
+        <div class="store-eyebrow" data-i18n="store_eyebrow">SAMIOTECH STORE · DIGITAL ACCESS</div>
         <h1 id="storeHeroTitle" data-store-i18n="hero_title">دنیای دیجیتال، یک قدم نزدیک‌تر</h1>
         <p data-store-i18n="hero_desc">موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.</p>
         <div class="store-actions">
@@ -564,8 +564,8 @@ body{font-family:var(--font);background:
       </div>
       <div class="hero-visual" aria-hidden="true">
         <div class="orbit"></div>
-        <div class="device-card"><div class="device-icon">⌘</div><strong>Digital Hub</strong><small>One place · Smart access</small></div>
-        <span class="float-chip one">✦ انتخاب هوشمند</span><span class="float-chip two">● اتصال تلگرام</span>
+        <div class="device-card"><div class="device-icon">⌘</div><strong data-i18n="store_device_title">Digital Hub</strong><small data-i18n="store_device_sub">One place · Smart access</small></div>
+        <span class="float-chip one" data-i18n="store_chip1">✦ Smart selection</span><span class="float-chip two" data-i18n="store_chip2">● Telegram connection</span>
       </div>
     </section>
     <div class="section" id="storeCategories">
@@ -590,7 +590,7 @@ body{font-family:var(--font);background:
       <div class="section-head"><h2 data-store-i18n="bot_section_title">خرید و مدیریت آسان با ربات تلگرام</h2><span class="chip mint" data-store-i18n="integrated">یکپارچه</span></div>
       <div class="store-bot">
         <div><h3 data-store-i18n="bot_title">خرید راحت‌تر با ربات سامی‌وتک</h3><p data-store-i18n="bot_desc">ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn" style="max-width:210px" type="button" data-store-tab="bots" data-store-i18n="open_bots">ورود به بخش ربات‌ها</button></div>
-        <div class="bot-device" aria-hidden="true"><span class="bubble">خوش آمدید 👋</span><span class="bubble alt">ربات متصل شد ✓</span><span class="bubble">مدیریت سفارش‌ها</span></div>
+        <div class="bot-device" aria-hidden="true"><span class="bubble" data-i18n="store_bot_b1">Welcome 👋</span><span class="bubble alt" data-i18n="store_bot_b2">Bot connected ✓</span><span class="bubble" data-i18n="store_bot_b3">Manage orders</span></div>
       </div>
     </div>
     <div class="section">
@@ -623,7 +623,7 @@ body{font-family:var(--font);background:
     <div class="section">
       <div class="store-final"><h3 data-store-i18n="final_title">آماده‌ای شروع کنیم؟</h3><p data-store-i18n="final_desc">سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn" style="max-width:210px" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button></div>
     </div>
-    <footer class="store-footer"><span><strong>Samiotech Store</strong> · فروشگاه سامی‌وتک</span><span>PRO PRO BOT · Telegram</span></footer>
+    <footer class="store-footer"><span><strong data-i18n="store_footer">Samiotech Store</strong></span><span>PRO PRO BOT · Telegram</span></footer>
 
     <div class="section" data-admin-only>
       <div class="section-head"><h2 id="hAddNumber">Add number</h2></div>
@@ -674,16 +674,16 @@ body{font-family:var(--font);background:
       </div>
     </div>
     <div class="section" id="customerMenuEditor" hidden>
-      <div class="section-head"><h2>Complete customer menu editor</h2><span class="chip">Customer bot</span></div>
+      <div class="section-head"><h2 data-i18n="customer_menu">Complete customer menu editor</h2><span class="chip" data-i18n="customer_menu_chip">Customer bot</span></div>
       <div class="card" style="padding:15px">
-        <div class="field"><label for="tenantWelcomeText">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
+        <div class="field"><label for="tenantWelcomeText" data-i18n="welcome_message">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
         <div class="row" style="justify-content:space-between;border:0;padding:0;background:none">
-          <div class="title">Menus and submenus</div>
-          <button class="btn ghost" id="tenantAddMenu" style="width:auto;padding:9px 12px">+ Add menu</button>
+          <div class="title" data-i18n="menus_submenus">Menus and submenus</div>
+          <button class="btn ghost" id="tenantAddMenu" style="width:auto;padding:9px 12px" data-i18n="add_menu">+ Add menu</button>
         </div>
         <div id="tenantMenuWorkspace"></div>
-        <button class="btn mint" id="saveTenantMenu">Save all menus and buttons</button>
-        <div class="hint" style="margin-top:8px">Edit menu titles, add or remove menus and buttons, change labels in English and Dari, enable/disable, reorder, and select safe actions. Callback/security actions stay controlled by the platform.</div>
+        <button class="btn mint" id="saveTenantMenu" data-i18n="save_menus">Save all menus and buttons</button>
+        <div class="hint" style="margin-top:8px" data-i18n="customer_menu_hint">Edit menu titles, add or remove menus and buttons, change labels in English, Dari and Persian, enable/disable, reorder, and select safe actions.</div>
       </div>
     </div>
     <div class="section">
@@ -693,9 +693,9 @@ body{font-family:var(--font);background:
     </div>
 
   <section id="platformTenantControls" class="section" hidden>
-    <div class="section-head"><h2>Platform owner · Customer bot controls</h2><button class="link-btn" id="adminTenantBotsRefresh">Refresh</button></div>
-    <div class="card" id="adminTenantBots"><div class="empty">Loading customer bots…</div></div>
-    <div class="hint" style="margin-top:8px">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock. Revoked bots must be connected again by their owner.</div>
+    <div class="section-head"><h2 data-i18n="platform_controls">Platform owner · Customer bot controls</h2><button class="link-btn" id="adminTenantBotsRefresh" data-i18n="refresh">Refresh</button></div>
+    <div class="card" id="adminTenantBots"><div class="empty" data-i18n="loading_bots">Loading customer bots…</div></div>
+    <div class="hint" style="margin-top:8px" data-i18n="platform_controls_hint">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock.</div>
   </section>
   </section>
 
@@ -741,7 +741,7 @@ body{font-family:var(--font);background:
           <button class="btn mint" id="bcResume" style="padding:11px 14px">Resume</button>
           <button class="btn ghost" id="bcDiscard" style="padding:11px 14px">Discard</button>
         </div>
-        <div class="hint" style="margin-top:10px">Pausing stops after the current message and keeps the progress.</div>
+        <div class="hint" style="margin-top:10px" data-i18n="pause_hint">Pausing stops after the current message and keeps the progress.</div>
       </div>
     </div>
 
@@ -783,24 +783,25 @@ body{font-family:var(--font);background:
 
   <section data-view="buttons" hidden data-admin-only>
     <div class="section" style="margin-top:6px">
-      <div class="section-head"><h2 id="hButtonsEditor">Buttons &amp; menus</h2>
-        <button class="link-btn" id="addMenu">+ Menu</button></div>
-      <div class="field"><label for="menuPicker">Menu</label>
+      <div class="section-head"><h2 id="hButtonsEditor" data-i18n="h_buttons_editor">Buttons &amp; menus</h2>
+        <button class="link-btn" id="addMenu" data-i18n="add_menu">+ Menu</button></div>
+      <div class="field"><label for="menuPicker" data-i18n="menus_submenus">Menu</label>
         <select class="input" id="menuPicker"></select></div>
       <div class="card" style="padding:15px">
-        <div class="field"><label for="menuId">Menu id</label><input class="input mono" id="menuId"></div>
-        <div class="field"><label for="menuEn">Title (English)</label><input class="input" id="menuEn"></div>
-        <div class="field"><label for="menuDr">Title (Dari)</label><input class="input" id="menuDr"></div>
-        <div class="field"><label for="menuKind">Keyboard type</label>
-          <select class="input" id="menuKind"><option value="inline">Inline</option><option value="reply">Reply</option></select></div>
-        <div class="field"><label for="menuParent">Parent menu</label>
+        <div class="field"><label for="menuId" data-i18n="menu_id">Menu id</label><input class="input mono" id="menuId"></div>
+        <div class="field"><label for="menuEn" data-i18n="title_en">Title (English)</label><input class="input" id="menuEn"></div>
+        <div class="field"><label for="menuDr" data-i18n="title_dr">Title (Dari)</label><input class="input" id="menuDr"></div>
+        <div class="field"><label for="menuFa" data-i18n="title_fa">Title (Persian)</label><input class="input" id="menuFa"></div>
+        <div class="field"><label for="menuKind" data-i18n="keyboard_type">Keyboard type</label>
+          <select class="input" id="menuKind"><option value="inline" data-i18n="inline_word">Inline</option><option value="reply" data-i18n="reply_word">Reply</option></select></div>
+        <div class="field"><label for="menuParent" data-i18n="parent_menu">Parent menu</label>
           <select class="input" id="menuParent"></select></div>
-        <button class="btn ghost" id="deleteMenu" style="padding:11px 14px">Delete menu</button>
+        <button class="btn ghost" id="deleteMenu" style="padding:11px 14px" data-i18n="delete_menu">Delete menu</button>
       </div>
-      <div class="section-head" style="margin-top:18px"><h2>Buttons</h2>
-        <button class="link-btn" id="addButton">+ Button</button></div>
+      <div class="section-head" style="margin-top:18px"><h2 data-i18n="buttons_title">Buttons</h2>
+        <button class="link-btn" id="addButton" data-i18n="add_button">+ Button</button></div>
       <div class="card" id="buttonList"></div>
-      <button class="btn mint" id="saveButtons" style="margin-top:14px">Save buttons</button>
+      <button class="btn mint" id="saveButtons" style="margin-top:14px" data-i18n="save_buttons">Save buttons</button>
       <div class="hint" style="margin-top:8px" id="buttonsStamp"></div>
     </div>
   </section>
@@ -892,16 +893,103 @@ body{font-family:var(--font);background:
       sync_done: "Provider sync finished", delta_applied: "Buy Coin updated",
       balance: "Buy Coin", invites: "Invites", joined: "Joined",
       stock_count: "{n} numbers", countries: "{n} countries",
-      get_number: "Get number", releasing: "Release number", released: "Number released",
+      get_number: "Get number", release: "Release number", releasing: "Release number", released: "Number released",
       confirm_get: "Assign a number for {service} · {country}?",
       no_numbers_now: "No numbers are available for this selection right now.",
       h_broadcast: "Broadcast", bc_none: "No broadcast is running.",
       bc_running: "Running", bc_paused: "Paused", bc_remaining: "{n} left",
       bc_pause: "Pause", bc_resume: "Resume", bc_discard: "Discard",
       bc_paused_note: "Pausing stops after the current message and keeps the progress.",
-      pick_country: "Tap a country to get a number"
+      pick_country: "Tap a country to get a number",
+      language: "Language", pause_hint: "Pausing stops after the current message and keeps the progress.",
+      customer_menu: "Complete customer menu editor", customer_menu_chip: "Customer bot",
+      welcome_message: "Welcome message", menus_submenus: "Menus and submenus", add_menu: "+ Add menu",
+      save_menus: "Save all menus and buttons",
+      customer_menu_hint: "Edit menu titles, add or remove menus and buttons, change labels in English, Dari and Persian, enable or disable, reorder, and select safe actions.",
+      platform_controls: "Platform owner · Customer bot controls", loading_bots: "Loading customer bots…",
+      platform_controls_hint: "Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock.",
+      store_eyebrow: "SAMIOTECH STORE · DIGITAL ACCESS", store_device_title: "Digital Hub", store_device_sub: "One place · Smart access",
+      store_chip1: "✦ Smart selection", store_chip2: "● Telegram connection",
+      store_bot_b1: "Welcome 👋", store_bot_b2: "Bot connected ✓", store_bot_b3: "Manage orders",
+      store_footer: "Samiotech Store",
+      owner_word: "Owner", status_word: "Status", user_word: "User", no_channel: "No OTP channel",
+      enable: "Enable", disable: "Disable", revoke: "Revoke", no_tenant_bots: "No customer bots connected.",
+      new_menu: "New menu", new_button: "New button", save_buttons: "Save buttons", add_button: "+ Button",
+      buttons_title: "Buttons", menu_id: "Menu id", title_en: "Title (English)", title_dr: "Title (Dari)",
+      title_fa: "Title (Persian)", keyboard_type: "Keyboard type", inline_word: "Inline", reply_word: "Reply",
+      parent_menu: "Parent menu", none_top: "- none (top level) -", delete_menu: "Delete menu",
+      add_buttons_then_save: "Add buttons, then save"
     },
     dr: {
+      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌های من",
+      tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
+      h_my_bots: "اتصال ربات تلگرام شما", bot_token: "توکن BotFather", connect_bot: "اتصال ربات",
+      bot_token_hint: "توکن پیش از ثبت رمزگذاری می‌شود و دوباره نمایش داده نمی‌شود.",
+      h_otp_channel: "کانال دریافت اعلان OTP", choose_bot: "ربات خود را انتخاب کنید", channel_id: "نام کاربری یا شناسهٔ کانال",
+      connect_channel: "اتصال کانال", channel_hint: "پیش از اتصال، ربات را مدیر کانال بسازید و اجازهٔ ارسال پیام بدهید.",
+      h_customer_orders: "سفارش‌های اخیر مشتریان", orders_privacy: "شماره‌ها در این بخش مخفی هستند. پیام و کد OTP برای مالک ربات نمایش داده نمی‌شود.",
+      no_bots: "هنوز هیچ ربات مشتری وصل نشده است.", no_orders: "هنوز هیچ سفارشی ثبت نشده است.",
+      h_buttons_editor: "دکمه‌ها و منوها",
+      available: "موجودی قابل دسترس", services_online: "{n} سرویس فعال",
+      pending: "{n} در انتظار بررسی", pending_review: "در انتظار بررسی", users: "کاربران",
+      active: "فعال", banned: "مسدود", available_numbers: "شماره‌های موجود",
+      h_services: "سرویس‌ها", h_stock: "موجودی هر سرویس", h_catalog: "فهرست سرویس‌ها",
+      h_add: "افزودن شماره", h_new_service: "سرویس جدید", h_sessions: "شماره‌های اختصاص‌یافته و OTP",
+      h_people: "جستجوی کاربر", h_runtime: "وضعیت اجرا", h_links: "لینک‌ها",
+      h_messages: "پیام OTP", h_buttons: "شخصی‌سازی دکمه‌ها",
+      service: "سرویس", country: "کشور", number: "شماره",
+      activate: "فعال‌سازی سرویس", activate_meta: "بی‌درنگ برای کاربران فعال شود",
+      add: "افزودن به موجودی", create: "ساخت سرویس",
+      new_service_hint: "سرویس جدید غیرفعال ساخته می‌شود؛ از نمای کلی فعالش کنید.",
+      save: "ثبت تغییرات", maintenance: "حالت تعمیر",
+      maintenance_meta: "کاربران پیام تعمیر می‌بینند",
+      support: "لینک پشتیبانی", official: "لینک کانال رسمی", template: "قالب",
+      search: "جستجوی سرویس یا کشور", search_user: "آی‌دی تلگرام یا @نام‌کاربری",
+      find: "جستجو", refresh: "تازه‌سازی", provider: "همگام‌سازی ارائه‌دهنده",
+      on: "روشن", off: "خاموش", empty: "هنوز چیزی نیست.",
+      no_services: "هیچ سرویسی فعال نیست. یک سرویس بسازید و روشنش کنید.",
+      no_sessions: "هنوز شماره‌ای به شما اختصاص نیافته است.",
+      no_stock: "برای این سرویس موجودی رزرو نشده است.",
+      otp_waiting: "در انتظار کد تأیید", copied: "کاپی شد", copy: "کاپی",
+      saved: "ثبت شد", loading: "در حال بارگذاری…", failed: "خطایی رخ داد",
+      banned_chip: "مسدود", give_points: "تغییر بای‌کوین", apply: "اعمال",
+      delta_ph: "مثلاً 100 یا 50-", user_not_found: "کاربر پیدا نشد",
+      restricted: "بخش محدود",
+      restricted_body: "این کنسول فقط برای مالک ربات و مدیران در دسترس است.",
+      open_bot: "باز کردن ربات", join: "عضویت در کانال",
+      session_expired: "باز کردن از داخل تلگرام معمولاً این را حل می‌کند.",
+      service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
+      sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین تازه شد",
+      balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
+      stock_count: "{n} شماره", countries: "{n} کشور",
+      get_number: "دریافت شماره", release: "آزادسازی شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
+      confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
+      no_numbers_now: "برای این انتخاب فعلاً شماره‌ای موجود نیست.",
+      h_broadcast: "ارسال همگانی", bc_none: "هیچ ارسال همگانی در حال اجرا نیست.",
+      bc_running: "در حال اجرا", bc_paused: "متوقف", bc_remaining: "{n} باقی‌مانده",
+      bc_pause: "توقف", bc_resume: "ادامه", bc_discard: "حذف",
+      bc_paused_note: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
+      pick_country: "برای دریافت شماره روی یک کشور بزنید",
+      language: "زبان", pause_hint: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
+      customer_menu: "ویرایشگر کامل منوی مشتری", customer_menu_chip: "ربات مشتری",
+      welcome_message: "پیام خوش‌آمدید", menus_submenus: "منوها و زیرمنوها", add_menu: "+ افزودن منو",
+      save_menus: "ثبت همهٔ منوها و دکمه‌ها",
+      customer_menu_hint: "عنوان منوها را تغییر دهید، منو و دکمه اضافه یا حذف کنید، برچسب‌ها را به دری، فارسی و انگلیسی بنویسید، فعال/غیرفعال کنید، ترتیب را عوض کنید و کارهای مصون را انتخاب کنید.",
+      platform_controls: "مالک پلتفرم · کنترل ربات‌های مشتری", loading_bots: "در حال بارگذاری ربات‌های مشتری…",
+      platform_controls_hint: "غیرفعال‌سازی فعالیت ربات را متوقف می‌کند. لغو کامل توکن ذخیره‌شده را پاک می‌کند، سفارش‌های فعال را ملغی و شماره‌ها را به موجودی مشترک برمی‌گرداند.",
+      store_eyebrow: "SAMIOTECH STORE · DIGITAL ACCESS", store_device_title: "مرکز دیجیتال", store_device_sub: "یک جا · دسترسی هوشمند",
+      store_chip1: "✦ انتخاب هوشمند", store_chip2: "● اتصال تلگرام",
+      store_bot_b1: "خوش آمدید 👋", store_bot_b2: "ربات وصل شد ✓", store_bot_b3: "مدیریت سفارش‌ها",
+      store_footer: "فروشگاه سامی‌وتک",
+      owner_word: "مالک", status_word: "وضعیت", user_word: "کاربر", no_channel: "بدون کانال OTP",
+      enable: "فعال‌سازی", disable: "غیرفعال‌سازی", revoke: "لغو کامل", no_tenant_bots: "هیچ ربات مشتری وصل نشده است.",
+      new_menu: "منوی جدید", new_button: "دکمهٔ جدید", save_buttons: "ثبت دکمه‌ها", add_button: "+ دکمه",
+      buttons_title: "دکمه‌ها", menu_id: "آی‌دی منو", title_en: "عنوان (انگلیسی)", title_dr: "عنوان (دری)",
+      title_fa: "عنوان (فارسی)", keyboard_type: "نوع کیبورد", inline_word: "درون‌خطی", reply_word: "پاسخ",
+      parent_menu: "منوی پدر", none_top: "- هیچ (سطح اول) -", delete_menu: "حذف منو",
+      add_buttons_then_save: "دکمه اضافه کنید، سپس ثبت کنید"
+    },
+    fa: {
       tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌های من",
       tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
       h_my_bots: "اتصال ربات تلگرام شما", bot_token: "توکن BotFather", connect_bot: "اتصال ربات",
@@ -926,34 +1014,51 @@ body{font-family:var(--font);background:
       maintenance_meta: "کاربران پیام تعمیر می‌بینند",
       support: "لینک پشتیبانی", official: "لینک کانال رسمی", template: "قالب",
       search: "جستجوی سرویس یا کشور", search_user: "آی‌دی تلگرام یا @نام‌کاربری",
-      find: "جستجو", refresh: "بروزرسانی", provider: "همگام‌سازی ارائه‌دهنده",
+      find: "جستجو", refresh: "به‌روزرسانی", provider: "همگام‌سازی ارائه‌دهنده",
       on: "روشن", off: "خاموش", empty: "هنوز چیزی نیست.",
       no_services: "هیچ سرویسی فعال نیست. یک سرویس بسازید و روشنش کنید.",
       no_sessions: "هنوز شماره‌ای به شما اختصاص نیافته است.",
       no_stock: "برای این سرویس موجودی رزرو نشده است.",
-      otp_waiting: "در انتظار OTP", copied: "کپی شد", copy: "کپی",
+      otp_waiting: "در انتظار کد تأیید", copied: "کپی شد", copy: "کپی",
       saved: "ذخیره شد", loading: "در حال بارگذاری…", failed: "خطایی رخ داد",
       banned_chip: "مسدود", give_points: "تغییر بای‌کوین", apply: "اعمال",
-      delta_ph: "مثلاً 100 یا ۵0-", user_not_found: "کاربر پیدا نشد",
+      delta_ph: "مثلاً 100 یا 50-", user_not_found: "کاربر پیدا نشد",
       restricted: "بخش محدود",
       restricted_body: "این کنسول فقط برای مالک ربات و مدیران در دسترس است.",
       open_bot: "باز کردن ربات", join: "عضویت در کانال",
       session_expired: "باز کردن از داخل تلگرام معمولاً این را حل می‌کند.",
       service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
-      sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین بروزرسانی شد",
+      sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین به‌روزرسانی شد",
       balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
       stock_count: "{n} شماره", countries: "{n} کشور",
-      get_number: "دریافت شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
+      get_number: "دریافت شماره", release: "آزادسازی شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
       confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
       no_numbers_now: "برای این انتخاب در حال حاضر شماره‌ای موجود نیست.",
       h_broadcast: "ارسال همگانی", bc_none: "هیچ ارسال همگانی در حال اجرا نیست.",
       bc_running: "در حال اجرا", bc_paused: "متوقف", bc_remaining: "{n} باقی‌مانده",
       bc_pause: "توقف", bc_resume: "ادامه", bc_discard: "حذف",
       bc_paused_note: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
-      pick_country: "برای دریافت شماره روی یک کشور بزنید"
+      pick_country: "برای دریافت شماره روی یک کشور بزنید",
+      language: "زبان", pause_hint: "توقف پس از پیام جاری اعمال می‌شود و پیشرفت حفظ می‌گردد.",
+      customer_menu: "ویرایشگر کامل منوی مشتری", customer_menu_chip: "ربات مشتری",
+      welcome_message: "پیام خوش‌آمدگویی", menus_submenus: "منوها و زیرمنوها", add_menu: "+ افزودن منو",
+      save_menus: "ذخیره همه منوها و دکمه‌ها",
+      customer_menu_hint: "عنوان منوها را تغییر دهید، منو و دکمه اضافه یا حذف کنید، برچسب‌ها را به انگلیسی، دری و فارسی بنویسید، فعال یا غیرفعال کنید، ترتیب را تغییر دهید و کارهای امن را انتخاب کنید.",
+      platform_controls: "مالک پلتفرم · کنترل ربات‌های مشتری", loading_bots: "در حال بارگذاری ربات‌های مشتری…",
+      platform_controls_hint: "غیرفعال‌سازی فعالیت ربات را متوقف می‌کند. لغو کامل توکن ذخیره‌شده را پاک می‌کند، سفارش‌های فعال را لغو می‌کند و شماره‌ها را به موجودی مشترک برمی‌گرداند.",
+      store_eyebrow: "SAMIOTECH STORE · DIGITAL ACCESS", store_device_title: "مرکز دیجیتال", store_device_sub: "یک نقطه · دسترسی هوشمند",
+      store_chip1: "✦ انتخاب هوشمند", store_chip2: "● اتصال تلگرام",
+      store_bot_b1: "خوش آمدید 👋", store_bot_b2: "ربات متصل شد ✓", store_bot_b3: "مدیریت سفارش‌ها",
+      store_footer: "فروشگاه سامی‌وتک",
+      owner_word: "مالک", status_word: "وضعیت", user_word: "کاربر", no_channel: "بدون کانال OTP",
+      enable: "فعال‌سازی", disable: "غیرفعال‌سازی", revoke: "لغو کامل", no_tenant_bots: "هیچ ربات مشتری متصل نشده است.",
+      new_menu: "منوی جدید", new_button: "دکمه جدید", save_buttons: "ذخیره دکمه‌ها", add_button: "+ دکمه",
+      buttons_title: "دکمه‌ها", menu_id: "شناسه منو", title_en: "عنوان (انگلیسی)", title_dr: "عنوان (دری)",
+      title_fa: "عنوان (فارسی)", keyboard_type: "نوع کیبورد", inline_word: "درون‌خطی", reply_word: "پاسخ",
+      parent_menu: "منوی والد", none_top: "- هیچ (سطح اول) -", delete_menu: "حذف منو",
+      add_buttons_then_save: "دکمه اضافه کنید، سپس ذخیره کنید"
     }
   };
-
 
   var STORE_TEXT = {
     en: {
@@ -989,9 +1094,39 @@ body{font-family:var(--font);background:
     dr: {
       nav_categories:"دسته‌بندی‌ها", nav_services:"سرویس‌ها", nav_faq:"پرسش‌های رایج",
       hero_title:"دنیای دیجیتال، یک قدم نزدیک‌تر",
+      hero_desc:"موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربهٔ سریع، مصون و ساده مدیریت کنید.",
+      view_services:"مشاهدهٔ سرویس‌ها", connect_telegram:"اتصال ربات تلگرام",
+      categories_title:"دنبال چی می‌گردید؟", categories_count:"چهار بخش اصلی",
+      cat_numbers:"سرویس‌ها و شماره‌ها", cat_numbers_desc:"موجودی و کشورها",
+      cat_sessions:"نشست‌ها و OTP", cat_sessions_desc:"پیگیری درخواست‌ها",
+      cat_telegram:"ابزارهای تلگرام", cat_telegram_desc:"ربات و کانال شما",
+      cat_account:"حساب و امتیاز", cat_account_desc:"وضعیت حساب کاربری",
+      catalog_title:"فهرست سرویس‌ها", bot_section_title:"خرید و مدیریت آسان با ربات تلگرام",
+      integrated:"یکپارچه", bot_title:"خرید راحت‌تر با ربات سامی‌وتک",
+      bot_desc:"ربات تلگرام خود را وصل کنید، کانال OTP را تنظیم کنید و سفارش‌های مربوط به ربات خود را از همین‌جا مدیریت کنید.",
+      open_bots:"ورود به بخش ربات‌ها", why_title:"چرا سامی‌وتک؟",
+      trust_simple:"فرایند ساده", trust_simple_desc:"انتخاب سرویس و کشور در چند مرحلهٔ روشن.",
+      trust_control:"مدیریت مستقیم", trust_control_desc:"نشست‌ها و وضعیت درخواست‌ها در حساب خود.",
+      trust_live:"موجودی واقعی", trust_live_desc:"موجودی از فهرست واقعی سرویس‌ها دریافت می‌شود.",
+      trust_otp:"پیگیری OTP", trust_otp_desc:"وضعیت پیام‌های مربوط به نشست‌های خود را ببینید.",
+      trust_feedback:"قابلیت‌های سامانه", review_stock:"شفافیت موجودی",
+      review_stock_desc:"موجودی سرویس‌ها مستقیماً از فهرست سامانه نمایش داده می‌شود.",
+      review_account:"کنترل حساب", review_account_desc:"نشست‌ها و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.",
+      review_telegram:"اتصال تلگرام", review_telegram_desc:"امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.",
+      review_note:"این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.",
+      faq_title:"پرسش‌های متداول",
+      faq_q1:"چطور درخواست ثبت کنم؟", faq_a1:"از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کنید و درخواست را تأیید کنید.",
+      faq_q2:"پیام OTP کجا نمایش داده می‌شود؟", faq_a2:"پس از تخصیص شماره، وضعیت و پیام OTP در بخش «نشست‌ها» نمایش داده می‌شود.",
+      faq_q3:"چطور ربات و کانال خود را وصل کنم؟", faq_a3:"از بخش «ربات‌های من»، توکن ربات را اضافه کنید و سپس کانالی را که ربات در آن مدیر است وصل بسازید.",
+      faq_q4:"اگر موجودی موجود نبود چه کنم؟", faq_a4:"بعداً فهرست را تازه‌سازی کنید؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.",
+      final_title:"آماده‌اید شروع کنیم؟", final_desc:"سرویس مورد نظر خود را پیدا کنید و موجودی قابل دسترس را بررسی کنید."
+    },
+    fa: {
+      nav_categories:"دسته‌بندی‌ها", nav_services:"سرویس‌ها", nav_faq:"سوالات متداول",
+      hero_title:"دنیای دیجیتال، یک قدم نزدیک‌تر",
       hero_desc:"موجودی سرویس‌ها، انتخاب کشور و دریافت شماره را در یک تجربه سریع، امن و ساده مدیریت کن.",
       view_services:"مشاهده سرویس‌ها", connect_telegram:"اتصال ربات تلگرام",
-      categories_title:"دنبال چی می‌گردی؟", categories_count:"چهار بخش اصلی",
+      categories_title:"دنبال چی می‌گردی؟", categories_count:"چهار مسیر اصلی",
       cat_numbers:"سرویس‌ها و شماره‌ها", cat_numbers_desc:"موجودی و کشورها",
       cat_sessions:"جلسات و OTP", cat_sessions_desc:"پیگیری درخواست‌ها",
       cat_telegram:"ابزارهای تلگرام", cat_telegram_desc:"ربات و کانال شما",
@@ -1005,20 +1140,20 @@ body{font-family:var(--font);background:
       trust_live:"موجودی واقعی", trust_live_desc:"موجودی از فهرست واقعی سرویس‌ها دریافت می‌شود.",
       trust_otp:"پیگیری OTP", trust_otp_desc:"وضعیت پیام‌های مربوط به جلسات خودت را ببین.",
       trust_feedback:"قابلیت‌های سامانه", review_stock:"شفافیت موجودی",
-      review_stock_desc:"موجودی سرویس‌ها مستقیماً از کاتالوگ سامانه نمایش داده می‌شود.",
+      review_stock_desc:"موجودی سرویس‌ها مستقیماً از کالوگ سامانه نمایش داده می‌شود.",
       review_account:"کنترل حساب", review_account_desc:"جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.",
       review_telegram:"اتصال تلگرام", review_telegram_desc:"امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.",
       review_note:"این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.",
-      faq_title:"پرسش‌های متداول",
+      faq_title:"سوالی داری؟",
       faq_q1:"چطور درخواست ثبت کنم؟", faq_a1:"از بخش سرویس‌ها، سرویس و کشور دارای موجودی را انتخاب کن و درخواست را تأیید کن.",
-      faq_q2:"پیام OTP کجا نمایش داده می‌شود؟", faq_a2:"پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات من» نمایش داده می‌شود.",
-      faq_q3:"چطور ربات و کانال خود را وصل کنم؟", faq_a3:"از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل بساز.",
-      faq_q4:"اگر موجودی موجود نبود چه کنم؟", faq_a4:"بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.",
+      faq_q2:"پیام OTP کجا نمایش داده می‌شود؟", faq_a2:"پس از تخصیص شماره، وضعیت و پیام OTP در بخش «جلسات» نمایش داده می‌شود.",
+      faq_q3:"چطور ربات و کانال خود را وصل کنم؟", faq_a3:"از بخش «ربات‌های من»، توکن ربات را اضافه کن و سپس کانالی را که ربات در آن مدیر است متصل کن.",
+      faq_q4:"اگر موجودی نبود چه کنم؟", faq_a4:"بعداً کاتالوگ را تازه‌سازی کن؛ فقط سرویس‌ها و کشورهایی که موجودی دارند قابل انتخاب‌اند.",
       final_title:"آماده‌ای شروع کنیم؟", final_desc:"سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن."
     }
   };
 
-  var lang = "dr";
+  var lang = "en";
   var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, tenantMenu: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
   var toastTimer = null;
   var sessionsPollTimer = null;
@@ -1033,9 +1168,23 @@ body{font-family:var(--font);background:
     return out;
   }
 
+  var LANGS = ["en", "dr", "fa"];
+  var LANG_TAGS = { en: "en", dr: "prs-AF", fa: "fa-IR" };
+  var LANG_LOCALES = { en: "en-US", dr: "fa-AF", fa: "fa-IR" };
+
+  function normalizeLang(value) {
+    var code = String(value || "").trim().toLowerCase();
+    if (code === "dr" || code === "prs" || code === "fa-af") { return "dr"; }
+    if (code === "fa" || code === "fa-ir" || code.indexOf("fa-") === 0) { return "fa"; }
+    if (code === "en" || code.indexOf("en-") === 0) { return "en"; }
+    return "en";
+  }
+
+  function isRtl(code) { return code === "dr" || code === "fa"; }
+
   function num(value) {
     var n = Number(value || 0);
-    try { return new Intl.NumberFormat(lang === "dr" ? "fa-AF" : "en-US").format(n); }
+    try { return new Intl.NumberFormat(LANG_LOCALES[lang] || "en-US").format(n); }
     catch (e) { return String(n); }
   }
 
@@ -1298,6 +1447,9 @@ body{font-family:var(--font);background:
     return api("/api/me").then(function (res) {
       state.me = res.user;
       state.isAdmin = !!res.user.is_admin;
+      // The language saved on the user record is the single source of truth.
+      var saved = normalizeLang(res.user.lang);
+      if (saved !== lang) { setLang(saved); }
       renderMe();
       return res.user;
     });
@@ -1372,31 +1524,31 @@ body{font-family:var(--font);background:
     var box = document.getElementById("adminTenantBots");
     var bots = state.platformTenantBots || [];
     if (!bots.length) {
-      box.innerHTML = '<div class="empty">No customer bots connected.</div>';
+      box.innerHTML = '<div class="empty">' + esc(t("no_tenant_bots")) + '</div>';
       return;
     }
     box.innerHTML = bots.map(function (bot) {
       var status = String(bot.status || "unknown");
       var actions = "";
       if (status === "disabled") {
-        actions += '<button class="chip pick mint" data-tenant-action="enable" data-bot-id="' + num(bot.id) + '">Enable</button>';
+        actions += '<button class="chip pick mint" data-tenant-action="enable" data-bot-id="' + num(bot.id) + '">' + esc(t("enable")) + '</button>';
       } else if (status !== "revoked") {
-        actions += '<button class="chip pick" data-tenant-action="disable" data-bot-id="' + num(bot.id) + '">Disable</button>';
+        actions += '<button class="chip pick" data-tenant-action="disable" data-bot-id="' + num(bot.id) + '">' + esc(t("disable")) + '</button>';
       }
       if (status !== "revoked") {
-        actions += '<button class="chip pick danger" data-tenant-action="revoke" data-bot-id="' + num(bot.id) + '">Revoke</button>';
+        actions += '<button class="chip pick danger" data-tenant-action="revoke" data-bot-id="' + num(bot.id) + '">' + esc(t("revoke")) + '</button>';
       }
-      return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">Owner ' +
-        num(bot.owner_user_id) + ' · ' + esc(bot.channel_title || "No OTP channel") + '</div><div class="meta">Status: ' +
+      return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">' + esc(t("owner_word")) + ' ' +
+        num(bot.owner_user_id) + ' · ' + esc(bot.channel_title || t("no_channel")) + '</div><div class="meta">' + esc(t("status_word")) + ': ' +
         esc(status) + '</div></div><div class="btn-row" style="flex-wrap:wrap;max-width:150px">' + actions + '</div></div>';
     }).join("");
   }
 
   function adminTenantBotAction(botId, action) {
-    if (action === "revoke" && !window.confirm("Permanently revoke this customer bot? Active orders will be cancelled and their numbers returned to shared stock.")) { return; }
+    if (action === "revoke" && !window.confirm(t("platform_controls_hint"))) { return; }
     api("/api/admin/tenants/action", { method: "POST", body: { bot_id: Number(botId), action: action } })
       .then(function () {
-        toast("Customer bot " + action + " completed.", "ok");
+        toast(t("saved"), "ok");
         return loadAdminTenantBots();
       })
       .catch(function (err) { toast(err.message || t("failed"), "err"); });
@@ -1546,7 +1698,7 @@ body{font-family:var(--font);background:
     }
     box.innerHTML = orders.map(function (order) {
       return '<div class="row"><div class="grow"><div class="title">' + esc(order.service) + " · " + esc(order.country) +
-        '</div><div class="meta mono">' + esc(order.number) + '</div><div class="meta">User ' + num(order.telegram_user_id) +
+        '</div><div class="meta mono">' + esc(order.number) + '</div><div class="meta">' + esc(t("user_word")) + ' ' + num(order.telegram_user_id) +
         " · " + esc(order.status) + " · " + esc(order.created_at || "") + "</div></div></div>";
     }).join("");
   }
@@ -1615,6 +1767,7 @@ body{font-family:var(--font);background:
     document.getElementById("menuId").value = menu.id;
     document.getElementById("menuEn").value = menu.en || "";
     document.getElementById("menuDr").value = menu.dr || "";
+    document.getElementById("menuFa").value = menu.fa || "";
     document.getElementById("menuKind").value = menu.kind === "reply" ? "reply" : "inline";
     document.getElementById("menuParent").innerHTML = '<option value="">- none (top level) -</option>' +
       menus.filter(function (m) { return m.id !== menu.id; }).map(function (m) {
@@ -1636,8 +1789,9 @@ body{font-family:var(--font);background:
         '<div class="title">' + (i + 1) + ". " + esc(b.en || b.key) + '</div>' +
         '<div class="meta mono">' + esc(b.key) + "</div></div>" +
         '<span class="switch' + (b.enabled ? " on" : "") + '" role="switch" tabindex="0" data-btn-toggle="' + i + '"></span></div>' +
-        '<div class="field"><label>English</label><input class="input" data-btn="en" data-index="' + i + '" value="' + esc(b.en) + '"></div>' +
-        '<div class="field"><label>Dari</label><input class="input" data-btn="dr" data-index="' + i + '" value="' + esc(b.dr) + '"></div>' +
+        '<div class="field"><label>' + esc(t("title_en")) + '</label><input class="input" data-btn="en" data-index="' + i + '" value="' + esc(b.en) + '"></div>' +
+        '<div class="field"><label>' + esc(t("title_dr")) + '</label><input class="input" data-btn="dr" data-index="' + i + '" value="' + esc(b.dr) + '"></div>' +
+        '<div class="field"><label>' + esc(t("title_fa")) + '</label><input class="input" data-btn="fa" data-index="' + i + '" value="' + esc(b.fa || "") + '"></div>' +
         '<div class="field"><label>Emoji</label><input class="input" data-btn="emoji" data-index="' + i + '" value="' + esc(b.emoji) + '"></div>' +
         '<div class="field"><label>Action</label><select class="input" data-btn="action" data-index="' + i + '">' + options + "</select></div>" +
         '<div class="field"><label>Value / callback</label><input class="input mono" data-btn="value" data-index="' + i + '" value="' + esc(b.value) + '"></div>' +
@@ -1664,12 +1818,12 @@ body{font-family:var(--font);background:
   function addMenu() {
     var menu = {
       id: "custom_" + Date.now().toString(36),
-      en: "New menu", dr: "", kind: "inline", parent: "", builtin: false, buttons: []
+      en: t("new_menu"), dr: "", fa: "", kind: "inline", parent: "", builtin: false, buttons: []
     };
     state.layout.menus.push(menu);
     state.selectedMenu = menu.id;
     renderButtons();
-    toast("Add buttons, then save", "");
+    toast(t("add_buttons_then_save"), "");
   }
 
   function deleteMenu() {
@@ -1690,7 +1844,7 @@ body{font-family:var(--font);background:
     if (menu.buttons.length >= 40) { toast("A menu holds at most 40 buttons", "err"); return; }
     menu.buttons.push({
       key: "custom_" + Date.now().toString(36).slice(-6),
-      en: "New button", dr: "", emoji: "", emoji_id: "", style: "",
+      en: t("new_button"), dr: "", fa: "", emoji: "", emoji_id: "", style: "",
       action: "text", value: "menu_numbers", enabled: true,
       admin_only: false, owner_only: false, full: true, custom: true
     });
@@ -1868,10 +2022,14 @@ body{font-family:var(--font);background:
   /* ---------------- shell ---------------- */
 
   function setLang(next) {
-    lang = next === "dr" ? "dr" : "en";
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "dr" ? "rtl" : "ltr";
+    lang = normalizeLang(next);
+    document.documentElement.lang = LANG_TAGS[lang] || "en";
+    document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr";
+    document.documentElement.classList.toggle("rtl", isRtl(lang));
+    document.documentElement.classList.toggle("ltr", !isRtl(lang));
     try { localStorage.setItem("num_bot_lang", lang); } catch (e) { /* ignore */ }
+    var langBtn = document.getElementById("langBtn");
+    if (langBtn) { langBtn.setAttribute("aria-label", t("language")); langBtn.setAttribute("title", t("language")); }
     document.querySelectorAll("[data-store-i18n]").forEach(function (el) {
       var key = el.getAttribute("data-store-i18n");
       var value = STORE_TEXT[lang] && STORE_TEXT[lang][key];
@@ -1916,6 +2074,9 @@ body{font-family:var(--font);background:
     renderBroadcast();
     if (state.bots) { renderBots(); }
     if (state.tenantOrders) { renderTenantOrders(); }
+    if (state.platformTenantBots) { renderAdminTenantBots(); }
+    if (state.layout) { renderButtons(); }
+    if (state.tenantMenu) { renderTenantMenuEditor(); }
   }
 
   function switchTab(name) {
@@ -1951,7 +2112,14 @@ body{font-family:var(--font);background:
     };
 
     document.getElementById("langBtn").onclick = function () {
-      setLang(lang === "en" ? "dr" : "en");
+      var next = LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length];
+      setLang(next);
+      haptic("light");
+      if (initData) {
+        api("/api/lang", { method: "POST", body: { lang: next } })
+          .then(function (res) { if (res && res.user) { state.me = res.user; } })
+          .catch(function (err) { toast(err.message || t("failed"), "err"); });
+      }
     };
 
     document.getElementById("search").addEventListener("input", renderCatalog);
@@ -2059,6 +2227,7 @@ body{font-family:var(--font);background:
     };
     document.getElementById("menuEn").oninput = function () { var m = currentMenu(); if (m) { m.en = this.value; } };
     document.getElementById("menuDr").oninput = function () { var m = currentMenu(); if (m) { m.dr = this.value; } };
+    document.getElementById("menuFa").oninput = function () { var m = currentMenu(); if (m) { m.fa = this.value; } };
     document.getElementById("menuKind").onchange = function () { var m = currentMenu(); if (m) { m.kind = this.value; } };
     document.getElementById("menuParent").onchange = function () { var m = currentMenu(); if (m) { m.parent = this.value; } };
     document.getElementById("addMenu").onclick = addMenu;
@@ -2160,8 +2329,8 @@ body{font-family:var(--font);background:
 
   function boot() {
     try {
-      lang = localStorage.getItem("num_bot_lang") === "en" ? "en" : "dr";
-    } catch (e) { lang = "dr"; }
+      lang = normalizeLang(localStorage.getItem("num_bot_lang") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || "en");
+    } catch (e) { lang = "en"; }
 
     if (tg) {
       try {

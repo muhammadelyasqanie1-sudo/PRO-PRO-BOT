@@ -72,10 +72,10 @@ pub fn reply(rows: Vec<Vec<Value>>) -> Value {
 fn custom_button(key: &str, lang: Option<&str>, fallback: &str, style: Option<&str>) -> Value {
     let store = BUTTON_CUSTOM.read().unwrap_or_else(|e| e.into_inner());
     let item = store.get(key);
-    let lang_key = if crate::i18n::norm_lang(lang) == "dr" {
-        "dr"
-    } else {
-        "en"
+    let lang_key = match crate::i18n::norm_lang(lang) {
+        "dr" => "dr",
+        "fa" => "fa",
+        _ => "en",
     };
     let label = item
         .and_then(|v| v.get(lang_key))
@@ -121,51 +121,31 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             &t(lang, "menu_numbers"),
             Some("success"),
         )],
-        vec![custom_button(
-            "menu_app",
-            lang,
-            &t(lang, "menu_app"),
-            Some("success"),
-        )],
         vec![
             custom_button(
-                "menu_traffic",
+                "menu_app",
                 lang,
-                &t(lang, "menu_traffic"),
+                &t(lang, "menu_app"),
+                Some("success"),
+            ),
+            custom_button(
+                "menu_sessions",
+                lang,
+                &t(lang, "menu_sessions"),
                 Some("primary"),
             ),
+        ],
+        vec![
             custom_button(
                 "menu_profile",
                 lang,
                 &t(lang, "menu_profile"),
                 Some("primary"),
             ),
-        ],
-        vec![
             custom_button(
-                "menu_search",
+                "menu_language",
                 lang,
-                &t(lang, "menu_search"),
-                Some("primary"),
-            ),
-            custom_button(
-                "menu_invite",
-                lang,
-                &t(lang, "menu_invite"),
-                Some("success"),
-            ),
-        ],
-        vec![
-            custom_button(
-                "menu_points",
-                lang,
-                &t(lang, "menu_points"),
-                Some("primary"),
-            ),
-            custom_button(
-                "menu_sessions",
-                lang,
-                &t(lang, "menu_sessions"),
+                &t(lang, "menu_language"),
                 Some("primary"),
             ),
         ],
@@ -178,12 +158,6 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             ),
             custom_button("menu_about", lang, &t(lang, "menu_about"), Some("primary")),
         ],
-        vec![custom_button(
-            "menu_language",
-            lang,
-            &t(lang, "menu_language"),
-            Some("primary"),
-        )],
     ];
     if admin {
         rows.push(vec![custom_button(
@@ -194,6 +168,31 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
         )]);
     }
     inline(rows)
+}
+
+pub fn profile_keyboard(lang: Option<&str>) -> Value {
+    if let Some(markup) = crate::buttons::render_inline("profile", lang, false, false, &[]) {
+        return markup;
+    }
+    inline(vec![
+        vec![
+            ib(
+                &t(lang, "menu_points"),
+                Some("success"),
+                &[("callback_data", json!("bm:text:menu_points"))],
+            ),
+            ib(
+                &t(lang, "menu_invite"),
+                Some("success"),
+                &[("callback_data", json!("bm:text:menu_invite"))],
+            ),
+        ],
+        vec![ib(
+            &t(lang, "menu_wallet_back"),
+            Some("danger"),
+            &[("callback_data", json!("bm:text:menu_wallet_back"))],
+        )],
+    ])
 }
 
 pub fn wallet_keyboard(lang: Option<&str>) -> Value {
@@ -327,7 +326,11 @@ pub fn join_keyboard(
         return inline(rows);
     }
     let label = if bilingual {
-        format!("{} / {}", t(Some("en"), "verify"), t(Some("dr"), "verify"))
+        LANGUAGE_NAMES
+            .iter()
+            .map(|(code, _)| t(Some(code), "verify"))
+            .collect::<Vec<_>>()
+            .join(" / ")
     } else {
         t(lang, "verify")
     };
