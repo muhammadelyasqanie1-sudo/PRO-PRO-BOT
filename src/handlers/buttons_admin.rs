@@ -956,7 +956,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         let value: String = text.chars().take(60).collect();
         let mut done = false;
-        buttons::mutate(db, |layout| {
+        let result = buttons::try_mutate(db, |layout| {
             if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
                 match field {
                     "dr" => menu.dr = value,
