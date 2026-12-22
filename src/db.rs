@@ -3274,12 +3274,7 @@ impl Db {
     pub fn set_crypto_invoice_status(&self, reference: &str, status: &str) -> bool {
         if !matches!(
             status,
-            "waiting"
-                | "confirming"
-                | "expired"
-                | "failed"
-                | "underpaid"
-                | "held"
+            "waiting" | "confirming" | "expired" | "failed" | "underpaid" | "held"
         ) {
             return false;
         }
