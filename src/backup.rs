@@ -35,10 +35,26 @@ pub fn keep_count(db: &Db) -> usize {
         .clamp(1, 60) as usize
 }
 
+/// Restrict a path so only the process user can read it. Best effort: a
+/// failure here must not stop backups from running.
+#[cfg(unix)]
+fn restrict(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        perms.set_mode(mode);
+        let _ = std::fs::set_permissions(path, perms);
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict(_path: &Path, _mode: u32) {}
+
 /// Snapshot the live database into `dir` and return the new file. `VACUUM
 /// INTO` writes a self-contained copy, including rows still only in the WAL.
 pub fn create(dir: &Path, db: &Db) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    restrict(dir, 0o700);
     let path = dir.join(format!(
         "{FILE_PREFIX}{}.db",
         Utc::now().format("%Y%m%d-%H%M%S")
@@ -47,6 +63,7 @@ pub fn create(dir: &Path, db: &Db) -> Result<PathBuf, String> {
         return Err(format!("{} already exists", path.display()));
     }
     db.backup_to(&path)?;
+    restrict(&path, 0o600);
     Ok(path)
 }
 
@@ -102,4 +119,36 @@ pub fn rotate(dir: &Path, keep: usize) -> usize {
         }
     }
     removed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshots_are_private_to_the_process_user() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = Db::open(&dir.path().join("live.db")).expect("open db");
+        let snapshots_dir = dir.path().join("backups");
+        let path = create(&snapshots_dir, &db).expect("snapshot");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let dir_mode = std::fs::metadata(&snapshots_dir)
+                .expect("dir metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(dir_mode, 0o700, "backup dir has mode {dir_mode:o}");
+            let file_mode = std::fs::metadata(&path)
+                .expect("file metadata")
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(file_mode, 0o600, "backup file has mode {file_mode:o}");
+        }
+        // The snapshot must still be a usable database copy.
+        assert!(path.exists());
+        assert!(snapshots(&snapshots_dir).len() == 1);
+    }
 }

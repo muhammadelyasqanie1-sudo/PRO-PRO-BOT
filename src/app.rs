@@ -107,12 +107,6 @@ pub struct App {
     /// Set by the admin to stop the running broadcast after the current user.
     pub broadcast_pause: Arc<AtomicBool>,
     pub request_times: Mutex<HashMap<i64, Instant>>,
-    /// Sliding-window counter for Mini App API calls per Telegram user.
-    pub api_hits: Mutex<HashMap<i64, (Instant, u32)>>,
-    /// Sliding-window counter for inline callback presses per Telegram user.
-    pub callback_hits: Mutex<HashMap<i64, (Instant, u32)>>,
-    /// Sliding-window counter for ordinary text messages and commands per user.
-    pub message_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
     /// Bot IDs whose tenant polling tasks are already running in this process.
@@ -134,9 +128,6 @@ impl App {
             broadcasting: Arc::new(AtomicBool::new(false)),
             broadcast_pause: Arc::new(AtomicBool::new(false)),
             request_times: Mutex::new(HashMap::new()),
-            api_hits: Mutex::new(HashMap::new()),
-            callback_hits: Mutex::new(HashMap::new()),
-            message_hits: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
             tenant_bots_running: Mutex::new(HashSet::new()),
@@ -235,10 +226,19 @@ impl App {
         }
     }
 
+    /// Count one hit for `key` in a fixed window. Backed by the database, so
+    /// limits survive restarts and are shared by every process on the same DB.
+    /// Returns whether the hit is allowed, and whether it is the first refusal
+    /// in this window (so the caller can warn the user once instead of
+    /// answering every dropped request).
+    pub fn rate_ok(&self, key: &str, window: std::time::Duration, limit: u32) -> (bool, bool) {
+        self.db.rate_hit(key, window.as_secs() as i64, limit)
+    }
+
     /// Coarse per-user limit for the Mini App API. Returns false when the user
     /// already spent `limit` requests inside `window`.
     pub fn api_rate_ok(&self, user_id: i64, window: std::time::Duration, limit: u32) -> bool {
-        window_hit(&self.api_hits, user_id, window, limit).0
+        self.rate_ok(&format!("api:{user_id}"), window, limit).0
     }
 
     /// Per-user limit for inline callback presses, so holding a button down
@@ -251,7 +251,7 @@ impl App {
         window: std::time::Duration,
         limit: u32,
     ) -> (bool, bool) {
-        window_hit(&self.callback_hits, user_id, window, limit)
+        self.rate_ok(&format!("callback:{user_id}"), window, limit)
     }
 
     /// Per-user limit for ordinary messages and commands, so a user cannot
@@ -265,7 +265,7 @@ impl App {
         window: std::time::Duration,
         limit: u32,
     ) -> (bool, bool) {
-        window_hit(&self.message_hits, user_id, window, limit)
+        self.rate_ok(&format!("message:{user_id}"), window, limit)
     }
 
     pub fn clear_join_cache(&self) {
@@ -274,27 +274,6 @@ impl App {
             .unwrap_or_else(|e| e.into_inner())
             .clear();
     }
-}
-
-/// Count one hit for `user_id` in a sliding window and report whether it stays
-/// inside `limit`. The map is reset wholesale if it grows unreasonably, since
-/// this is only a spam guard and never authoritative state.
-fn window_hit(
-    hits: &Mutex<HashMap<i64, (Instant, u32)>>,
-    user_id: i64,
-    window: std::time::Duration,
-    limit: u32,
-) -> (bool, bool) {
-    let mut hits = hits.lock().unwrap_or_else(|e| e.into_inner());
-    if hits.len() > 10_000 {
-        hits.clear();
-    }
-    let entry = hits.entry(user_id).or_insert_with(|| (Instant::now(), 0));
-    if entry.0.elapsed() >= window {
-        *entry = (Instant::now(), 0);
-    }
-    entry.1 += 1;
-    (entry.1 <= limit, entry.1 == limit + 1)
 }
 
 pub fn valid_url(value: &str) -> bool {
@@ -325,14 +304,14 @@ mod tests {
 
     #[test]
     fn the_window_counter_refuses_only_after_the_limit() {
-        let hits = Mutex::new(HashMap::new());
-        let window = std::time::Duration::from_secs(60);
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = crate::db::Db::open(&dir.path().join("rates.db")).expect("open db");
         for _ in 0..3 {
-            assert_eq!(window_hit(&hits, 7, window, 3), (true, false));
+            assert_eq!(db.rate_hit("api:7", 60, 3), (true, false));
         }
-        assert_eq!(window_hit(&hits, 7, window, 3), (false, true));
-        assert_eq!(window_hit(&hits, 7, window, 3), (false, false));
+        assert_eq!(db.rate_hit("api:7", 60, 3), (false, true));
+        assert_eq!(db.rate_hit("api:7", 60, 3), (false, false));
         // Another user keeps their own budget.
-        assert_eq!(window_hit(&hits, 8, window, 3), (true, false));
+        assert_eq!(db.rate_hit("api:8", 60, 3), (true, false));
     }
 }

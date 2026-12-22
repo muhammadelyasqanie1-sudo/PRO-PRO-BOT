@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::body::Bytes;
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{Html, IntoResponse};
+use axum::extract::{Query, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::Next;
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{middleware, Json, Router};
 use hmac::{Hmac, KeyInit, Mac};
@@ -20,6 +21,92 @@ use crate::ui::html_escape;
 
 type HmacSha256 = Hmac<Sha256>;
 const MAX_INIT_AGE_SECONDS: u64 = 60 * 60 * 24;
+
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = *chunk.get(1).unwrap_or(&0);
+        let b2 = *chunk.get(2).unwrap_or(&0);
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(b2 & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// CSP hash source for each plain `<tag>...</tag>` block in the embedded page.
+fn inline_element_hashes(html: &str, tag: &str) -> Vec<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let mut hashes = Vec::new();
+    let mut rest = html;
+    while let Some(start) = rest.find(&open) {
+        let after = &rest[start + open.len()..];
+        let Some(end) = after.find(&close) else {
+            break;
+        };
+        let digest = Sha256::digest(after[..end].as_bytes());
+        hashes.push(format!("'sha256-{}'", base64_encode(&digest)));
+        rest = &after[end + close.len()..];
+    }
+    hashes
+}
+
+/// Content Security Policy for the Mini App page. The inline script and style
+/// blocks are allowed by their SHA-256 hashes, so an injected script or style
+/// tag does not run even if an XSS bug appears. Telegram's SDK script is the
+/// only remote script allowed. The page still uses inline style attributes for
+/// layout, so those stay allowed through `style-src-attr`; they cannot run
+/// script. The page may be framed by Telegram Web, so that origin is listed in
+/// `frame-ancestors`.
+static CONTENT_SECURITY_POLICY: once_cell::sync::Lazy<String> = once_cell::sync::Lazy::new(|| {
+    let html = include_str!("../webapp/index.html");
+    let styles = inline_element_hashes(html, "style");
+    let scripts = inline_element_hashes(html, "script");
+    let mut style_sources = vec!["'self'".to_string()];
+    style_sources.extend(styles);
+    let mut script_sources = vec!["'self'".to_string(), "https://telegram.org".to_string()];
+    script_sources.extend(scripts);
+    format!(
+        "default-src 'self'; script-src {}; style-src {}; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+        script_sources.join(" "),
+        style_sources.join(" ")
+    )
+});
+
+/// Add hardening headers to every response and keep API responses out of any
+/// browser or proxy cache, since they carry account data.
+async fn security_headers(request: Request, next: Next) -> Response {
+    let is_api = request.uri().path().starts_with("/api/");
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    if let Ok(value) = HeaderValue::from_str(CONTENT_SECURITY_POLICY.as_str()) {
+        headers.insert(header::CONTENT_SECURITY_POLICY, value);
+    }
+    if is_api {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    response
+}
 
 fn json_response(status: StatusCode, value: Value) -> (StatusCode, Json<Value>) {
     (status, Json(value))
@@ -161,8 +248,8 @@ fn session_json(row: &User) -> Value {
     crate::db::Db::user_json(row)
 }
 
-pub async fn run(app: SharedApp) -> Result<(), String> {
-    let router = Router::new()
+fn build_router(app: SharedApp) -> Router {
+    Router::new()
         .route("/", get(index))
         .route("/health", get(health))
         .route("/ready", get(ready))
@@ -203,8 +290,13 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         // button editor sends the whole layout, which is larger than a normal
         // request, so the cap is 256 KB rather than the 64 KB used elsewhere.
         .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
+        .layer(middleware::from_fn(security_headers))
         .layer(middleware::from_fn(crate::observability::track_request))
-        .with_state(app.clone());
+        .with_state(app)
+}
+
+pub async fn run(app: SharedApp) -> Result<(), String> {
+    let router = build_router(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
     let listener = tokio::net::TcpListener::bind(&address)
@@ -231,14 +323,22 @@ async fn health() -> impl IntoResponse {
     Json(json!({"ok": true, "service": "telegram-mini-app", "status": "alive"}))
 }
 
-async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
-    match app.db.ping() {
+fn readiness_response(result: Result<(), String>) -> (StatusCode, Json<Value>) {
+    match result {
         Ok(()) => (StatusCode::OK, Json(json!({"ok": true, "database": "ok"}))),
-        Err(error) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"ok": false, "database": error})),
-        ),
+        Err(error) => {
+            // Keep database details in the log, not in a public response.
+            log::error!("Readiness check failed: {error}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"ok": false, "database": "unavailable"})),
+            )
+        }
     }
+}
+
+async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
+    readiness_response(app.db.ping())
 }
 
 async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
@@ -1444,6 +1544,13 @@ async fn admin_update_user(
             json!({"ok": false, "error": "The owner account cannot be modified here."}),
         );
     }
+    // Only the owner may change another administrator's account.
+    if app.db.is_admin(user_id) && session.row.id != app.settings.owner_id {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Only the owner can modify administrator accounts."}),
+        );
+    }
     if let Some(banned) = payload.get("banned").and_then(|v| v.as_bool()) {
         app.db.set_banned(user_id, banned);
         app.db.set_active(user_id, !banned);
@@ -2163,4 +2270,216 @@ async fn ksi_webhook(
         StatusCode::OK,
         json!({"ok": true, "event": event, "relayed": !assigned.is_empty()}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    fn test_settings(db_path: std::path::PathBuf) -> crate::config::Settings {
+        crate::config::Settings {
+            bot_token: "123456:TEST".into(),
+            telegram_api_base: "http://127.0.0.1:1".into(),
+            owner_id: 1,
+            db_path,
+            log_level: "WARN".into(),
+            broadcast_rate: 20.0,
+            join_cache_seconds: 120,
+            port: 0,
+            web_host: "127.0.0.1".into(),
+            mini_app_url: String::new(),
+            augestel_api_base: "http://127.0.0.1:1".into(),
+            augestel_api_key: String::new(),
+            augestel_messages_path: "/messages".into(),
+            otp_channel_id: String::new(),
+            ksi_webhook_secret: String::new(),
+            bot_token_encryption_key: String::new(),
+            crypto_api_base: crate::crypto::DEFAULT_API_BASE.into(),
+            crypto_api_key: String::new(),
+            crypto_pay_currency: "usdttrc20".into(),
+        }
+    }
+
+    fn test_app() -> (tempfile::TempDir, SharedApp) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("miniapp-test.db");
+        let db = Arc::new(crate::db::Db::open(&path).expect("open db"));
+        let tg = crate::api::Tg::test_bot("123456:TEST");
+        let app: SharedApp = Arc::new(crate::app::App::new(test_settings(path), db, tg));
+        (dir, app)
+    }
+
+    fn signed_init_data(user_id: i64) -> String {
+        let auth_date = now_seconds();
+        let user = format!(r#"{{"id":{user_id},"first_name":"Test"}}"#);
+        let values = [("auth_date", auth_date.to_string()), ("user", user)];
+        let check_string = values
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut secret = HmacSha256::new_from_slice(b"WebAppData").expect("hmac");
+        secret.update(b"123456:TEST");
+        let secret_key = secret.finalize().into_bytes();
+        let mut mac = HmacSha256::new_from_slice(&secret_key).expect("hmac");
+        mac.update(check_string.as_bytes());
+        let hash = hex::encode(mac.finalize().into_bytes());
+        url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("auth_date", &auth_date.to_string())
+            .append_pair("user", &values[1].1)
+            .append_pair("hash", &hash)
+            .finish()
+    }
+
+    #[test]
+    fn csp_uses_hashes_for_inline_blocks_and_no_unsafe_inline_for_elements() {
+        let csp = CONTENT_SECURITY_POLICY.as_str();
+        let directives: Vec<&str> = csp.split(';').map(|part| part.trim()).collect();
+        let script_src = directives
+            .iter()
+            .find(|part| part.starts_with("script-src "))
+            .expect("script-src directive");
+        let style_src = directives
+            .iter()
+            .find(|part| part.starts_with("style-src "))
+            .expect("style-src directive");
+        assert!(!script_src.contains("'unsafe-inline'"), "{script_src}");
+        assert!(!style_src.contains("'unsafe-inline'"), "{style_src}");
+        assert!(style_src.contains("'sha256-"), "{style_src}");
+        assert!(script_src.contains("'sha256-"), "{script_src}");
+        let html = include_str!("../webapp/index.html");
+        for hash in inline_element_hashes(html, "script") {
+            assert!(script_src.contains(&hash), "missing script hash {hash}");
+        }
+        for hash in inline_element_hashes(html, "style") {
+            assert!(style_src.contains(&hash), "missing style hash {hash}");
+        }
+    }
+
+    #[tokio::test]
+    async fn hardening_headers_are_set_and_api_responses_are_not_cached() {
+        let (_dir, app) = test_app();
+        let router = build_router(app);
+
+        let response = router
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let headers = response.headers();
+        assert_eq!(
+            headers
+                .get(header::X_CONTENT_TYPE_OPTIONS)
+                .and_then(|v| v.to_str().ok()),
+            Some("nosniff")
+        );
+        assert_eq!(
+            headers
+                .get(header::REFERRER_POLICY)
+                .and_then(|v| v.to_str().ok()),
+            Some("no-referrer")
+        );
+        assert_eq!(
+            headers
+                .get(header::CONTENT_SECURITY_POLICY)
+                .and_then(|v| v.to_str().ok()),
+            Some(CONTENT_SECURITY_POLICY.as_str())
+        );
+        assert!(headers.get(header::CACHE_CONTROL).is_none());
+
+        // An unauthenticated API call is rejected and must not be cached.
+        let response = router
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/me")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            response
+                .headers()
+                .get(header::CACHE_CONTROL)
+                .and_then(|v| v.to_str().ok()),
+            Some("no-store")
+        );
+    }
+
+    #[tokio::test]
+    async fn readiness_hides_database_error_details() {
+        let (_status, body) = readiness_response(Err(
+            "unable to open database file /secret/path/bot.db".to_string(),
+        ));
+        assert_eq!(body["ok"], json!(false));
+        assert_eq!(body["database"], json!("unavailable"));
+        assert!(!body.to_string().contains("/secret/path"));
+        assert!(!body.to_string().to_lowercase().contains("unable"));
+        let (status, body) = readiness_response(Ok(()));
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["database"], json!("ok"));
+    }
+
+    #[tokio::test]
+    async fn only_the_owner_can_modify_administrator_accounts() {
+        let (_dir, app) = test_app();
+        for id in [1_i64, 2, 3, 4] {
+            app.db.touch_user(id, "Test", "test", None);
+        }
+        app.db.add_admin(2);
+        app.db.add_admin(3);
+        let router = build_router(app);
+
+        let update = |actor: i64, target: i64| {
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/api/admin/user")
+                .header("content-type", "application/json")
+                .header("X-Telegram-Init-Data", signed_init_data(actor))
+                .body(Body::from(
+                    json!({"user_id": target, "banned": true}).to_string(),
+                ))
+                .expect("request")
+        };
+
+        // A non-owner admin cannot modify another admin.
+        let response = router
+            .clone()
+            .oneshot(update(2, 3))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        let text = String::from_utf8_lossy(&body);
+        assert!(text.contains("Only the owner"), "{text}");
+
+        // The same admin can still modify a regular user.
+        let response = router
+            .clone()
+            .oneshot(update(2, 4))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+
+        // The owner can modify an admin account.
+        let response = router
+            .clone()
+            .oneshot(update(1, 3))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }
