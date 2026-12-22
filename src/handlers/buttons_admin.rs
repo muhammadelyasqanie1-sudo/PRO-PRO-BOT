@@ -502,7 +502,11 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
         return;
     }
     if action == "role" && !ctx.is_owner() {
-        ctx.answer(Some("Only the platform owner can change button access roles."), true).await;
+        ctx.answer(
+            Some("Only the platform owner can change button access roles."),
+            true,
+        )
+        .await;
         return;
     }
     ctx.answer(None, false).await;
