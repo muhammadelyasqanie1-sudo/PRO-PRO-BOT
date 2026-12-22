@@ -16,6 +16,7 @@ use crate::i18n::norm_lang;
 pub const SETTING_KEY: &str = "button_layout_v1";
 pub const BACK_EN: &str = "⬅️ BACK";
 pub const BACK_DR: &str = "⬅️ بازگشت";
+pub const BACK_FA: &str = "⬅️ بازگشت";
 
 fn default_action() -> String {
     "callback".into()
@@ -36,6 +37,8 @@ pub struct Button {
     pub en: String,
     #[serde(default)]
     pub dr: String,
+    #[serde(default)]
+    pub fa: String,
     #[serde(default)]
     pub emoji: String,
     #[serde(default)]
@@ -66,6 +69,8 @@ pub struct Menu {
     pub en: String,
     #[serde(default)]
     pub dr: String,
+    #[serde(default)]
+    pub fa: String,
     #[serde(default = "default_kind")]
     pub kind: String,
     #[serde(default)]
@@ -89,6 +94,7 @@ fn b(key: &str, en: &str, dr: &str, style: &str, action: &str, value: &str) -> B
         key: key.into(),
         en: en.into(),
         dr: dr.into(),
+        fa: dr.into(),
         emoji: String::new(),
         emoji_id: String::new(),
         style: style.into(),
@@ -112,6 +118,7 @@ fn menu(id: &str, en: &str, dr: &str, kind: &str, buttons: Vec<Button>) -> Menu 
         id: id.into(),
         en: en.into(),
         dr: dr.into(),
+        fa: dr.into(),
         kind: kind.into(),
         parent: String::new(),
         builtin: true,
@@ -119,9 +126,9 @@ fn menu(id: &str, en: &str, dr: &str, kind: &str, buttons: Vec<Button>) -> Menu 
     }
 }
 
-fn default_layout() -> Layout {
-    let mut main_buttons = Vec::new();
-    main_buttons.push(b(
+fn main_buttons(admin: bool) -> Vec<Button> {
+    let mut buttons = Vec::new();
+    buttons.push(b(
         "menu_numbers",
         "📲 GET NUMBER",
         "📲 دریافت شماره",
@@ -129,58 +136,14 @@ fn default_layout() -> Layout {
         "text",
         "menu_numbers",
     ));
-    main_buttons.push(b(
-        "menu_app",
-        "📱 MINI APP",
-        "📱 مینی‌اپ",
-        "success",
-        "text",
-        "menu_app",
-    ));
-    main_buttons.extend(pair(
+    buttons.extend(pair(
         b(
-            "menu_traffic",
-            "📊 TRAFFIC",
-            "📊 TRAFFIC",
-            "primary",
-            "text",
-            "menu_traffic",
-        ),
-        b(
-            "menu_profile",
-            "👤 PROFILE",
-            "👤 پروفایل",
-            "primary",
-            "text",
-            "menu_profile",
-        ),
-    ));
-    main_buttons.extend(pair(
-        b(
-            "menu_search",
-            "🔎 SEARCH PREFIX",
-            "🔎 جستجوی پیش‌شماره",
-            "primary",
-            "text",
-            "menu_search",
-        ),
-        b(
-            "menu_invite",
-            "🎁 Refer",
-            "🎁 دعوت دوستان",
+            "menu_app",
+            "📱 MINI APP",
+            "📱 مینی‌اپ",
             "success",
             "text",
-            "menu_invite",
-        ),
-    ));
-    main_buttons.extend(pair(
-        b(
-            "menu_points",
-            "🪙 BUY COIN",
-            "🪙 بای‌کوین",
-            "primary",
-            "text",
-            "menu_points",
+            "menu_app",
         ),
         b(
             "menu_sessions",
@@ -191,7 +154,25 @@ fn default_layout() -> Layout {
             "menu_sessions",
         ),
     ));
-    main_buttons.extend(pair(
+    buttons.extend(pair(
+        b(
+            "menu_profile",
+            "👤 PROFILE",
+            "👤 پروفایل",
+            "primary",
+            "text",
+            "menu_profile",
+        ),
+        b(
+            "menu_language",
+            "🌐 LANGUAGE",
+            "🌐 زبان",
+            "primary",
+            "text",
+            "menu_language",
+        ),
+    ));
+    buttons.extend(pair(
         b(
             "menu_support",
             "❓ HELP",
@@ -209,24 +190,72 @@ fn default_layout() -> Layout {
             "menu_about",
         ),
     ));
-    main_buttons.push(b(
-        "menu_language",
-        "🌐 LANGUAGE",
-        "🌐 زبان",
-        "primary",
-        "text",
-        "menu_language",
+    if admin {
+        let mut admin_btn = b(
+            "menu_admin",
+            "🛠 ADMIN PANEL",
+            "🛠 پنل مدیریت",
+            "danger",
+            "text",
+            "menu_admin",
+        );
+        admin_btn.admin_only = true;
+        buttons.push(admin_btn);
+    }
+    buttons
+}
+
+fn profile_buttons() -> Vec<Button> {
+    let mut buttons = Vec::new();
+    buttons.extend(pair(
+        b(
+            "menu_points",
+            "🪙 BUY COINS",
+            "🪙 بای‌کوین",
+            "success",
+            "text",
+            "menu_points",
+        ),
+        b(
+            "menu_invite",
+            "🎁 INVITE FRIENDS",
+            "🎁 دعوت دوستان",
+            "success",
+            "text",
+            "menu_invite",
+        ),
     ));
-    let mut admin_btn = b(
-        "menu_admin",
-        "🛠 ADMIN PANEL",
-        "🛠 پنل مدیریت",
+    buttons.extend(pair(
+        b(
+            "menu_daily_points",
+            "📅 DAILY REWARD",
+            "📅 پاداش روزانه",
+            "primary",
+            "text",
+            "menu_daily_points",
+        ),
+        b(
+            "menu_traffic",
+            "📊 TRAFFIC",
+            "📊 ترافیک",
+            "primary",
+            "text",
+            "menu_traffic",
+        ),
+    ));
+    buttons.push(b(
+        "menu_wallet_back",
+        "🏠 MAIN MENU",
+        "🏠 منوی اصلی",
         "danger",
         "text",
-        "menu_admin",
-    );
-    admin_btn.admin_only = true;
-    main_buttons.push(admin_btn);
+        "menu_wallet_back",
+    ));
+    buttons
+}
+
+fn default_layout() -> Layout {
+    let main_buttons = main_buttons(true);
 
     let mut wallet_buttons = Vec::new();
     wallet_buttons.extend(pair(
@@ -284,8 +313,8 @@ fn default_layout() -> Layout {
     admin_rows.last_mut().unwrap().full = false;
     admin_rows.push(b(
         "adm_broadcast",
-        "📣 Broadcast",
-        "📣 Broadcast",
+        "📢 Broadcast",
+        "📢 Broadcast",
         "primary",
         "callback",
         "adm:broadcast",
@@ -293,8 +322,8 @@ fn default_layout() -> Layout {
     admin_rows.extend(pair(
         b(
             "adm_user_info",
-            "🔎 User info",
-            "🔎 User info",
+            "🔍 User info",
+            "🔍 User info",
             "primary",
             "callback",
             "adm:user_info",
@@ -342,8 +371,8 @@ fn default_layout() -> Layout {
     admin_rows.extend(pair(
         b(
             "adm_countries",
-            "🌍 Countries",
-            "🌍 Countries",
+            "🌐 Countries",
+            "🌐 Countries",
             "primary",
             "callback",
             "adm:countries",
@@ -385,8 +414,8 @@ fn default_layout() -> Layout {
         ),
         b(
             "adm_points",
-            "⭐ Buy Coin",
-            "⭐ Buy Coin",
+            "🪙 Buy Coin",
+            "🪙 Buy Coin",
             "primary",
             "callback",
             "adm:points",
@@ -394,8 +423,8 @@ fn default_layout() -> Layout {
     ));
     owner_rows.push(b(
         "adm_button_custom",
-        "🎨 Button text & emoji",
-        "🎨 Button text & emoji",
+        "✏️ Button text & emoji",
+        "✏️ Button text & emoji",
         "primary",
         "callback",
         "adm:button_custom",
@@ -421,8 +450,8 @@ fn default_layout() -> Layout {
     owner_rows.extend(pair(
         b(
             "adm_admins",
-            "👮 Admins",
-            "👮 Admins",
+            "👤 Admins",
+            "👤 Admins",
             "primary",
             "callback",
             "adm:admins",
@@ -438,8 +467,8 @@ fn default_layout() -> Layout {
     ));
     owner_rows.push(b(
         "adm_pe",
-        "🎭 Premium Emoji",
-        "🎭 Premium Emoji",
+        "✨ Premium Emoji",
+        "✨ Premium Emoji",
         "primary",
         "callback",
         "adm:pe",
@@ -486,8 +515,8 @@ fn default_layout() -> Layout {
     ));
     admin_rows.push(b(
         "adm_close",
-        "✖️ Close",
-        "✖️ Close",
+        "✕ Close",
+        "✕ Close",
         "danger",
         "callback",
         "adm:close",
@@ -510,8 +539,17 @@ fn default_layout() -> Layout {
             "callback",
             "setlang:dr",
         ),
+        b(
+            "lang_fa",
+            "🇮🇷 فارسی",
+            "🇮🇷 فارسی",
+            "primary",
+            "callback",
+            "setlang:fa",
+        ),
     ];
     language_buttons[0].full = false;
+    language_buttons[2].full = false;
 
     let mut refer_buttons = vec![b(
         "refer_copy",
@@ -791,8 +829,8 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_number_add_cancel",
-                    "✖️ Cancel",
-                    "✖️ Cancel",
+                    "✕ Cancel",
+                    "✕ Cancel",
                     "danger",
                     "callback",
                     "adm:home",
@@ -935,16 +973,16 @@ fn default_layout() -> Layout {
             vec![
                 b(
                     "adm_pe_auto",
-                    "🪄 Auto-fill official animated emoji",
-                    "🪄 Auto-fill official animated emoji",
+                    "⚙️ Auto-fill official animated emoji",
+                    "⚙️ Auto-fill official animated emoji",
                     "primary",
                     "callback",
                     "adm:pe_auto",
                 ),
                 b(
                     "adm_pe_add",
-                    "✨ Add animated emoji",
-                    "✨ Add animated emoji",
+                    "➕ Add animated emoji",
+                    "➕ Add animated emoji",
                     "primary",
                     "callback",
                     "adm:pe_add",
@@ -959,8 +997,8 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_pe_preview",
-                    "👁 Preview",
-                    "👁 Preview",
+                    "👁️ Preview",
+                    "👁️ Preview",
                     "primary",
                     "callback",
                     "adm:pe_preview",
@@ -983,16 +1021,16 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_pe_reset",
-                    "🗑 Reset all",
-                    "🗑 Reset all",
+                    "🗑️ Reset all",
+                    "🗑️ Reset all",
                     "primary",
                     "callback",
                     "adm:pe_reset",
                 ),
                 b(
                     "adm_pe_back",
-                    "⬅ Admin panel / پنل مدیریت",
-                    "⬅ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
                     "primary",
                     "callback",
                     "adm:home",
@@ -1006,8 +1044,8 @@ fn default_layout() -> Layout {
             "inline",
             vec![b(
                 "adm_pe_back_short",
-                "⬅ Premium Emoji",
-                "⬅ Premium Emoji",
+                "⬅️ Premium Emoji",
+                "⬅️ Premium Emoji",
                 "primary",
                 "callback",
                 "adm:pe",
@@ -1043,6 +1081,7 @@ fn default_layout() -> Layout {
         menus: vec![
             menu("main", "Main menu", "منوی اصلی", "inline", main_buttons),
             menu("wallet", "Wallet", "کیف پول", "inline", wallet_buttons),
+            menu("profile", "Profile", "پروفایل", "inline", profile_buttons()),
             menu(
                 "admin_home",
                 "Admin panel",
@@ -1139,8 +1178,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "copy_code",
-                    "🔢 {code}",
-                    "🔢 {code}",
+                    "🔐 {code}",
+                    "🔐 {code}",
                     "success",
                     "copy",
                     "{code}",
@@ -1229,8 +1268,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
                     "success",
                     "webapp",
                     "{url}",
@@ -1314,6 +1353,122 @@ fn seed_old_customizations(layout: &mut Layout) {
     }
 }
 
+/// Built-in buttons whose label is owned by the central translation table.
+fn button_i18n_key(key: &str) -> Option<String> {
+    match key {
+        "refer_copy" => Some("copy_link".into()),
+        "refer_close" => Some("menu_wallet_back".into()),
+        "open_mini_app" => Some("mini_app_open_button".into()),
+        other if other.starts_with("menu_") && crate::i18n::has(None, other) => {
+            Some(other.to_string())
+        }
+        _ => None,
+    }
+}
+
+fn sync_menu_title(menu: &mut Menu) {
+    let titles: Option<(&str, &str, &str)> = match menu.id.as_str() {
+        "main" => Some(("Main menu", "منوی اصلی", "منوی اصلی")),
+        "wallet" => Some(("Wallet", "کیف پول", "کیف پول")),
+        "profile" => Some(("Profile", "پروفایل", "پروفایل")),
+        "language" => Some(("Language", "زبان", "زبان")),
+        "refer" => Some(("Invite friends", "دعوت دوستان", "دعوت دوستان")),
+        "join" => Some(("Force join", "عضویت اجباری", "عضویت اجباری")),
+        "close" => Some(("Close button", "دکمهٔ بستن", "دکمهٔ بستن")),
+        "mini_app" => Some(("Mini App", "مینی‌اپ", "مینی‌اپ")),
+        "url_link" => Some(("Open link", "باز کردن لینک", "باز کردن لینک")),
+        _ => None,
+    };
+    if let Some((en, dr, fa)) = titles {
+        menu.en = en.into();
+        menu.dr = dr.into();
+        menu.fa = fa.into();
+    } else if menu.fa.trim().is_empty() && !menu.dr.trim().is_empty() {
+        menu.fa = menu.dr.clone();
+    }
+}
+
+/// Old emoji prefixes and the unified professional emoji that replaces them.
+const EMOJI_UPGRADE: &[(&str, &str)] = &[
+    ("💰", "🪙"),
+    ("⭐", "🪙"),
+    ("💵", "💳"),
+    ("🎉", "✅"),
+    ("👑", "👤"),
+    ("👮", "👤"),
+    ("💎", "🏅"),
+    ("🥉", "🏅"),
+    ("🥈", "🏅"),
+    ("🥇", "🏅"),
+    ("💠", "•"),
+    ("🚀", "📱"),
+    ("♻️", "🔄"),
+    ("♻", "🔄"),
+    ("✖️", "✕"),
+    ("✖", "✕"),
+    ("🌍", "🌐"),
+    ("🗣", "🌐"),
+    ("📣", "📢"),
+    ("🔎", "🔍"),
+    ("🧪", "🔐"),
+    ("🛡️", "🔐"),
+    ("🛡", "🔐"),
+    ("🔢", "🔐"),
+    ("🎨", "✏️"),
+    ("⌛", "⏳"),
+    ("⏱", "🕒"),
+    ("🪄", "⚙️"),
+    ("🎭", "✨"),
+    ("✨ Add animated emoji", "➕ Add animated emoji"),
+    ("📱 Get a number", "📲 Get a number"),
+    ("📱 دریافت شماره", "📲 دریافت شماره"),
+    ("⬅ ", "⬅️ "),
+];
+
+fn normalize_emoji(value: &str) -> String {
+    let mut out = value.to_string();
+    for (old, new) in EMOJI_UPGRADE {
+        out = out.replace(old, new);
+    }
+    out
+}
+
+/// Fill the third language column and refresh built-in labels from the central
+/// translation table. Custom buttons created by an admin are left untouched.
+fn sync_builtin_labels(layout: &mut Layout) {
+    for menu in layout.menus.iter_mut() {
+        if !menu.builtin {
+            if menu.fa.trim().is_empty() {
+                menu.fa = menu.dr.clone();
+            }
+            for button in menu.buttons.iter_mut() {
+                if button.fa.trim().is_empty() {
+                    button.fa = button.dr.clone();
+                }
+            }
+            continue;
+        }
+        sync_menu_title(menu);
+        for button in menu.buttons.iter_mut() {
+            if button.fa.trim().is_empty() {
+                button.fa = if button.dr.trim().is_empty() || button.dr == button.en {
+                    button.en.clone()
+                } else {
+                    button.dr.clone()
+                };
+            }
+            if button.custom {
+                continue;
+            }
+            if let Some(key) = button_i18n_key(&button.key) {
+                button.en = crate::i18n::t(Some("en"), &key);
+                button.dr = crate::i18n::t(Some("dr"), &key);
+                button.fa = crate::i18n::t(Some("fa"), &key);
+            }
+        }
+    }
+}
+
 /// Load the persisted layout, filling in any built-in menu that is missing.
 pub fn init(db: &Db) {
     let raw = db.get_setting(SETTING_KEY, "");
@@ -1322,7 +1477,8 @@ pub fn init(db: &Db) {
     } else {
         serde_json::from_str::<Layout>(&raw).unwrap_or_default()
     };
-    for builtin in default_layout().menus {
+    let defaults = default_layout();
+    for builtin in defaults.menus.clone() {
         if !layout.menus.iter().any(|m| m.id == builtin.id) {
             layout.menus.push(builtin);
         }
@@ -1340,23 +1496,19 @@ pub fn init(db: &Db) {
                 button.enabled = false;
             }
         }
-        // The user-facing Mini App button arrived later than the layout, so
-        // upgraded installations get it as well.
+        // Persian language button arrived together with the three-language UI.
         if menu.builtin
-            && menu.id == "main"
-            && !menu.buttons.iter().any(|button| button.key == "menu_app")
+            && menu.id == "language"
+            && !menu.buttons.iter().any(|button| button.key == "lang_fa")
         {
-            menu.buttons.insert(
-                1,
-                b(
-                    "menu_app",
-                    "📱 MINI APP",
-                    "📱 مینی‌اپ",
-                    "success",
-                    "text",
-                    "menu_app",
-                ),
-            );
+            menu.buttons.push(b(
+                "lang_fa",
+                "🇮🇷 فارسی",
+                "🇮🇷 فارسی",
+                "primary",
+                "callback",
+                "setlang:fa",
+            ));
         }
         // Added after the audit log shipped, so upgraded layouts get it too.
         if menu.builtin
@@ -1380,10 +1532,66 @@ pub fn init(db: &Db) {
             {
                 back.en = "🏠 MAIN MENU".into();
                 back.dr = "🏠 منوی اصلی".into();
+                back.fa = "🏠 منوی اصلی".into();
                 back.action = "callback".into();
                 back.value = "bm:open:main".into();
             }
         }
+    }
+    // One-time upgrade: clean main menu (Buy Coins and Invite Friends live in
+    // Profile now) and fill the Persian column for every built-in label.
+    let migrated = db.get_setting("button_layout_i18n_v2", "") != "1";
+    if migrated {
+        if let Some(main_def) = defaults.menus.iter().find(|m| m.id == "main") {
+            if let Some(menu) = layout.menus.iter_mut().find(|m| m.id == "main") {
+                let old = menu.buttons.clone();
+                let mut next = Vec::new();
+                for mut fresh in main_def.buttons.clone() {
+                    if let Some(prev) = old.iter().find(|b| b.key == fresh.key) {
+                        fresh.en = prev.en.clone();
+                        fresh.dr = prev.dr.clone();
+                        fresh.fa = prev.fa.clone();
+                        fresh.emoji = prev.emoji.clone();
+                        fresh.emoji_id = prev.emoji_id.clone();
+                        fresh.style = prev.style.clone();
+                        fresh.enabled = prev.enabled;
+                    }
+                    next.push(fresh);
+                }
+                // Keep administrator-created custom buttons while rebuilding
+                // the built-in main menu. The old migration dropped these.
+                let custom_buttons: Vec<Button> = old
+                    .into_iter()
+                    .filter(|button| {
+                        button.custom && !next.iter().any(|fresh| fresh.key == button.key)
+                    })
+                    .collect();
+                next.extend(custom_buttons);
+                menu.buttons = next;
+            }
+        }
+        sync_builtin_labels(&mut layout);
+        if let Ok(text) = serde_json::to_string(&layout) {
+            db.set_setting(SETTING_KEY, &text);
+        }
+        db.set_setting("button_layout_i18n_v2", "1");
+    }
+    // One-time upgrade: apply the unified emoji set to built-in labels without
+    // touching custom labels or button keys stored by the admin.
+    let emoji_migrated = db.get_setting("button_layout_emoji_v3", "") != "1";
+    if emoji_migrated {
+        for menu in layout.menus.iter_mut().filter(|m| m.builtin) {
+            for button in menu.buttons.iter_mut().filter(|b| !b.custom) {
+                button.en = normalize_emoji(&button.en);
+                button.dr = normalize_emoji(&button.dr);
+                button.fa = normalize_emoji(&button.fa);
+            }
+        }
+        sync_builtin_labels(&mut layout);
+        if let Ok(text) = serde_json::to_string(&layout) {
+            db.set_setting(SETTING_KEY, &text);
+        }
+        db.set_setting("button_layout_emoji_v3", "1");
     }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
 }
@@ -1442,6 +1650,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
         }
         menu.en = clip(&menu.en, 80);
         menu.dr = clip(&menu.dr, 80);
+        menu.fa = clip(&menu.fa, 80);
         if menu.kind != "reply" {
             menu.kind = "inline".into();
         }
@@ -1464,6 +1673,7 @@ pub fn replace_layout(db: &Db, value: &Value) -> Result<usize, String> {
             }
             button.en = clip(&button.en, 80);
             button.dr = clip(&button.dr, 80);
+            button.fa = clip(&button.fa, 80);
             button.emoji = clip(&button.emoji, 8);
             button.emoji_id = button
                 .emoji_id
@@ -1634,9 +1844,18 @@ pub fn menu_button_with_value(menu_id: &str, value: &str, lang: Option<&str>) ->
 }
 
 pub fn label(button: &Button, lang: Option<&str>) -> String {
-    let dari = norm_lang(lang) == "dr";
-    let text = if dari && !button.dr.trim().is_empty() {
+    let code = norm_lang(lang);
+    let preferred = match code {
+        "dr" => &button.dr,
+        "fa" => &button.fa,
+        _ => &button.en,
+    };
+    let text = if !preferred.trim().is_empty() {
+        preferred.clone()
+    } else if code == "fa" && !button.dr.trim().is_empty() && button.dr != button.en {
         button.dr.clone()
+    } else if code == "dr" && !button.fa.trim().is_empty() && button.fa != button.en {
+        button.fa.clone()
     } else if !button.en.trim().is_empty() {
         button.en.clone()
     } else {
@@ -1650,10 +1869,12 @@ pub fn label(button: &Button, lang: Option<&str>) -> String {
 }
 
 pub fn menu_title(menu: &Menu, lang: Option<&str>) -> String {
-    if norm_lang(lang) == "dr" && !menu.dr.trim().is_empty() {
-        menu.dr.clone()
-    } else {
-        menu.en.clone()
+    let code = norm_lang(lang);
+    match code {
+        "dr" if !menu.dr.trim().is_empty() => menu.dr.clone(),
+        "fa" if !menu.fa.trim().is_empty() => menu.fa.clone(),
+        "fa" if !menu.dr.trim().is_empty() => menu.dr.clone(),
+        _ => menu.en.clone(),
     }
 }
 
@@ -1759,12 +1980,16 @@ pub fn inline_button(
     Some(Value::Object(map))
 }
 
+fn back_label(lang: Option<&str>) -> &'static str {
+    match norm_lang(lang) {
+        "dr" => BACK_DR,
+        "fa" => BACK_FA,
+        _ => BACK_EN,
+    }
+}
+
 fn back_button(menu: &Menu, lang: Option<&str>) -> Value {
-    let text = if norm_lang(lang) == "dr" {
-        BACK_DR
-    } else {
-        BACK_EN
-    };
+    let text = back_label(lang);
     json!({"text": text, "callback_data": format!("bm:open:{}", menu.parent)})
 }
 
@@ -1790,11 +2015,7 @@ pub fn render_reply(id: &str, lang: Option<&str>, admin: bool, owner: bool) -> O
         rows.push(row);
     }
     if !menu.parent.is_empty() {
-        let text = if norm_lang(lang) == "dr" {
-            BACK_DR
-        } else {
-            BACK_EN
-        };
+        let text = back_label(lang);
         rows.push(vec![json!({"text": text})]);
     }
     Some(json!({
@@ -1920,12 +2141,12 @@ pub fn menu_view(
         match render_inline(id, lang, admin, owner, &[]) {
             Some(markup) => markup,
             None => json!({"inline_keyboard": [[{
-                "text": label(&Button { key: "close".into(), en: "❌ CLOSE".into(), dr: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
+                "text": label(&Button { key: "close".into(), en: "❌ CLOSE".into(), dr: "❌ بستن".into(), fa: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
                 "callback_data": "ui:close"
             }]]}),
         }
     };
-    Some((format!("{title}\n\n👇"), markup))
+    Some((format!("{title}\n"), markup))
 }
 
 fn normalize(text: &str) -> String {
@@ -1942,6 +2163,8 @@ pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
     }
     let back = normalize(if norm_lang(lang) == "dr" {
         BACK_DR
+    } else if norm_lang(lang) == "fa" {
+        BACK_FA
     } else {
         BACK_EN
     });
@@ -1963,6 +2186,7 @@ pub fn resolve_text(text: &str, lang: Option<&str>) -> Option<Button> {
             let candidates = [
                 normalize(&button.en),
                 normalize(&button.dr),
+                normalize(&button.fa),
                 normalize(&label(button, lang)),
             ];
             if candidates.iter().any(|c| !c.is_empty() && *c == needle) {

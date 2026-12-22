@@ -165,6 +165,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/ready", get(ready))
         .route("/webhooks/ksiiprn", post(ksi_webhook))
         .route("/api/me", get(me))
+        .route("/api/lang", post(set_language))
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
         .route("/api/bots", get(tenant_bots))
@@ -241,6 +242,32 @@ async fn me(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoRespon
         }
         Err(error) => error,
     }
+}
+
+/// Change the signed-in user's interface language from the Mini App. The
+/// selected code is stored in the same user row the bot reads, so the bot and
+/// Mini App stay on one language.
+async fn set_language(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(session) => session,
+        Err(error) => return error,
+    };
+    let code = body.get("lang").and_then(|v| v.as_str()).unwrap_or("");
+    if !crate::i18n::LANGUAGE_NAMES.iter().any(|(c, _)| *c == code) {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "error": "Unsupported language."}),
+        );
+    }
+    app.db.set_lang(session.row.id, code);
+    json_response(
+        StatusCode::OK,
+        json!({"ok": true, "lang": code, "user": session_json(&session.row)}),
+    )
 }
 
 async fn catalog(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {

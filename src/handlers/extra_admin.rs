@@ -57,7 +57,7 @@ fn api_keys_view(ctx: &Ctx) -> (String, Value) {
                 )],
             ),
             crate::keyboards::ib(
-                "🗑 Delete",
+                "🗑️ Delete",
                 Some("danger"),
                 &[("callback_data", json!(format!("adm:api_del:{}", item.id)))],
             ),
@@ -149,7 +149,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(
                 ctx,
                 &format!(
-                    "⭐ <b>Buy Coin management / مدیریت بای‌کوین</b>\n\n👑 Owner balance: <b>{balance}</b>\n🎁 Referral reward: <b>10 Buy Coin per valid invite</b>"
+                    "🪙 <b>Buy Coin management / مدیریت بای‌کوین</b>\n\n👤 Owner balance: <b>{balance}</b>\n🎁 Referral reward: <b>10 Buy Coin per valid invite</b>"
                 ),
                 Some(&json!({"inline_keyboard": rows})),
             )

@@ -2353,7 +2353,7 @@ impl Db {
                 "title_en": "Main menu",
                 "title_dr": "منوی اصلی",
                 "buttons": [
-                    {"id":"get_number","label_en":"📱 Get a number","label_dr":"📱 دریافت شماره","action":"get_numbers","value":"","enabled":true},
+                    {"id":"get_number","label_en":"📲 Get a number","label_dr":"📲 دریافت شماره","action":"get_numbers","value":"","enabled":true},
                     {"id":"help","label_en":"❓ Help","label_dr":"❓ راهنما","action":"help","value":"","enabled":true}
                 ]
             }]
@@ -2391,7 +2391,7 @@ impl Db {
         let get_number = menu
             .get("get_number_label")
             .and_then(Value::as_str)
-            .unwrap_or("📱 Get a number")
+            .unwrap_or("📲 Get a number")
             .to_string();
         let help = menu
             .get("help_label")
@@ -3274,12 +3274,7 @@ impl Db {
     pub fn set_crypto_invoice_status(&self, reference: &str, status: &str) -> bool {
         if !matches!(
             status,
-            "waiting"
-                | "confirming"
-                | "expired"
-                | "failed"
-                | "underpaid"
-                | "held"
+            "waiting" | "confirming" | "expired" | "failed" | "underpaid" | "held"
         ) {
             return false;
         }

@@ -175,6 +175,7 @@ fn end_user_keyboards_read_the_layout_and_keep_callbacks() {
             key: "svc_whatsapp".into(),
             en: "WA CUSTOM".into(),
             dr: "واتس‌اپ ویژه".into(),
+            fa: "واتس‌اپ ویژه".into(),
             emoji: String::new(),
             emoji_id: String::new(),
             style: "danger".into(),
@@ -222,6 +223,7 @@ fn layout_edits_persist_and_custom_menus_render() {
             id: "sub".into(),
             en: "Sub menu".into(),
             dr: "زیرمنو".into(),
+            fa: "زیرمنو".into(),
             kind: "inline".into(),
             parent: "main".into(),
             builtin: false,
@@ -230,6 +232,7 @@ fn layout_edits_persist_and_custom_menus_render() {
                     key: "sub_link".into(),
                     en: "COPY".into(),
                     dr: "کاپی".into(),
+                    fa: "کپی".into(),
                     emoji: String::new(),
                     emoji_id: String::new(),
                     style: "success".into(),
@@ -245,6 +248,7 @@ fn layout_edits_persist_and_custom_menus_render() {
                     key: "sub_open".into(),
                     en: "MAIN".into(),
                     dr: "اصلی".into(),
+                    fa: "اصلی".into(),
                     emoji: String::new(),
                     emoji_id: String::new(),
                     style: String::new(),
@@ -294,6 +298,7 @@ fn editor_preview_uses_the_real_keyboard_layout() {
             key: key.into(),
             en: en.into(),
             dr: en.into(),
+            fa: en.into(),
             emoji: String::new(),
             emoji_id: String::new(),
             style: String::new(),
@@ -310,6 +315,7 @@ fn editor_preview_uses_the_real_keyboard_layout() {
         id: "preview".into(),
         en: "Preview".into(),
         dr: "پیش‌نمایش".into(),
+        fa: "پیش‌نمایش".into(),
         kind: "inline".into(),
         parent: String::new(),
         builtin: false,
@@ -343,6 +349,7 @@ fn unfinished_features_are_never_rendered_as_buttons() {
         key: "menu_2fa".into(),
         en: "CHECKER".into(),
         dr: "بررسی‌کننده".into(),
+        fa: "بررسی‌کننده".into(),
         action: "text".into(),
         value: "menu_2fa".into(),
         enabled: true,
@@ -351,6 +358,7 @@ fn unfinished_features_are_never_rendered_as_buttons() {
             key: String::new(),
             en: String::new(),
             dr: String::new(),
+            fa: String::new(),
             emoji: String::new(),
             emoji_id: String::new(),
             style: String::new(),
@@ -475,4 +483,42 @@ fn mini_app_editor_saves_a_valid_layout_and_rejects_broken_ones() {
             .en,
         "GET NUMBER"
     );
+}
+
+#[test]
+fn main_menu_migration_preserves_admin_created_custom_buttons() {
+    let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = Db::open(&dir.path().join("t.db")).expect("open db");
+    buttons::init(&db);
+
+    buttons::mutate(&db, |layout| {
+        let main = layout
+            .menus
+            .iter_mut()
+            .find(|menu| menu.id == "main")
+            .expect("main menu");
+        let mut custom = main.buttons[0].clone();
+        custom.key = "custom_main_action".into();
+        custom.en = "CUSTOM ACTION".into();
+        custom.dr = "عمل سفارشی".into();
+        custom.fa = "عمل سفارشی".into();
+        custom.value = "custom:action".into();
+        custom.custom = true;
+        main.buttons.push(custom);
+    });
+
+    // Simulate an installation that has not yet run the v2 layout migration.
+    db.set_setting("button_layout_i18n_v2", "0");
+    buttons::init(&db);
+
+    let main = buttons::find_menu("main").expect("main menu");
+    let custom = main
+        .buttons
+        .iter()
+        .find(|button| button.key == "custom_main_action")
+        .expect("custom main-menu button must survive migration");
+    assert_eq!(custom.en, "CUSTOM ACTION");
+    assert_eq!(custom.value, "custom:action");
+    assert!(custom.custom);
 }

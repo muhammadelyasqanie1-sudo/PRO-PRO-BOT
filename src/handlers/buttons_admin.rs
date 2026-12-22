@@ -132,22 +132,23 @@ To link a button to a menu, set its action to <b>callback</b> and value to <code
     ]);
     rows.push(vec![
         row("✏️ Dari title", &format!("bm:mfield:{}:dr", menu.id)),
-        row(
-            if menu.kind == "reply" {
-                "🔗 Make inline"
-            } else {
-                "⌨️ Make reply"
-            },
-            &format!("bm:kind:{}", menu.id),
-        ),
+        row("✏️ Persian title", &format!("bm:mfield:{}:fa", menu.id)),
     ]);
+    rows.push(vec![row(
+        if menu.kind == "reply" {
+            "🔗 Make inline"
+        } else {
+            "⌨️ Make reply"
+        },
+        &format!("bm:kind:{}", menu.id),
+    )]);
     rows.push(vec![row(
         "📁 Parent menu",
         &format!("bm:parent:{}", menu.id),
     )]);
     if !menu.builtin {
         rows.push(vec![row(
-            "🗑 Delete menu",
+            "🗑️ Delete menu",
             &format!("bm:delmenu:{}", menu.id),
         )]);
     } else {
@@ -186,7 +187,7 @@ async fn show_button(ctx: &Ctx, menu_id: &str, index: usize) {
     let text = format!(
         "🔘 <b>Button editor</b>\n\n\
 Menu: <b>{}</b>\nKey: <code>{}</code>\n\
-English: {}\nDari: {}\nEmoji: {}\nPremium emoji ID: <code>{}</code>\n\
+English: {}\nDari: {}\nPersian: {}\nEmoji: {}\nPremium emoji ID: <code>{}</code>\n\
 Style: <b>{}</b>  ·  Enabled: <b>{}</b>\n\
 Action: <b>{}</b>\nValue / callback: <code>{}</code>\n\
 Role: {}\n\n\
@@ -202,6 +203,11 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             "—"
         } else {
             button.dr.as_str()
+        },
+        if button.fa.is_empty() {
+            "—"
+        } else {
+            button.fa.as_str()
         },
         if button.emoji.is_empty() {
             "—"
@@ -242,12 +248,13 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             row("✏️ English text", &format!("bm:field:{base}:en")),
             row("✏️ Dari text", &format!("bm:field:{base}:dr")),
         ],
+        vec![row("✏️ Persian text", &format!("bm:field:{base}:fa"))],
         vec![
             row("😀 Emoji", &format!("bm:field:{base}:emoji")),
-            row("🎭 Premium emoji ID", &format!("bm:field:{base}:emoji_id")),
+            row("✨ Premium emoji ID", &format!("bm:field:{base}:emoji_id")),
         ],
         vec![
-            row("🎨 Style", &format!("bm:style:{base}")),
+            row("✏️ Style", &format!("bm:style:{base}")),
             row("⚙️ Action", &format!("bm:actions:{base}")),
         ],
         vec![row(
@@ -276,7 +283,7 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             row("⬆️ Move up", &format!("bm:up:{base}")),
             row("⬇️ Move down", &format!("bm:down:{base}")),
         ],
-        vec![row("🗑 Delete button", &format!("bm:del:{base}"))],
+        vec![row("🗑️ Delete button", &format!("bm:del:{base}"))],
         vec![row("⬅️ Back to menu", &format!("bm:menu:{menu_id}"))],
     ];
     edit(ctx, &text, &json!({"inline_keyboard": rows})).await;
@@ -289,6 +296,7 @@ async fn prompt_button_field(ctx: &Ctx, menu_id: &str, index: usize, field: &str
     let hint = match field {
         "en" => "Send the new <b>English</b> button text.",
         "dr" => "Send the new <b>Dari</b> button text.",
+        "fa" => "Send the new <b>Persian</b> button text.",
         "emoji" => "Send the emoji to show before the text, or <code>-</code> to remove it.",
         "emoji_id" => {
             "Send the numeric premium <b>custom_emoji_id</b>, or <code>-</code> to remove it."
@@ -311,10 +319,10 @@ async fn prompt_menu_field(ctx: &Ctx, menu_id: &str, field: &str) {
     let mut session = ctx.app.session(ctx.user_id);
     session.state = Some(format!("bmm:{menu_id}:{field}"));
     ctx.app.save_session(ctx.user_id, session);
-    let hint = if field == "dr" {
-        "Send the new <b>Dari</b> menu title."
-    } else {
-        "Send the new <b>English</b> menu title."
+    let hint = match field {
+        "dr" => "Send the new <b>Dari</b> menu title.",
+        "fa" => "Send the new <b>Persian</b> menu title.",
+        _ => "Send the new <b>English</b> menu title.",
     };
     ctx.reply_markup(
         &format!("{hint}\n\nSend /cancel to abort."),
@@ -334,7 +342,7 @@ async fn action_picker(ctx: &Ctx, menu_id: &str, index: usize) {
                 "text" => "📝 Text / menu action",
                 "callback" => "🔘 Callback data",
                 "url" => "🔗 URL",
-                "webapp" => "🚀 Web App",
+                "webapp" => "📱 Web App",
                 _ => "📋 Copy text",
             },
             &format!("bm:setaction:{base}:{action}"),
@@ -468,7 +476,13 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
         _ => {}
     }
     if !ctx.is_admin() {
-        ctx.answer(Some("Not authorized."), true).await;
+        let lang = ctx.app.lang_of(ctx.user_id);
+        let message = match crate::i18n::norm_lang(lang.as_deref()) {
+            "dr" => "اجازهٔ دسترسی ندارید.",
+            "fa" => "دسترسی مجاز نیست.",
+            _ => "Not authorized.",
+        };
+        ctx.answer(Some(message), true).await;
         return;
     }
     ctx.answer(None, false).await;
@@ -487,6 +501,7 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                 id: id.clone(),
                 en: "New menu".into(),
                 dr: "منوی جدید".into(),
+                fa: "منوی جدید".into(),
                 kind: "inline".into(),
                 parent: String::new(),
                 builtin: false,
@@ -641,6 +656,7 @@ pub async fn on_callback(ctx: &Ctx, rest: &str) {
                             key,
                             en: "New button".into(),
                             dr: "دکمه جدید".into(),
+                            fa: "دکمه جدید".into(),
                             emoji: String::new(),
                             emoji_id: String::new(),
                             style: "primary".into(),
@@ -766,14 +782,12 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         let mut valid = true;
         match field {
-            "en" | "dr" => {
+            "en" | "dr" | "fa" => {
                 let value: String = text.chars().take(60).collect();
-                update_button(db, menu_id, index, |button| {
-                    if field == "en" {
-                        button.en = value;
-                    } else {
-                        button.dr = value;
-                    }
+                update_button(db, menu_id, index, |button| match field {
+                    "en" => button.en = value,
+                    "dr" => button.dr = value,
+                    _ => button.fa = value,
                 });
             }
             "emoji" => {
@@ -833,10 +847,10 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         let mut done = false;
         buttons::mutate(db, |layout| {
             if let Some(menu) = buttons::find_menu_mut(layout, menu_id) {
-                if field == "dr" {
-                    menu.dr = value;
-                } else {
-                    menu.en = value;
+                match field {
+                    "dr" => menu.dr = value,
+                    "fa" => menu.fa = value,
+                    _ => menu.en = value,
                 }
                 done = true;
             }

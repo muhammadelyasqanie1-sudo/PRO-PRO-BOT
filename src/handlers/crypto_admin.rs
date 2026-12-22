@@ -58,7 +58,7 @@ fn panel_rows(owner: bool) -> Vec<Vec<Value>> {
     if owner {
         rows.push(vec![
             btn("✏️ Rate", "adm:crypto_rate"),
-            btn("💵 Packages", "adm:crypto_packages"),
+            btn("💳 Packages", "adm:crypto_packages"),
         ]);
     }
     rows.push(vec![btn("📋 Held / underpaid", "adm:crypto_invoices")]);
@@ -79,7 +79,7 @@ async fn show_panel(ctx: &Ctx) {
     let text = format!(
         "₿ <b>Crypto top-up / شارژ کریپتو</b>\n\n\
          🪙 Rate / نرخ: <b>{rate}</b> Buy Coin per $1\n\
-         💵 Packages / بسته‌ها: <b>{}</b>\n\
+         💳 Packages / بسته‌ها: <b>{}</b>\n\
          🔌 Provider / ارائه‌دهنده: <b>{}</b>\n\
          ⏳ Open invoices / فاکتور باز: <b>{open}</b>\n\
          🧾 Needs review / نیاز به بررسی: <b>{review}</b>\n\n\
@@ -110,7 +110,11 @@ async fn show_invoices(ctx: &Ctx) {
     let rate = crypto_pay::points_per_usd(&ctx.app);
     for invoice in &invoices {
         let price = crypto::price_usd(invoice.price_cents);
-        let icon = if invoice.status == "held" { "🔒" } else { "⚠️" };
+        let icon = if invoice.status == "held" {
+            "🔒"
+        } else {
+            "⚠️"
+        };
         lines.push(format!(
             "{icon} <code>{}</code> · <b>${price}</b> · user <code>{}</code>",
             esc(&invoice.reference),
@@ -198,17 +202,26 @@ async fn show_history(ctx: &Ctx, offset: i64) {
         rows.push(nav);
     }
     for invoice in &invoices {
-        let label: String = format!("🔎 ${} · {}", crypto::price_usd(invoice.price_cents), invoice.reference)
-            .chars()
-            .take(60)
-            .collect();
+        let label: String = format!(
+            "🔍 ${} · {}",
+            crypto::price_usd(invoice.price_cents),
+            invoice.reference
+        )
+        .chars()
+        .take(60)
+        .collect();
         rows.push(vec![btn(
             &label,
             &format!("adm:crypto_inv:{}", invoice.reference),
         )]);
     }
     rows.push(vec![btn("⬅️ Crypto", "adm:crypto")]);
-    edit(ctx, &lines.join("\n"), Some(&json!({"inline_keyboard": rows}))).await;
+    edit(
+        ctx,
+        &lines.join("\n"),
+        Some(&json!({"inline_keyboard": rows})),
+    )
+    .await;
 }
 
 async fn show_invoice(ctx: &Ctx, reference: &str) {
@@ -224,14 +237,14 @@ async fn show_invoice(ctx: &Ctx, reference: &str) {
     let text = format!(
         "🧾 <b>Invoice</b> <code>{}</code>\n\n\
          👤 User / کاربر: <code>{}</code>\n\
-         💵 Price / قیمت: <b>${}</b>\n\
-         💰 Invoiced amount / مبلغ فاکتور: <b>{}</b> <b>{}</b>\n\
+         💳 Price / قیمت: <b>${}</b>\n\
+         🪙 Invoiced amount / مبلغ فاکتور: <b>{}</b> <b>{}</b>\n\
          📍 Address / آدرس: <code>{}</code>\n\
          🆔 Provider payment: <code>{}</code>\n\
          📌 Status / وضعیت: <b>{}</b>\n\
          🪙 Credited / شارژشده: <b>{}</b>\n\
          🕒 Created / ایجاد: <code>{}</code>\n\
-         ⌛ Expires / انقضا: <code>{}</code>",
+         ⏳ Expires / انقضا: <code>{}</code>",
         esc(&invoice.reference),
         invoice.user_id,
         crypto::price_usd(invoice.price_cents),
@@ -241,8 +254,18 @@ async fn show_invoice(ctx: &Ctx, reference: &str) {
         esc(&invoice.provider_payment_id),
         esc(&invoice.status),
         invoice.credited_points,
-        esc(&invoice.created_at.chars().take(16).collect::<String>().replace('T', " ")),
-        esc(&invoice.expires_at.chars().take(16).collect::<String>().replace('T', " ")),
+        esc(&invoice
+            .created_at
+            .chars()
+            .take(16)
+            .collect::<String>()
+            .replace('T', " ")),
+        esc(&invoice
+            .expires_at
+            .chars()
+            .take(16)
+            .collect::<String>()
+            .replace('T', " ")),
     );
     let mut rows: Vec<Vec<Value>> = Vec::new();
     if ctx.is_owner() && invoice.status != "credited" {
@@ -265,7 +288,7 @@ async fn show_invoice(ctx: &Ctx, reference: &str) {
             ),
         ]);
     }
-        rows.push(vec![btn("⬅️ Held / underpaid", "adm:crypto_invoices")]);
+    rows.push(vec![btn("⬅️ Held / underpaid", "adm:crypto_invoices")]);
     if ctx.is_owner() && invoice.status == "credited" {
         rows[0].insert(1, btn("🗂 History", "adm:crypto_history"));
     }
@@ -307,7 +330,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             edit(
                 ctx,
                 &format!(
-                    "💵 <b>Deposit packages</b>\nSend up to 6 prices in US dollars, separated by commas, for example <code>5,10,25,50</code>.\nEach price must be between $1 and $1000.\nCurrent: <b>{}</b>\n\nSend /cancel to abort.",
+                    "💳 <b>Deposit packages</b>\nSend up to 6 prices in US dollars, separated by commas, for example <code>5,10,25,50</code>.\nEach price must be between $1 and $1000.\nCurrent: <b>{}</b>\n\nSend /cancel to abort.",
                     packages_text(&crypto_pay::packages(&ctx.app))
                 ),
                 Some(&back_keyboard()),
@@ -452,11 +475,8 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             Err(error) => {
                 clear_state(ctx);
                 log::error!("Manual crypto credit failed for {reference}: {error}");
-                ctx.reply_markup(
-                    "The credit failed. Check the logs.",
-                    Some(&back_keyboard()),
-                )
-                .await;
+                ctx.reply_markup("The credit failed. Check the logs.", Some(&back_keyboard()))
+                    .await;
             }
         }
     }

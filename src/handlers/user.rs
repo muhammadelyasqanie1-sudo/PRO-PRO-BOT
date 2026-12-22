@@ -9,8 +9,8 @@ use crate::api::TgError;
 use crate::db::{digits, PhoneNumber};
 use crate::i18n::{fill, lang_display, t, t_all};
 use crate::keyboards::{
-    close_button, ib, language_keyboard, menu_keyboard, number_choice_keyboard, refer_keyboard,
-    url_keyboard, wallet_keyboard,
+    close_button, ib, language_keyboard, menu_keyboard, number_choice_keyboard, profile_keyboard,
+    refer_keyboard, url_keyboard, wallet_keyboard,
 };
 use crate::telegram::Ctx;
 use crate::ui::{bar, country_flag, html_escape, mask_number, number_prefix, THIN, WIDE};
@@ -112,26 +112,29 @@ pub async fn open_mini_app(ctx: &Ctx) {
             };
         }
     }
+    let lang = ctx.app.lang_of(ctx.user_id);
     if !url.starts_with("https://") {
-        ctx.reply("Mini App is not configured yet. Set MINI_APP_URL to this Railway service's public HTTPS URL.")
+        ctx.reply(&t(lang.as_deref(), "mini_app_not_configured"))
             .await;
         return;
     }
     let target = format!("{}/", url.trim_end_matches('/'));
-    let markup =
-        crate::buttons::render_inline("mini_app", None, false, false, &[("url", target.clone())])
-            .unwrap_or_else(|| {
-                json!({"inline_keyboard": [[ib(
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-                    Some("success"),
-                    &[("web_app", json!({"url": target}))],
-                )]]})
-            });
-    ctx.reply_markup(
-        "Open your premium number workspace / فضای مدیریت شماره‌های خود را باز کنید:",
-        Some(&markup),
+    let markup = crate::buttons::render_inline(
+        "mini_app",
+        lang.as_deref(),
+        false,
+        false,
+        &[("url", target.clone())],
     )
-    .await;
+    .unwrap_or_else(|| {
+        json!({"inline_keyboard": [[ib(
+            &t(lang.as_deref(), "mini_app_open_button"),
+            Some("success"),
+            &[("web_app", json!({"url": target}))],
+        )]]})
+    });
+    ctx.reply_markup(&t(lang.as_deref(), "mini_app_open_text"), Some(&markup))
+        .await;
 }
 
 pub async fn route_text(ctx: &Ctx) {
@@ -218,7 +221,8 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                     ("joined", row.joined_at.chars().take(10).collect::<String>()),
                 ],
             );
-            ctx.reply(&text).await;
+            let markup = profile_keyboard(Some(&lang));
+            ctx.reply_markup(&text, Some(&markup)).await;
         }
         "menu_refer" | "menu_invite" => {
             let link = format!("https://t.me/{}?start={}", app.tg.username, ctx.user_id);
@@ -318,24 +322,30 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
             let mut lines = Vec::new();
             for item in history {
                 let label = if item.reason == "referral" {
-                    "Buy Coin referral / پاداش دعوت بای‌کوین".to_string()
+                    t(Some(&lang), "history_referral")
                 } else if let Some(target) = item.reason.strip_prefix("transfer_to:") {
-                    format!("Sent to {target} / ارسال به کاربر")
+                    fill(
+                        &t(Some(&lang), "history_sent"),
+                        &[("target", html_escape(target))],
+                    )
                 } else if let Some(source) = item.reason.strip_prefix("transfer_from:") {
-                    format!("Received from {source} / دریافت از کاربر")
+                    fill(
+                        &t(Some(&lang), "history_received"),
+                        &[("source", html_escape(source))],
+                    )
                 } else if item.reason == "initial_owner_bonus" {
-                    "Initial Buy Coin / بای‌کوین اولیه".into()
+                    t(Some(&lang), "history_initial_bonus")
                 } else if item.reason == "admin_adjustment" {
-                    "Buy Coin adjustment / تغییر بای‌کوین".into()
+                    t(Some(&lang), "history_admin_adjustment")
                 } else {
                     item.reason.clone()
                 };
                 let mark = if item.delta > 0 {
-                    format!("🟢  +{}", item.delta)
+                    format!("▲  +{}", item.delta)
                 } else if item.delta < 0 {
-                    format!("🔴  −{}", item.delta.abs())
+                    format!("▼  −{}", item.delta.abs())
                 } else {
-                    "⚪  0".into()
+                    "•  0".into()
                 };
                 lines.push(format!("{mark}   ·   {}", html_escape(&label)));
             }
@@ -450,7 +460,8 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                         );
                         if let Some(code) = found {
                             format!(
-                                "🔐  <b>Code</b>  <code>{}</code>  ·  <i>{seen}</i>",
+                                "🔐  <b>{}</b>  <code>{}</code>  ·  <i>{seen}</i>",
+                                t(Some(&lang), "session_otp_code"),
                                 html_escape(&code)
                             )
                         } else {
@@ -559,13 +570,16 @@ fn assigned_payload(
     let mut blocks = Vec::new();
     for item in assigned {
         blocks.push(format!(
-            "🛡  <b>{} · {}  {}</b>\n{}\n👤  <b>PREFIX</b>   <code>{}</code>\n📞  <b>NUMBER</b>  <code>{}</code>\n🔐  <b>OTP</b>      {}",
+            "🔐  <b>{} · {}  {}</b>\n{}\n👤  <b>{}</b>   <code>{}</code>\n📞  <b>{}</b>  <code>{}</code>\n🔐  <b>{}</b>      {}",
             html_escape(service).to_uppercase(),
             country_flag(&item.country),
             html_escape(&item.country).to_uppercase(),
             WIDE,
+            t(Some(lang), "assigned_prefix"),
             html_escape(&number_prefix(&item.number)),
+            t(Some(lang), "assigned_number_label"),
             html_escape(&mask_number(&item.number)),
+            t(Some(lang), "assigned_otp_label"),
             t(Some(lang), "assigned_waiting"),
         ));
     }
@@ -1058,7 +1072,7 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
 
     if state == "points_transfer_target" {
         if !value.chars().all(|c| c.is_ascii_digit()) || value.is_empty() {
-            ctx.reply("Send the Telegram ID of a user registered in this bot, or /cancel. / آی‌دی کاربری را بفرستید که همین ربات را شروع کرده باشد.")
+            ctx.reply(&t(lang.as_deref(), "send_points_target_invalid"))
                 .await;
             return;
         }
@@ -1067,8 +1081,7 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
             Err(_) => return,
         };
         if recipient_id == ctx.user_id {
-            ctx.reply("You cannot transfer Buy Coin to yourself. / نمی‌توانید بای‌کوین را به خودتان انتقال دهید؛ آی‌دی دیگری بفرستید یا /cancel.")
-                .await;
+            ctx.reply(&t(lang.as_deref(), "send_points_self")).await;
             return;
         }
         let recipient = app.db.get_user(recipient_id);
@@ -1098,7 +1111,7 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
         let amount: i64 = match value.parse() {
             Ok(v) if v > 0 && v <= 1_000_000_000 => v,
             _ => {
-                ctx.reply("Send a whole Buy Coin amount between 1 and 1,000,000,000, or /cancel. / مقدار صحیح بای‌کوین را بفرستید.")
+                ctx.reply(&t(lang.as_deref(), "send_points_amount_invalid"))
                     .await;
                 return;
             }
@@ -1142,9 +1155,13 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
             );
             ctx.reply(&text).await;
             if let Some(id) = recipient_id {
-                let notice = format!(
-                    "🎁 You received {amount} points from user <code>{}</code>.",
-                    ctx.user_id
+                let recipient_lang = app.lang_of(id);
+                let notice = fill(
+                    &t(recipient_lang.as_deref(), "send_points_received"),
+                    &[
+                        ("amount", amount.to_string()),
+                        ("uid", ctx.user_id.to_string()),
+                    ],
                 );
                 let _ = app.tg.send_message(&json!(id), &notice, None).await;
             }
@@ -1165,7 +1182,7 @@ pub fn copy_keyboard(code: Option<&str>, number: &str) -> Value {
         )
         .unwrap_or_else(|| {
             ib(
-                "🔢  Copy code",
+                &format!("🔐  {}", t(None, "copy_code")),
                 Some("success"),
                 &[("copy_text", json!({"text": code}))],
             )
@@ -1178,7 +1195,7 @@ pub fn copy_keyboard(code: Option<&str>, number: &str) -> Value {
     )
     .unwrap_or_else(|| {
         ib(
-            "📞  Copy number",
+            &format!("📞  {}", t(None, "copy_number")),
             Some("success"),
             &[("copy_text", json!({"text": number}))],
         )
