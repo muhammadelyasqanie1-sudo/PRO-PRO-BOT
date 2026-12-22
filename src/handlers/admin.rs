@@ -170,7 +170,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             app.save_session(ctx.user_id, session);
             edit(
                 ctx,
-                "🎨 <b>Button text & emoji editor</b>\nSend one line in this format:\n<code>menu_numbers | Get Number | دریافت شماره | 5368324170671202286</code>\n\nFields: button key | English text | Dari text | custom emoji ID. Use <code>-</code> for normal emoji/no premium icon.\nKeys: menu_numbers, menu_sessions, menu_withdraw, menu_2fa, menu_points, menu_invite, menu_language, menu_support, menu_about, menu_admin.\n\nSend /cancel to abort.",
+                "✏️ <b>Button text & emoji editor</b>\nSend one line in this format:\n<code>menu_numbers | Get Number | دریافت شماره | 5368324170671202286</code>\n\nFields: button key | English text | Dari text | custom emoji ID. Use <code>-</code> for normal emoji/no premium icon.\nKeys: menu_numbers, menu_sessions, menu_withdraw, menu_2fa, menu_points, menu_invite, menu_language, menu_support, menu_about, menu_admin.\n\nSend /cancel to abort.",
                 Some(&back_keyboard()),
             )
             .await;
@@ -204,7 +204,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                     .join(", ")
             };
             let text = format!(
-                "📊 <b>Statistics</b>\n\n👥 Total users: <b>{}</b>\n🟢 Active (can receive messages): <b>{}</b>\n🚫 Banned: <b>{}</b>\n🆕 Joined today: <b>{}</b>\n📅 Joined last 7 days: <b>{}</b>\n🎁 Total referrals: <b>{}</b>\n🗣 Languages: {}",
+                "📊 <b>Statistics</b>\n\n👥 Total users: <b>{}</b>\n🟢 Active (can receive messages): <b>{}</b>\n🚫 Banned: <b>{}</b>\n🆕 Joined today: <b>{}</b>\n📅 Joined last 7 days: <b>{}</b>\n🎁 Total referrals: <b>{}</b>\n🌐 Languages: {}",
                 s.total, s.active, s.banned, s.today, s.week, s.referrals, langs
             );
             edit(
@@ -250,7 +250,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                         match db.broadcast_job() {
                             Some(job) => {
                                 text.push_str(&format!(
-                                    "\n\n📣 <b>Current broadcast: {}</b>\n✅ Delivered: <b>{}</b> · 🚫 Blocked: <b>{}</b> · ⚠️ Failed: <b>{}</b>",
+                                    "\n\n📢 <b>Current broadcast: {}</b>\n✅ Delivered: <b>{}</b> · 🚫 Blocked: <b>{}</b> · ⚠️ Failed: <b>{}</b>",
                                     if job.paused() { "paused" } else { job.status.as_str() },
                                     job.sent, job.blocked, job.failed
                                 ));
@@ -350,7 +350,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 .take(30)
                 .map(|name| {
                     vec![crate::keyboards::btn(
-                        &format!("🌍 {name}"),
+                        &format!("🌐 {name}"),
                         "adm:country_info",
                     )]
                 })
@@ -378,7 +378,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             ));
             edit(
                 ctx,
-                "🌍 <b>Country management / مدیریت کشورها</b>\n\nBuilt-in countries are available when adding numbers. Add extra country names here; / نام کشور جدید را اضافه کنید.",
+                "🌐 <b>Country management / مدیریت کشورها</b>\n\nBuilt-in countries are available when adding numbers. Add extra country names here; / نام کشور جدید را اضافه کنید.",
                 Some(&json!({"inline_keyboard": rows})),
             )
             .await;
@@ -764,7 +764,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             let released = db.release_expired_numbers(db.number_ttl_minutes());
             if released > 0 {
                 ctx.answer(
-                    Some(&format!("♻️ Released {released} expired number(s).")),
+                    Some(&format!("🔄 Released {released} expired number(s).")),
                     true,
                 )
                 .await;
@@ -861,7 +861,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             }
             db.clear_broadcast_job();
             app.clear_broadcast_pause();
-            edit(ctx, "🗑 Broadcast job discarded.", Some(&back_keyboard())).await;
+            edit(ctx, "🗑️ Broadcast job discarded.", Some(&back_keyboard())).await;
         }
         _ => {}
     }
@@ -926,14 +926,14 @@ async fn show_number_stock(ctx: &Ctx, owner: bool) {
     let assigned = db.assigned_count();
     let ttl = db.number_ttl_minutes();
     let lifecycle = format!(
-        "🟢 Available: <b>{}</b>  ·  🔒 Assigned: <b>{}</b>\n⏱ Auto-release / آزادسازی خودکار: <b>{}</b>",
+        "🟢 Available: <b>{}</b>  ·  🔒 Assigned: <b>{}</b>\n🕒 Auto-release / آزادسازی خودکار: <b>{}</b>",
         numbers.len(),
         assigned,
         ttl_label(ttl)
     );
     let lifecycle_row = vec![
-        crate::keyboards::btn(&format!("⏱ TTL: {}", ttl_label(ttl)), "adm:num_ttl"),
-        crate::keyboards::btn("♻️ Release expired", "adm:num_release"),
+        crate::keyboards::btn(&format!("🕒 TTL: {}", ttl_label(ttl)), "adm:num_ttl"),
+        crate::keyboards::btn("🔄 Release expired", "adm:num_release"),
     ];
     if numbers.is_empty() {
         edit(
@@ -956,7 +956,7 @@ async fn show_number_stock(ctx: &Ctx, owner: bool) {
     let mut rows: Vec<Vec<Value>> = numbers
         .iter()
         .map(|n| {
-            let label: String = format!("🗑 #{} {} · {} · {}", n.id, n.service, n.country, n.number)
+            let label: String = format!("🗑️ #{} {} · {} · {}", n.id, n.service, n.country, n.number)
                 .chars()
                 .take(60)
                 .collect();
@@ -998,7 +998,7 @@ async fn show_channels(ctx: &Ctx) {
     let mut rows: Vec<Vec<Value>> = channels
         .iter()
         .map(|c| {
-            let label: String = format!("🗑 Remove {}", c.title).chars().take(60).collect();
+            let label: String = format!("🗑️ Remove {}", c.title).chars().take(60).collect();
             vec![crate::keyboards::btn(
                 &label,
                 &format!("adm:chdel:{}", c.chat_id),
@@ -1025,7 +1025,7 @@ async fn show_channels(ctx: &Ctx) {
 async fn show_admins(ctx: &Ctx) {
     let admins = ctx.app.db.list_admins();
     let owner_id = ctx.app.settings.owner_id;
-    let mut lines = vec![format!("👑 <code>{owner_id}</code> (owner)")];
+    let mut lines = vec![format!("👤 <code>{owner_id}</code> (owner)")];
     for a in &admins {
         lines.push(format!("• <code>{a}</code>"));
     }
@@ -1033,7 +1033,7 @@ async fn show_admins(ctx: &Ctx) {
         .iter()
         .map(|a| {
             vec![crate::keyboards::btn(
-                &format!("🗑 Remove {a}"),
+                &format!("🗑️ Remove {a}"),
                 &format!("adm:ad_del:{a}"),
             )]
         })
@@ -1049,7 +1049,7 @@ async fn show_admins(ctx: &Ctx) {
     ));
     edit(
         ctx,
-        &format!("👮 <b>Admins</b>\n\n{}", lines.join("\n")),
+        &format!("👤 <b>Admins</b>\n\n{}", lines.join("\n")),
         Some(&json!({"inline_keyboard": rows})),
     )
     .await;
@@ -1155,7 +1155,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                 "sendMessage",
                 json!({
                     "chat_id": ctx.chat_id,
-                    "text": format!("📣 Send the message above to <b>{total}</b> users?"),
+                    "text": format!("📢 Send the message above to <b>{total}</b> users?"),
                     "parse_mode": "HTML",
                     "reply_to_message_id": ctx.message_id,
                     "reply_markup": markup,
@@ -1405,7 +1405,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
                 app.save_session(ctx.user_id, session);
             }
             let text = format!(
-                "✅ <b>Number import result</b>\n📱 Service: <b>{}</b>\n🌍 Country: <b>{}</b>\n➕ Added: <b>{added}</b>\n♻️ Duplicates skipped: <b>{duplicates}</b>\n⚠️ Invalid lines skipped: <b>{invalid}</b>{}",
+                "✅ <b>Number import result</b>\n📱 Service: <b>{}</b>\n🌐 Country: <b>{}</b>\n➕ Added: <b>{added}</b>\n🔄 Duplicates skipped: <b>{duplicates}</b>\n⚠️ Invalid lines skipped: <b>{invalid}</b>{}",
                 esc(&service),
                 esc(&country),
                 if added == 0 {
@@ -1428,7 +1428,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             };
             let reply = match state {
                 "user_info" => format!(
-                    "🔎 <b>User</b>\n\n🆔 <code>{}</code>\n🏷 {}\n🌐 {}\n🗣 Language: {}\n👥 Referrals: {}  ·  Invited by: {}\n🚫 Banned: {}  ·  🟢 Active: {}\n📅 Joined: {}\n👁 Last seen: {}",
+                    "🔍 <b>User</b>\n\n🆔 <code>{}</code>\n🏷️ {}\n🌐 {}\n🌐 Language: {}\n👥 Referrals: {}  ·  Invited by: {}\n🚫 Banned: {}  ·  🟢 Active: {}\n📅 Joined: {}\n👁️ Last seen: {}",
                     target.id,
                     esc(if target.first_name.is_empty() { "-" } else { &target.first_name }),
                     if target.username.is_empty() {
@@ -1472,7 +1472,7 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             db.add_admin(id);
             clear_state(ctx);
             ctx.reply_markup(
-                &format!("👮 <code>{id}</code> is now an admin."),
+                &format!("👤 <code>{id}</code> is now an admin."),
                 Some(&back_keyboard()),
             )
             .await;
@@ -1630,7 +1630,7 @@ async fn start_broadcast(ctx: &Ctx) {
 
     edit(
         ctx,
-        "📣 Broadcast queued… it will start in the background. Progress is saved and the job can recover after a restart.",
+        "📢 Broadcast queued… it will start in the background. Progress is saved and the job can recover after a restart.",
         None,
     )
     .await;
@@ -1782,7 +1782,7 @@ pub async fn run_broadcast(app: SharedApp, mut job: BroadcastJob, queue_job_id: 
     let title = if paused {
         "⏸ <b>Broadcast paused</b>"
     } else {
-        "📣 <b>Broadcast finished</b>"
+        "📢 <b>Broadcast finished</b>"
     };
     let report = format!(
         "{title}\n\n✅ Delivered: <b>{}</b>\n🚫 Blocked the bot: <b>{}</b>\n⚠️ Failed: <b>{}</b>",

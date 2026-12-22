@@ -339,11 +339,11 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                     item.reason.clone()
                 };
                 let mark = if item.delta > 0 {
-                    format!("🟢  +{}", item.delta)
+                    format!("▲  +{}", item.delta)
                 } else if item.delta < 0 {
-                    format!("🔴  −{}", item.delta.abs())
+                    format!("▼  −{}", item.delta.abs())
                 } else {
-                    "⚪  0".into()
+                    "•  0".into()
                 };
                 lines.push(format!("{mark}   ·   {}", html_escape(&label)));
             }
@@ -568,7 +568,7 @@ fn assigned_payload(
     let mut blocks = Vec::new();
     for item in assigned {
         blocks.push(format!(
-            "🛡  <b>{} · {}  {}</b>\n{}\n👤  <b>{}</b>   <code>{}</code>\n📞  <b>{}</b>  <code>{}</code>\n🔐  <b>{}</b>      {}",
+            "🔐  <b>{} · {}  {}</b>\n{}\n👤  <b>{}</b>   <code>{}</code>\n📞  <b>{}</b>  <code>{}</code>\n🔐  <b>{}</b>      {}",
             html_escape(service).to_uppercase(),
             country_flag(&item.country),
             html_escape(&item.country).to_uppercase(),
@@ -1181,7 +1181,7 @@ pub fn copy_keyboard(code: Option<&str>, number: &str) -> Value {
         )
         .unwrap_or_else(|| {
             ib(
-                &format!("🔢  {}", t(None, "copy_code")),
+                &format!("🔐  {}", t(None, "copy_code")),
                 Some("success"),
                 &[("copy_text", json!({"text": code}))],
             )

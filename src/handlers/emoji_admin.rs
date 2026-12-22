@@ -9,7 +9,7 @@ use crate::ui::html_escape as esc;
 fn home_text() -> String {
     let registry = REGISTRY.read().unwrap_or_else(|e| e.into_inner());
     let text = format!(
-        "🎭 <b>Premium Emoji / ایموجی های زنده</b>\n\nStatus: <b>{}</b>  ·  Saved emoji: <b>{}</b>\n\n1. Tap <b>Add animated emoji</b> and send me messages that contain Telegram Premium animated emoji (you need Premium to send them), or tap <b>Add from pack</b> and send an emoji-pack link.\n2. From then on every matching plain emoji in the bot's messages, and the first emoji of every button, is shown as the animated one.\n\nNote: Animated button icons are shown only when the <b>bot owner</b> has Telegram Premium. If Telegram refuses, the bot automatically falls back to normal emoji.",
+        "✨ <b>Premium Emoji / ایموجی های زنده</b>\n\nStatus: <b>{}</b>  ·  Saved emoji: <b>{}</b>\n\n1. Tap <b>Add animated emoji</b> and send me messages that contain Telegram Premium animated emoji (you need Premium to send them), or tap <b>Add from pack</b> and send an emoji-pack link.\n2. From then on every matching plain emoji in the bot's messages, and the first emoji of every button, is shown as the animated one.\n\nNote: Animated button icons are shown only when the <b>bot owner</b> has Telegram Premium. If Telegram refuses, the bot automatically falls back to normal emoji.",
         if registry.enabled { "ON 🟢" } else { "OFF 🔴" },
         registry.map.len()
     );
@@ -22,15 +22,15 @@ fn home_markup() -> Value {
     let state = if enabled { "ON 🟢" } else { "OFF 🔴" };
     let fallback = json!({"inline_keyboard": [
         [crate::keyboards::btn(
-            "🪄 Auto-fill official animated emoji",
+            "⚙️ Auto-fill official animated emoji",
             "adm:pe_auto"
         )],
         [
-            crate::keyboards::btn("✨ Add animated emoji", "adm:pe_add"),
+            crate::keyboards::btn("➕ Add animated emoji", "adm:pe_add"),
             crate::keyboards::btn("📦 Add from pack", "adm:pe_pack")
         ],
         [
-            crate::keyboards::btn("👁 Preview", "adm:pe_preview"),
+            crate::keyboards::btn("👁️ Preview", "adm:pe_preview"),
             crate::keyboards::btn("📋 List", "adm:pe_list")
         ],
         [crate::keyboards::ib(
@@ -38,8 +38,8 @@ fn home_markup() -> Value {
             Some("success"),
             &[("callback_data", json!("adm:pe_toggle"))]
         )],
-        [crate::keyboards::btn("🗑 Reset all", "adm:pe_reset")],
-        [crate::keyboards::btn("⬅ Admin panel / پنل مدیریت", "adm:home")]
+        [crate::keyboards::btn("🗑️ Reset all", "adm:pe_reset")],
+        [crate::keyboards::btn("⬅️ Admin panel / پنل مدیریت", "adm:home")]
     ]});
     crate::buttons::sub_markup(
         "admin_emoji",
@@ -56,7 +56,7 @@ fn back_to_pe() -> Value {
         None,
         true,
         &[],
-        json!({"inline_keyboard": [[crate::keyboards::btn("⬅ Premium Emoji", "adm:pe")]]}),
+        json!({"inline_keyboard": [[crate::keyboards::btn("⬅️ Premium Emoji", "adm:pe")]]}),
     )
 }
 
@@ -142,7 +142,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
             ctx.app.save_session(ctx.user_id, session);
             edit(
                 ctx,
-                "✨ Send me one or more messages containing <b>animated Premium emoji</b> — as text, as a photo caption, or as an animated emoji sticker.\nEvery animated emoji found is saved and replaces its normal version in the bot.\n\nSend /cancel when you are done.",
+                "📝 Send me one or more messages containing <b>animated Premium emoji</b> — as text, as a photo caption, or as an animated emoji sticker.\nEvery animated emoji found is saved and replaces its normal version in the bot.\n\nSend /cancel when you are done.",
                 Some(&back_to_pe()),
             )
             .await;
@@ -209,13 +209,13 @@ pub async fn on_callback(ctx: &Ctx, action: &str, _arg: &str) {
                 )
                 .await;
             } else {
-                ctx.reply(&format!("🎭 Preview:\n\n{sample}")).await;
+                ctx.reply(&format!("✨ Preview:\n\n{sample}")).await;
             }
         }
         "pe_reset" => {
             edit(
                 ctx,
-                "🗑 Remove <b>all</b> saved animated emoji?",
+                "🗑️ Remove <b>all</b> saved animated emoji?",
                 Some(&crate::buttons::sub_markup(
                     "admin_emoji_reset",
                     None,

@@ -148,7 +148,7 @@ To link a button to a menu, set its action to <b>callback</b> and value to <code
     )]);
     if !menu.builtin {
         rows.push(vec![row(
-            "🗑 Delete menu",
+            "🗑️ Delete menu",
             &format!("bm:delmenu:{}", menu.id),
         )]);
     } else {
@@ -254,10 +254,10 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
         )],
         vec![
             row("😀 Emoji", &format!("bm:field:{base}:emoji")),
-            row("🎭 Premium emoji ID", &format!("bm:field:{base}:emoji_id")),
+            row("✨ Premium emoji ID", &format!("bm:field:{base}:emoji_id")),
         ],
         vec![
-            row("🎨 Style", &format!("bm:style:{base}")),
+            row("✏️ Style", &format!("bm:style:{base}")),
             row("⚙️ Action", &format!("bm:actions:{base}")),
         ],
         vec![row(
@@ -286,7 +286,7 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             row("⬆️ Move up", &format!("bm:up:{base}")),
             row("⬇️ Move down", &format!("bm:down:{base}")),
         ],
-        vec![row("🗑 Delete button", &format!("bm:del:{base}"))],
+        vec![row("🗑️ Delete button", &format!("bm:del:{base}"))],
         vec![row("⬅️ Back to menu", &format!("bm:menu:{menu_id}"))],
     ];
     edit(ctx, &text, &json!({"inline_keyboard": rows})).await;
@@ -345,7 +345,7 @@ async fn action_picker(ctx: &Ctx, menu_id: &str, index: usize) {
                 "text" => "📝 Text / menu action",
                 "callback" => "🔘 Callback data",
                 "url" => "🔗 URL",
-                "webapp" => "🚀 Web App",
+                "webapp" => "📱 Web App",
                 _ => "📋 Copy text",
             },
             &format!("bm:setaction:{base}:{action}"),

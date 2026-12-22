@@ -313,8 +313,8 @@ fn default_layout() -> Layout {
     admin_rows.last_mut().unwrap().full = false;
     admin_rows.push(b(
         "adm_broadcast",
-        "📣 Broadcast",
-        "📣 Broadcast",
+        "📢 Broadcast",
+        "📢 Broadcast",
         "primary",
         "callback",
         "adm:broadcast",
@@ -322,8 +322,8 @@ fn default_layout() -> Layout {
     admin_rows.extend(pair(
         b(
             "adm_user_info",
-            "🔎 User info",
-            "🔎 User info",
+            "🔍 User info",
+            "🔍 User info",
             "primary",
             "callback",
             "adm:user_info",
@@ -371,8 +371,8 @@ fn default_layout() -> Layout {
     admin_rows.extend(pair(
         b(
             "adm_countries",
-            "🌍 Countries",
-            "🌍 Countries",
+            "🌐 Countries",
+            "🌐 Countries",
             "primary",
             "callback",
             "adm:countries",
@@ -414,8 +414,8 @@ fn default_layout() -> Layout {
         ),
         b(
             "adm_points",
-            "⭐ Buy Coin",
-            "⭐ Buy Coin",
+            "🪙 Buy Coin",
+            "🪙 Buy Coin",
             "primary",
             "callback",
             "adm:points",
@@ -423,8 +423,8 @@ fn default_layout() -> Layout {
     ));
     owner_rows.push(b(
         "adm_button_custom",
-        "🎨 Button text & emoji",
-        "🎨 Button text & emoji",
+        "✏️ Button text & emoji",
+        "✏️ Button text & emoji",
         "primary",
         "callback",
         "adm:button_custom",
@@ -450,8 +450,8 @@ fn default_layout() -> Layout {
     owner_rows.extend(pair(
         b(
             "adm_admins",
-            "👮 Admins",
-            "👮 Admins",
+            "👤 Admins",
+            "👤 Admins",
             "primary",
             "callback",
             "adm:admins",
@@ -467,8 +467,8 @@ fn default_layout() -> Layout {
     ));
     owner_rows.push(b(
         "adm_pe",
-        "🎭 Premium Emoji",
-        "🎭 Premium Emoji",
+        "✨ Premium Emoji",
+        "✨ Premium Emoji",
         "primary",
         "callback",
         "adm:pe",
@@ -515,8 +515,8 @@ fn default_layout() -> Layout {
     ));
     admin_rows.push(b(
         "adm_close",
-        "✖️ Close",
-        "✖️ Close",
+        "✕ Close",
+        "✕ Close",
         "danger",
         "callback",
         "adm:close",
@@ -829,8 +829,8 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_number_add_cancel",
-                    "✖️ Cancel",
-                    "✖️ Cancel",
+                    "✕ Cancel",
+                    "✕ Cancel",
                     "danger",
                     "callback",
                     "adm:home",
@@ -973,16 +973,16 @@ fn default_layout() -> Layout {
             vec![
                 b(
                     "adm_pe_auto",
-                    "🪄 Auto-fill official animated emoji",
-                    "🪄 Auto-fill official animated emoji",
+                    "⚙️ Auto-fill official animated emoji",
+                    "⚙️ Auto-fill official animated emoji",
                     "primary",
                     "callback",
                     "adm:pe_auto",
                 ),
                 b(
                     "adm_pe_add",
-                    "✨ Add animated emoji",
-                    "✨ Add animated emoji",
+                    "➕ Add animated emoji",
+                    "➕ Add animated emoji",
                     "primary",
                     "callback",
                     "adm:pe_add",
@@ -997,8 +997,8 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_pe_preview",
-                    "👁 Preview",
-                    "👁 Preview",
+                    "👁️ Preview",
+                    "👁️ Preview",
                     "primary",
                     "callback",
                     "adm:pe_preview",
@@ -1021,16 +1021,16 @@ fn default_layout() -> Layout {
                 ),
                 b(
                     "adm_pe_reset",
-                    "🗑 Reset all",
-                    "🗑 Reset all",
+                    "🗑️ Reset all",
+                    "🗑️ Reset all",
                     "primary",
                     "callback",
                     "adm:pe_reset",
                 ),
                 b(
                     "adm_pe_back",
-                    "⬅ Admin panel / پنل مدیریت",
-                    "⬅ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
+                    "⬅️ Admin panel / پنل مدیریت",
                     "primary",
                     "callback",
                     "adm:home",
@@ -1044,8 +1044,8 @@ fn default_layout() -> Layout {
             "inline",
             vec![b(
                 "adm_pe_back_short",
-                "⬅ Premium Emoji",
-                "⬅ Premium Emoji",
+                "⬅️ Premium Emoji",
+                "⬅️ Premium Emoji",
                 "primary",
                 "callback",
                 "adm:pe",
@@ -1184,8 +1184,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "copy_code",
-                    "🔢 {code}",
-                    "🔢 {code}",
+                    "🔐 {code}",
+                    "🔐 {code}",
                     "success",
                     "copy",
                     "{code}",
@@ -1274,8 +1274,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-                    "🚀 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
                     "success",
                     "webapp",
                     "{url}",
@@ -1390,6 +1390,51 @@ fn sync_menu_title(menu: &mut Menu) {
     } else if menu.fa.trim().is_empty() && !menu.dr.trim().is_empty() {
         menu.fa = menu.dr.clone();
     }
+}
+
+/// Old emoji prefixes and the unified professional emoji that replaces them.
+const EMOJI_UPGRADE: &[(&str, &str)] = &[
+    ("💰", "🪙"),
+    ("⭐", "🪙"),
+    ("💵", "💳"),
+    ("🎉", "✅"),
+    ("👑", "👤"),
+    ("👮", "👤"),
+    ("💎", "🏅"),
+    ("🥉", "🏅"),
+    ("🥈", "🏅"),
+    ("🥇", "🏅"),
+    ("💠", "•"),
+    ("🚀", "📱"),
+    ("♻️", "🔄"),
+    ("♻", "🔄"),
+    ("✖️", "✕"),
+    ("✖", "✕"),
+    ("🌍", "🌐"),
+    ("🗣", "🌐"),
+    ("📣", "📢"),
+    ("🔎", "🔍"),
+    ("🧪", "🔐"),
+    ("🛡️", "🔐"),
+    ("🛡", "🔐"),
+    ("🔢", "🔐"),
+    ("🎨", "✏️"),
+    ("⌛", "⏳"),
+    ("⏱", "🕒"),
+    ("🪄", "⚙️"),
+    ("🎭", "✨"),
+    ("✨ Add animated emoji", "➕ Add animated emoji"),
+    ("📱 Get a number", "📲 Get a number"),
+    ("📱 دریافت شماره", "📲 دریافت شماره"),
+    ("⬅ ", "⬅️ "),
+];
+
+fn normalize_emoji(value: &str) -> String {
+    let mut out = value.to_string();
+    for (old, new) in EMOJI_UPGRADE {
+        out = out.replace(old, new);
+    }
+    out
 }
 
 /// Fill the third language column and refresh built-in labels from the central
@@ -1525,6 +1570,23 @@ pub fn init(db: &Db) {
             db.set_setting(SETTING_KEY, &text);
         }
         db.set_setting("button_layout_i18n_v2", "1");
+    }
+    // One-time upgrade: apply the unified emoji set to built-in labels without
+    // touching custom labels or button keys stored by the admin.
+    let emoji_migrated = db.get_setting("button_layout_emoji_v3", "") != "1";
+    if emoji_migrated {
+        for menu in layout.menus.iter_mut().filter(|m| m.builtin) {
+            for button in menu.buttons.iter_mut().filter(|b| !b.custom) {
+                button.en = normalize_emoji(&button.en);
+                button.dr = normalize_emoji(&button.dr);
+                button.fa = normalize_emoji(&button.fa);
+            }
+        }
+        sync_builtin_labels(&mut layout);
+        if let Ok(text) = serde_json::to_string(&layout) {
+            db.set_setting(SETTING_KEY, &text);
+        }
+        db.set_setting("button_layout_emoji_v3", "1");
     }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
 }
@@ -2079,7 +2141,7 @@ pub fn menu_view(
             }]]}),
         }
     };
-    Some((format!("{title}\n\n👇"), markup))
+            Some((format!("{title}\n"), markup))
 }
 
 fn normalize(text: &str) -> String {

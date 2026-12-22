@@ -234,7 +234,7 @@ pub fn crypto_packages_keyboard(packages: &[i64], lang: Option<&str>, points_per
         let dollars = *cents as f64 / 100.0;
         let points = (dollars * points_per_usd as f64).floor() as i64;
         row.push(ib(
-            &format!("💵  ${dollars:.0}  ·  🪙 {points}"),
+            &format!("💳  ${dollars:.0}  ·  🪙 {points}"),
             Some("success"),
             &[("callback_data", json!(format!("crypto:pack:{cents}")))],
         ));
@@ -381,10 +381,10 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
     let mut rows: Vec<Vec<Value>> = vec![
         vec![
             btn("📊 Stats", "adm:stats"),
-            btn("📣 Broadcast", "adm:broadcast"),
+            btn("📢 Broadcast", "adm:broadcast"),
         ],
         vec![
-            btn("🔎 User info", "adm:user_info"),
+            btn("🔍 User info", "adm:user_info"),
             btn("📢 Force join", "adm:channels"),
         ],
         vec![btn("🚫 Ban", "adm:ban"), btn("✅ Unban", "adm:unban")],
@@ -393,7 +393,7 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
             btn("🧩 Services", "adm:services"),
         ],
         vec![
-            btn("🌍 Countries", "adm:countries"),
+            btn("🌐 Countries", "adm:countries"),
             btn("📥 Provider review", "adm:provider_pending"),
         ],
         vec![btn("📜 Audit log", "adm:audit")],
@@ -401,18 +401,18 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
     if owner {
         rows.push(vec![
             btn("🔑 API keys", "adm:api_keys"),
-            btn("⭐ Buy Coin", "adm:points"),
+            btn("🪙 Buy Coin", "adm:points"),
         ]);
-        rows.push(vec![btn("🎨 Button text & emoji", "adm:button_custom")]);
+        rows.push(vec![btn("✏️ Button text & emoji", "adm:button_custom")]);
         rows.push(vec![
             btn("📝 OTP message", "adm:otp_template"),
             btn("🔘 OTP buttons", "adm:otp_buttons"),
         ]);
         rows.push(vec![
-            btn("👮 Admins", "adm:admins"),
+            btn("👤 Admins", "adm:admins"),
             btn("📝 OTP settings", "adm:otp_settings"),
         ]);
-        rows.push(vec![btn("🎭 Premium Emoji", "adm:pe")]);
+        rows.push(vec![btn("✨ Premium Emoji", "adm:pe")]);
         rows.push(vec![btn("₿ Crypto", "adm:crypto")]);
     }
     rows.push(vec![btn(
@@ -426,7 +426,7 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
         btn("🔗 Support", "adm:support"),
         btn("📢 Official channel", "adm:official"),
     ]);
-    rows.push(vec![btn("✖️ Close", "adm:close")]);
+    rows.push(vec![btn("✕ Close", "adm:close")]);
     inline(rows)
 }
 
@@ -449,7 +449,7 @@ pub fn with_broadcast_controls(mut markup: Value, status: &str) -> Value {
     let controls = if status == "paused" {
         vec![
             btn("▶️ Resume / ادامه", "adm:bc_resume"),
-            btn("🗑 Discard / حذف", "adm:bc_discard"),
+            btn("🗑️ Discard / حذف", "adm:bc_discard"),
         ]
     } else {
         vec![btn("⏸ Pause / توقف", "adm:bc_pause")]
@@ -489,7 +489,7 @@ pub fn number_service_keyboard(services: &[String]) -> Value {
         &[],
         vec![
             vec![btn("➕ Add service", "adm:service_add")],
-            vec![btn("✖️ Cancel", "adm:home")],
+            vec![btn("✕ Cancel", "adm:home")],
         ],
     ));
     inline(rows)
@@ -538,13 +538,13 @@ pub fn number_choice_keyboard(
             let label = if prefix == "service" {
                 let lower = item.to_lowercase();
                 let icon = [
-                    ("whatsapp", "🟢"),
+                    ("whatsapp", "💬"),
                     ("telegram", "✈️"),
-                    ("facebook", "🔵"),
+                    ("facebook", "🌐"),
                     ("instagram", "📸"),
                     ("tiktok", "🎵"),
                     ("gmail", "✉️"),
-                    ("google", "🔎"),
+                    ("google", "🔍"),
                     ("gaming", "🎮"),
                     ("other services", "🧩"),
                 ]

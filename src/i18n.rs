@@ -19,7 +19,7 @@ pub const LANGUAGE_NAMES: &[(&str, &str)] = &[
     ("fa", "🇮🇷 فارسی"),
 ];
 
-pub const DEFAULT_OTP_TEMPLATE: &str = "🛡  <b>{service} · {country}</b>\n\
+pub const DEFAULT_OTP_TEMPLATE: &str = "🔐  <b>{service} · {country}</b>\n\
 ━━━━━━━━━━━━━━━━━━\n\
 🔐  <b>CODE</b>\n\
 <blockquote><b>{code}</b>\n\
@@ -48,9 +48,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "welcome",
-        "🛡  <b>WELCOME TO NUM BOT, {name}!</b>\n<i>Numbers &amp; OTP · delivered in seconds</i>\n━━━━━━━━━━━━━━━━━━\n⚡  Fast delivery\n🔒  Secure numbers\n🔄  Change anytime\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n💠  <i>Choose an option below to begin:</i>",
-        "🛡  <b>به نوم بات خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های مصون\n🔄  تغییر در هر وقت\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوستان</blockquote>\n💠  <i>برای شروع یکی از گزینه‌های زیر را انتخاب کنید:</i>",
-        "🛡  <b>به ربات نوم خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های امن\n🔄  تغییر در هر زمان\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n💠  <i>یک گزینه از منوی زیر انتخاب کنید:</i>",
+        "🔐  <b>WELCOME TO NUM BOT, {name}!</b>\n<i>Numbers &amp; OTP · delivered in seconds</i>\n━━━━━━━━━━━━━━━━━━\n⚡  Fast delivery\n🔒  Secure numbers\n🔄  Change anytime\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> Buy Coin   ·   👥  <b>{referrals}</b> friends</blockquote>\n•  <i>Choose an option below to begin:</i>",
+        "🔐  <b>به نوم بات خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های مصون\n🔄  تغییر در هر وقت\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوستان</blockquote>\n•  <i>برای شروع یکی از گزینه‌های زیر را انتخاب کنید:</i>",
+        "🔐  <b>به ربات نوم خوش آمدید، {name}!</b>\n<i>شماره و کد تأیید · تحویل در چند ثانیه</i>\n━━━━━━━━━━━━━━━━━━\n⚡  تحویل سریع\n🔒  شماره‌های امن\n🔄  تغییر در هر زمان\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b> بای‌کوین   ·   👥  <b>{referrals}</b> دوست</blockquote>\n•  <i>یک گزینه از منوی زیر انتخاب کنید:</i>",
     ),
     ("menu_profile", "👤 PROFILE", "👤 پروفایل", "👤 پروفایل"),
     (
@@ -90,9 +90,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "daily_claim_success",
-        "🎉 Daily reward claimed! +15 Buy Coin. Your balance: <b>{balance}</b>",
-        "🎉 پاداش روزانه دریافت شد! ۱۵ بای‌کوین اضافه شد. موجودی شما: <b>{balance}</b>",
-        "🎉 پاداش روزانه دریافت شد! ۱۵ بای‌کوین اضافه شد. موجودی شما: <b>{balance}</b>",
+        "✅ Daily reward claimed! +15 Buy Coin. Your balance: <b>{balance}</b>",
+        "✅ پاداش روزانه دریافت شد! ۱۵ بای‌کوین اضافه شد. موجودی شما: <b>{balance}</b>",
+        "✅ پاداش روزانه دریافت شد! ۱۵ بای‌کوین اضافه شد. موجودی شما: <b>{balance}</b>",
     ),
     (
         "daily_claim_used",
@@ -115,12 +115,12 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "menu_search",
-        "🔎 SEARCH PREFIX",
-        "🔎 جستجوی پیش‌شماره",
-        "🔎 جستجوی پیش‌شماره",
+        "🔍 SEARCH PREFIX",
+        "🔍 جستجوی پیش‌شماره",
+        "🔍 جستجوی پیش‌شماره",
     ),
     ("menu_traffic", "📊 TRAFFIC", "📊 ترافیک", "📊 ترافیک"),
-    ("menu_2fa", "🧪 CHECKER", "🧪 بررسی‌کننده", "🧪 بررسی‌کننده"),
+    ("menu_2fa", "🔐 CHECKER", "🔐 بررسی‌کننده", "🔐 بررسی‌کننده"),
     (
         "menu_refer",
         "🎁 INVITE FRIENDS",
@@ -130,9 +130,9 @@ const STRINGS: &[Entry] = &[
     ("menu_withdraw", "💸 WITHDRAW", "💸 برداشت", "💸 برداشت"),
     (
         "refer_card",
-        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>REFER &amp; EARN</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>YOUR LINK:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>TOTAL REFERS:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n💎 <b>PER REFER:</b> {per} Buy Coin\n━━━━━━━━━━━━━━━━━━",
-        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>دعوت و عاید</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n💎 <b>برای هر دعوت:</b> {per} بای‌کوین\n━━━━━━━━━━━━━━━━━━",
-        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>دعوت و درآمد</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n💎 <b>برای هر دعوت:</b> {per} بای‌کوین\n━━━━━━━━━━━━━━━━━━",
+        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>REFER &amp; EARN</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>YOUR LINK:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>TOTAL REFERS:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n🎁 <b>PER REFER:</b> {per} Buy Coin\n━━━━━━━━━━━━━━━━━━",
+        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>دعوت و عاید</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n🏅 <b>برای هر دعوت:</b> {per} بای‌کوین\n━━━━━━━━━━━━━━━━━━",
+        "━━━━━━━━━━━━━━━━━━\n« 🎁 <b>دعوت و درآمد</b> »\n━━━━━━━━━━━━━━━━━━\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n━━━━━━━━━━━━━━━━━━\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n━━━━━━━━━━━━━━━━━━\n🏅 <b>برای هر دعوت:</b> {per} بای‌کوین\n━━━━━━━━━━━━━━━━━━",
     ),
     ("copy_link", "COPY LINK", "کاپی لینک", "کپی لینک"),
     ("close", "CLOSE", "بستن", "بستن"),
@@ -162,27 +162,27 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "profile",
-        "👤  <b>PROFILE</b>\n<i>Your account at a glance</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🗣  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  Friends   <b>{referrals}</b>\n🪙  Buy Coin  <b>{points}</b>\n📅  Member since  {joined}\n━━━━━━━━━━━━━━━━━━",
-        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🗣  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n━━━━━━━━━━━━━━━━━━",
-        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🗣  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n━━━━━━━━━━━━━━━━━━",
+        "👤  <b>PROFILE</b>\n<i>Your account at a glance</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  Friends   <b>{referrals}</b>\n🪙  Buy Coin  <b>{points}</b>\n📅  Member since  {joined}\n━━━━━━━━━━━━━━━━━━",
+        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n━━━━━━━━━━━━━━━━━━",
+        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n━━━━━━━━━━━━━━━━━━\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n━━━━━━━━━━━━━━━━━━",
     ),
     ("level", "Level {level}", "سطح {level}", "سطح {level}"),
-    ("rank_1", "🥉 Rookie", "🥉 تازه‌کار", "🥉 تازه‌کار"),
-    ("rank_2", "🥈 Regular", "🥈 فعال", "🥈 فعال"),
-    ("rank_3", "🥇 Pro", "🥇 حرفه‌ای", "🥇 حرفه‌ای"),
-    ("rank_4", "💎 Elite", "💎 نخبه", "💎 نخبه"),
-    ("rank_5", "👑 Legend", "👑 اسطوره", "👑 اسطوره"),
+    ("rank_1", "🏅 Rookie", "🏅 تازه‌کار", "🏅 تازه‌کار"),
+    ("rank_2", "🏅 Regular", "🏅 فعال", "🏅 فعال"),
+    ("rank_3", "🏅 Pro", "🏅 حرفه‌ای", "🏅 حرفه‌ای"),
+    ("rank_4", "🏅 Elite", "🏅 نخبه", "🏅 نخبه"),
+    ("rank_5", "🏅 Legend", "👤 اسطوره", "👤 اسطوره"),
     (
         "invite",
-        "🎁 <b>Invite friends</b>\n\nShare your personal link:\n{link}\n\nFriends invited: <b>{referrals}</b>\n⭐ Points earned: <b>{points}</b> (10 points per valid invite)",
-        "🎁 <b>دعوت دوستان</b>\n\nلینک اختصاصی خود را به اشتراک بگذارید:\n{link}\n\nدوستان دعوت‌شده: <b>{referrals}</b>\n⭐ امتیاز به‌دست‌آمده: <b>{points}</b> (برای هر دعوت معتبر ۱۰ امتیاز)",
-        "🎁 <b>دعوت دوستان</b>\n\nلینک اختصاصی شما:\n{link}\n\nدوستان دعوت‌شده: <b>{referrals}</b>\n⭐ امتیاز کسب‌شده: <b>{points}</b> (برای هر دعوت معتبر ۱۰ امتیاز)",
+        "🎁 <b>Invite friends</b>\n\nShare your personal link:\n{link}\n\nFriends invited: <b>{referrals}</b>\n🪙 Points earned: <b>{points}</b> (10 points per valid invite)",
+        "🎁 <b>دعوت دوستان</b>\n\nلینک اختصاصی خود را به اشتراک بگذارید:\n{link}\n\nدوستان دعوت‌شده: <b>{referrals}</b>\n🪙 امتیاز به‌دست‌آمده: <b>{points}</b> (برای هر دعوت معتبر ۱۰ امتیاز)",
+        "🎁 <b>دعوت دوستان</b>\n\nلینک اختصاصی شما:\n{link}\n\nدوستان دعوت‌شده: <b>{referrals}</b>\n🪙 امتیاز کسب‌شده: <b>{points}</b> (برای هر دعوت معتبر ۱۰ امتیاز)",
     ),
     (
         "points",
-        "🪙  <b>BUY COIN WALLET</b>\n<i>Earn · transfer · track</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>💰  <b>{points}</b>\nBuy Coin available</blockquote>",
-        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>💰  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
-        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>💰  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
+        "🪙  <b>BUY COIN WALLET</b>\n<i>Earn · transfer · track</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b>\nBuy Coin available</blockquote>",
+        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
+        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🪙  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
     ),
     (
         "activity_title",
@@ -210,9 +210,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_title",
-        "💳  <b>CRYPTO TOP-UP</b>\n<i>Pay in crypto · credited automatically</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  A fresh deposit address for every invoice\n⏱  Invoice stays valid for 60 minutes\n🪙  Rate: {rate} Buy Coin per 1 USD\n✅  Credited only after the network confirms</blockquote>\n💠  <i>Choose an amount:</i>",
-        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n⏱  فاکتور ۶۰ دقیقه اعتبار دارد\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دالر\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n💠  <i>یک مبلغ انتخاب کنید:</i>",
-        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n⏱  فاکتور ۶۰ دقیقه معتبر است\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دلار\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n💠  <i>یک مبلغ انتخاب کنید:</i>",
+        "💳  <b>CRYPTO TOP-UP</b>\n<i>Pay in crypto · credited automatically</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  A fresh deposit address for every invoice\n🕒  Invoice stays valid for 60 minutes\n🪙  Rate: {rate} Buy Coin per 1 USD\n✅  Credited only after the network confirms</blockquote>\n•  <i>Choose an amount:</i>",
+        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n🕒  فاکتور ۶۰ دقیقه اعتبار دارد\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دالر\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n•  <i>یک مبلغ انتخاب کنید:</i>",
+        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n━━━━━━━━━━━━━━━━━━\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n🕒  فاکتور ۶۰ دقیقه معتبر است\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دلار\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n•  <i>یک مبلغ انتخاب کنید:</i>",
     ),
     (
         "crypto_unavailable",
@@ -222,9 +222,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_invoice",
-        "🧾  <b>DEPOSIT INVOICE</b>\n<i>Send the exact amount shown</i>\n━━━━━━━━━━━━━━━━━━\n<b>AMOUNT</b>\n<code>{amount} {asset}</code>\n<b>ADDRESS</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n💰  Credit: <b>{points}</b> Buy Coin\n🕒  Expires: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>Send only {asset} on its own network. A different coin or network can be lost for good.</i>",
-        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n━━━━━━━━━━━━━━━━━━\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n💰  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
-        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n━━━━━━━━━━━━━━━━━━\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n💰  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
+        "🧾  <b>DEPOSIT INVOICE</b>\n<i>Send the exact amount shown</i>\n━━━━━━━━━━━━━━━━━━\n<b>AMOUNT</b>\n<code>{amount} {asset}</code>\n<b>ADDRESS</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n🪙  Credit: <b>{points}</b> Buy Coin\n🕒  Expires: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>Send only {asset} on its own network. A different coin or network can be lost for good.</i>",
+        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n━━━━━━━━━━━━━━━━━━\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n🪙  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
+        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n━━━━━━━━━━━━━━━━━━\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n━━━━━━━━━━━━━━━━━━\n🪙  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n━━━━━━━━━━━━━━━━━━\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
     ),
     (
         "crypto_copy_address",
@@ -234,9 +234,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_check_btn",
-        "🔎 CHECK PAYMENT",
-        "🔎 بررسی پرداخت",
-        "🔎 بررسی پرداخت",
+        "🔍 CHECK PAYMENT",
+        "🔍 بررسی پرداخت",
+        "🔍 بررسی پرداخت",
     ),
     (
         "crypto_waiting",
@@ -246,15 +246,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_credited",
-        "✅ <b>DEPOSIT CREDITED</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> Buy Coin added\n💰  New balance: <b>{balance}</b>",
-        "✅ <b>واریز شارژ شد</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> بای‌کوین اضافه شد\n💰  موجودی جدید: <b>{balance}</b>",
-        "✅ <b>واریز شارژ شد</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> بای‌کوین اضافه شد\n💰  موجودی جدید: <b>{balance}</b>",
+        "✅ <b>DEPOSIT CREDITED</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> Buy Coin added\n🪙  New balance: <b>{balance}</b>",
+        "✅ <b>واریز شارژ شد</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> بای‌کوین اضافه شد\n🪙  موجودی جدید: <b>{balance}</b>",
+        "✅ <b>واریز شارژ شد</b>\n━━━━━━━━━━━━━━━━━━\n🪙  <b>+{points}</b> بای‌کوین اضافه شد\n🪙  موجودی جدید: <b>{balance}</b>",
     ),
     (
         "crypto_already_credited",
-        "✅ This deposit is already credited.\n💰 Balance: <b>{balance}</b>",
-        "✅ این واریز قبلاً شارژ شده است.\n💰 موجودی: <b>{balance}</b>",
-        "✅ این واریز قبلاً شارژ شده است.\n💰 موجودی: <b>{balance}</b>",
+        "✅ This deposit is already credited.\n🪙 Balance: <b>{balance}</b>",
+        "✅ این واریز قبلاً شارژ شده است.\n🪙 موجودی: <b>{balance}</b>",
+        "✅ این واریز قبلاً شارژ شده است.\n🪙 موجودی: <b>{balance}</b>",
     ),
     (
         "crypto_underpaid",
@@ -264,9 +264,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_expired",
-        "⌛ This invoice is expired or unknown.\nCreate a new one from the wallet.",
-        "⌛ این فاکتور منقضی یا ناشناس است.\nاز کیف پول فاکتور تازه بسازید.",
-        "⌛ این فاکتور منقضی یا ناشناس است.\nاز کیف پول فاکتور تازه بسازید.",
+        "⏳ This invoice is expired or unknown.\nCreate a new one from the wallet.",
+        "⏳ این فاکتور منقضی یا ناشناس است.\nاز کیف پول فاکتور تازه بسازید.",
+        "⏳ این فاکتور منقضی یا ناشناس است.\nاز کیف پول فاکتور تازه بسازید.",
     ),
     (
         "crypto_failed",
@@ -319,15 +319,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "new_referral",
-        "🎉 <b>{name}</b> joined using your invite link!",
-        "🎉 <b>{name}</b> با لینک دعوت شما عضو شد!",
-        "🎉 <b>{name}</b> با لینک دعوت شما عضو شد!",
+        "✅ <b>{name}</b> joined using your invite link!",
+        "✅ <b>{name}</b> با لینک دعوت شما عضو شد!",
+        "✅ <b>{name}</b> با لینک دعوت شما عضو شد!",
     ),
     (
         "support",
-        "💬 Need help? Tap the button below to contact support.",
-        "💬 به کمک نیاز دارید؟ روی دکمهٔ زیر بزنید تا با پشتیبانی تماس بگیرید.",
-        "💬 به کمک نیاز دارید؟ روی دکمهٔ زیر بزنید تا با پشتیبانی در ارتباط باشید.",
+        "❓ Need help? Tap the button below to contact support.",
+        "❓ به کمک نیاز دارید؟ روی دکمهٔ زیر بزنید تا با پشتیبانی تماس بگیرید.",
+        "❓ به کمک نیاز دارید؟ روی دکمهٔ زیر بزنید تا با پشتیبانی در ارتباط باشید.",
     ),
     (
         "about",
@@ -411,21 +411,21 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "choose_number_service",
-        "🛡  <b>Select a service:</b>",
-        "🛡  <b>یک سرویس را انتخاب کنید:</b>",
-        "🛡  <b>یک سرویس را انتخاب کنید:</b>",
+        "🔐  <b>Select a service:</b>",
+        "🔐  <b>یک سرویس را انتخاب کنید:</b>",
+        "🔐  <b>یک سرویس را انتخاب کنید:</b>",
     ),
     (
         "choose_number_country",
-        "🌍  <b>Select a Country for {service}</b>",
-        "🌍  <b>کشور را برای {service} انتخاب کنید</b>",
-        "🌍  <b>کشور را برای {service} انتخاب کنید</b>",
+        "🌐  <b>Select a Country for {service}</b>",
+        "🌐  <b>کشور را برای {service} انتخاب کنید</b>",
+        "🌐  <b>کشور را برای {service} انتخاب کنید</b>",
     ),
     (
         "confirm_get_number",
-        "🌍 Country: <b>{country}</b>\nPress the button below to get up to two numbers.",
-        "🌍 کشور: <b>{country}</b>\nبرای دریافت حداکثر دو شماره، دکمهٔ زیر را بزنید.",
-        "🌍 کشور: <b>{country}</b>\nبرای دریافت تا دو شماره، دکمهٔ زیر را بزنید.",
+        "🌐 Country: <b>{country}</b>\nPress the button below to get up to two numbers.",
+        "🌐 کشور: <b>{country}</b>\nبرای دریافت حداکثر دو شماره، دکمهٔ زیر را بزنید.",
+        "🌐 کشور: <b>{country}</b>\nبرای دریافت تا دو شماره، دکمهٔ زیر را بزنید.",
     ),
     (
         "get_number_button",
@@ -483,9 +483,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "assigned_footer",
-        "<i>💠 Keep this chat open — the code appears here automatically.</i>",
-        "<i>💠 این چت را باز نگه دارید — کد به‌طور خودکار همین‌جا نمایش داده می‌شود.</i>",
-        "<i>💠 این چت را باز نگه دارید — کد به‌محض رسیدن همین‌جا نمایش داده می‌شود.</i>",
+        "<i>• Keep this chat open — the code appears here automatically.</i>",
+        "<i>• این چت را باز نگه دارید — کد به‌طور خودکار همین‌جا نمایش داده می‌شود.</i>",
+        "<i>• این چت را باز نگه دارید — کد به‌محض رسیدن همین‌جا نمایش داده می‌شود.</i>",
     ),
     (
         "assigned_change",
@@ -499,7 +499,7 @@ const STRINGS: &[Entry] = &[
         "⏳  شماره‌ها پس از حدود {minutes} دقیقه به‌صورت خودکار به موجودی برمی‌گردند.",
         "⏳  شماره‌ها پس از حدود {minutes} دقیقه به‌صورت خودکار آزاد می‌شوند.",
     ),
-    ("assigned_release", "♻️  RELEASE", "♻️  آزادسازی", "♻️  آزادسازی"),
+    ("assigned_release", "🔄  RELEASE", "🔄  آزادسازی", "🔄  آزادسازی"),
     (
         "assigned_released",
         "Number released back to stock.",
@@ -508,9 +508,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "assigned_released_all",
-        "♻️  All your numbers are released. Tap 📲 Get Number for a new one.",
-        "♻️  همهٔ شماره‌های شما آزاد شد. برای دریافت شمارهٔ جدید روی 📲 دریافت شماره بزنید.",
-        "♻️  همهٔ شماره‌های شما آزاد شد. برای دریافت شمارهٔ جدید روی 📲 دریافت شماره بزنید.",
+        "🔄  All your numbers are released. Tap 📲 Get Number for a new one.",
+        "🔄  همهٔ شماره‌های شما آزاد شد. برای دریافت شمارهٔ جدید روی 📲 دریافت شماره بزنید.",
+        "🔄  همهٔ شماره‌های شما آزاد شد. برای دریافت شمارهٔ جدید روی 📲 دریافت شماره بزنید.",
     ),
     (
         "assigned_release_missing",
@@ -530,9 +530,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "mini_app_open_button",
-        "🚀 Open NUM BOT Mini App",
-        "🚀 باز کردن مینی‌اپ نوم بات",
-        "🚀 باز کردن مینی‌اپ نوم بات",
+        "📱 Open NUM BOT Mini App",
+        "📱 باز کردن مینی‌اپ نوم بات",
+        "📱 باز کردن مینی‌اپ نوم بات",
     ),
     (
         "mini_app_not_configured",
