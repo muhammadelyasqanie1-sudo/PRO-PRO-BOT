@@ -500,6 +500,73 @@ body{font-family:var(--font);background:
  .bot-device{width:74px;height:120px}
 }
 
+
+/* ---------- utilities (CSP-safe replacements for inline style attributes) ---------- */
+.mt-6,.row .meta.mt-6{margin-top:6px}
+.mt-8{margin-top:8px}
+.mt-10{margin-top:10px}
+.mt-12{margin-top:12px}
+.mt-14{margin-top:14px}
+.mt-18{margin-top:18px}
+.m-0{margin:0}
+.pad-15{padding:15px}
+.pad-13{padding:13px}
+.block{display:block}
+.center-v{align-items:center}
+.align-start{align-items:flex-start}
+.justify-between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.gap-6{gap:6px}
+.gap-8{gap:8px}
+.text-center{text-align:center}
+.text-mint{color:var(--mint)}
+.accent-blue{color:#72baff}
+.review-note{margin:9px 3px 0}
+.row.plain{border:0;background:none}
+.rp-0{padding:0}
+.rp-b14{padding:0 0 14px}
+.rp-b8{padding:0 0 8px}
+.rp-t4{padding:4px 0}
+.rp-t6{padding:6px 0}
+.rp-t6-b{padding:6px 0 0}
+.rp-t8-b{padding:8px 0 0}
+.brow-pad{padding:12px 0}
+.brow-line{border-bottom:1px solid rgba(255,255,255,.08)}
+.brow-line-soft{border-bottom:1px solid rgba(255,255,255,.06)}
+.btn-wide{max-width:210px}
+.btn-compact{width:auto;padding:9px 12px}
+.btn-pad-11{padding:11px 14px}
+.btn-auto{width:auto;padding:12px 16px}
+.btn-icon{width:auto;padding:7px 11px}
+.btn-mini{width:auto;padding:7px 10px}
+.btn-xs{width:auto;padding:8px 12px}
+.btn-row-narrow{max-width:150px}
+.skel-tall{height:24px}
+.w-5{width:5%}
+.w-10{width:10%}
+.w-15{width:15%}
+.w-20{width:20%}
+.w-25{width:25%}
+.w-30{width:30%}
+.w-35{width:35%}
+.w-40{width:40%}
+.w-45{width:45%}
+.w-50{width:50%}
+.w-55{width:55%}
+.w-60{width:60%}
+.w-65{width:65%}
+.w-70{width:70%}
+.w-75{width:75%}
+.w-80{width:80%}
+.w-85{width:85%}
+.w-90{width:90%}
+.w-95{width:95%}
+.w-38{width:38%}
+.w-48{width:48%}
+.w-62{width:62%}
+.w-66{width:66%}
+.w-72{width:72%}
+
 </style>
 </head>
 <body>
@@ -535,12 +602,12 @@ body{font-family:var(--font);background:
         <h2 id="hServices">Services</h2>
         <button class="link-btn" data-admin-only id="syncProvider">Provider sync</button>
       </div>
-      <div class="card" id="serviceStatus"><div class="skel-row"><div class="skel" style="width:62%"></div><div class="skel" style="width:38%"></div></div></div>
+      <div class="card" id="serviceStatus"><div class="skel-row"><div class="skel w-62"></div><div class="skel w-38"></div></div></div>
     </div>
 
     <div class="section">
       <div class="section-head"><h2 id="hStock">Stock by service</h2></div>
-      <div class="card" id="stockList"><div class="skel-row"><div class="skel" style="width:70%"></div><div class="skel" style="width:45%"></div></div></div>
+      <div class="card" id="stockList"><div class="skel-row"><div class="skel w-70"></div><div class="skel w-45"></div></div></div>
     </div>
   </section>
 
@@ -548,7 +615,7 @@ body{font-family:var(--font);background:
   <section data-view="inventory" hidden>
 
     <div class="store-nav" aria-label="ناوبری فروشگاه">
-      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
+      <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span class="accent-blue">Store</span></span></div>
       <div class="store-links">
         <button type="button" data-store-scroll="storeCategories" data-store-i18n="nav_categories">دسته‌بندی‌ها</button>
         <button type="button" data-store-scroll="catalog" data-store-i18n="nav_services">محصولات</button>
@@ -580,19 +647,19 @@ body{font-family:var(--font);background:
         <button class="store-category" type="button" data-store-tab="overview"><span class="ico">◇</span><strong data-store-i18n="cat_account">حساب و امتیاز</strong><small data-store-i18n="cat_account_desc">وضعیت حساب کاربری</small></button>
       </div>
     </div>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 id="hCatalog" data-store-i18n="catalog_title">Catalog</h2><span class="chip" id="catalogTotal">—</span></div>
       <div class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="input" id="search" placeholder="Search service or country" autocomplete="off">
       </div>
-      <div class="card" id="catalog"><div class="skel-row"><div class="skel" style="width:55%"></div><div class="skel" style="width:72%"></div><div class="skel" style="width:40%"></div></div></div>
+      <div class="card" id="catalog"><div class="skel-row"><div class="skel w-55"></div><div class="skel w-72"></div><div class="skel w-40"></div></div></div>
     </div>
 
     <div class="section">
       <div class="section-head"><h2 data-store-i18n="bot_section_title">خرید و مدیریت آسان با ربات تلگرام</h2><span class="chip mint" data-store-i18n="integrated">یکپارچه</span></div>
       <div class="store-bot">
-        <div><h3 data-store-i18n="bot_title">خرید راحت‌تر با ربات سامی‌وتک</h3><p data-store-i18n="bot_desc">ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn" style="max-width:210px" type="button" data-store-tab="bots" data-store-i18n="open_bots">ورود به بخش ربات‌ها</button></div>
+        <div><h3 data-store-i18n="bot_title">خرید راحت‌تر با ربات سامی‌وتک</h3><p data-store-i18n="bot_desc">ربات تلگرام خود را متصل کن، کانال OTP را تنظیم کن و سفارش‌های مرتبط با رباتت را از همین محیط مدیریت کن.</p><button class="btn btn-wide" type="button" data-store-tab="bots" data-store-i18n="open_bots">ورود به بخش ربات‌ها</button></div>
         <div class="bot-device" aria-hidden="true"><span class="bubble" data-i18n="store_bot_b1">Welcome</span><span class="bubble alt" data-i18n="store_bot_b2">Bot connected ✓</span><span class="bubble" data-i18n="store_bot_b3">Manage orders</span></div>
       </div>
     </div>
@@ -612,7 +679,7 @@ body{font-family:var(--font);background:
         <div class="review-item"><strong data-store-i18n="review_account">کنترل حساب</strong><p data-store-i18n="review_account_desc">جلسات و اطلاعات حساب در فضای اختصاصی کاربر قابل مشاهده است.</p></div>
         <div class="review-item"><strong data-store-i18n="review_telegram">اتصال تلگرام</strong><p data-store-i18n="review_telegram_desc">امکان اتصال ربات و کانال شخصی از بخش ربات‌های من.</p></div>
       </div>
-      <p class="hint" style="margin:9px 3px 0" data-store-i18n="review_note">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
+      <p class="hint review-note" data-store-i18n="review_note">این کارت‌ها معرفی قابلیت‌های واقعی سامانه‌اند، نه نظر یا امتیاز ساختگی مشتریان.</p>
     </div>
     <div class="section" id="storeFaq">
       <div class="section-head"><h2 data-store-i18n="faq_title">سوالی داری؟</h2></div>
@@ -624,19 +691,19 @@ body{font-family:var(--font);background:
       </div>
     </div>
     <div class="section">
-      <div class="store-final"><h3 data-store-i18n="final_title">آماده‌ای شروع کنیم؟</h3><p data-store-i18n="final_desc">سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn" style="max-width:210px" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button></div>
+      <div class="store-final"><h3 data-store-i18n="final_title">آماده‌ای شروع کنیم؟</h3><p data-store-i18n="final_desc">سرویس مورد نظرت را پیدا کن و موجودی قابل دسترس را بررسی کن.</p><button class="btn btn-wide" type="button" data-store-scroll="catalog" data-store-i18n="view_services">مشاهده سرویس‌ها</button></div>
     </div>
     <footer class="store-footer"><span><strong data-i18n="store_footer">Samiotech Store</strong></span><span>PRO PRO BOT · Telegram</span></footer>
 
     <div class="section" data-admin-only>
       <div class="section-head"><h2 id="hAddNumber">Add number</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="adminService">Service</label><input class="input" id="adminService" list="serviceOptions" placeholder="e.g. WhatsApp"></div>
         <datalist id="serviceOptions"></datalist>
         <div class="field"><label for="adminCountry">Country</label><input class="input" id="adminCountry" placeholder="e.g. Sweden"></div>
         <div class="field"><label for="adminNumber">Number</label><input class="input" id="adminNumber" dir="ltr" inputmode="tel" placeholder="+46 000 000 000"></div>
-        <label class="row" style="border:0;padding:0 0 14px;background:none;align-items:center;gap:12px">
-          <span class="grow"><span class="title" style="display:block">Activate service</span><span class="meta" style="display:block">Enable it for users immediately</span></span>
+        <label class="row plain rp-b14 center-v gap-12">
+          <span class="grow"><span class="title block">Activate service</span><span class="meta block">Enable it for users immediately</span></span>
           <span class="switch on" id="adminActivate" role="switch" aria-checked="true" tabindex="0"></span>
         </label>
         <button class="btn mint" id="adminAddNumberBtn">Add to inventory</button>
@@ -645,87 +712,87 @@ body{font-family:var(--font);background:
 
     <div class="section" data-admin-only>
       <div class="section-head"><h2 id="hNewService">New service</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="adminNewService">Service name</label><input class="input" id="adminNewService" placeholder="e.g. Telegram"></div>
         <button class="btn ghost" id="adminCreateService">Create service</button>
-        <div class="hint" style="margin-top:10px">New services start disabled. Turn one on from the overview.</div>
+        <div class="hint mt-10">New services start disabled. Turn one on from the overview.</div>
       </div>
     </div>
   </section>
 
   <!-- ============ CUSTOMER BOTS ============ -->
   <section data-view="bots" hidden>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 data-i18n="h_my_bots">Connect your Telegram bot</h2><button class="link-btn" id="botsRefresh" data-i18n="refresh">Refresh</button></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field">
           <label for="tenantBotToken" data-i18n="bot_token">BotFather token</label>
           <input class="input" id="tenantBotToken" type="password" autocomplete="off" dir="ltr" placeholder="Paste your BotFather token">
         </div>
         <button class="btn mint" id="connectTenantBot" data-i18n="connect_bot">Connect bot</button>
-        <div class="hint" style="margin-top:10px" data-i18n="bot_token_hint">The token is encrypted before storage and is never shown again.</div>
+        <div class="hint mt-10" data-i18n="bot_token_hint">The token is encrypted before storage and is never shown again.</div>
       </div>
-      <div class="card" id="tenantBotList" style="margin-top:12px"><div class="skel-row"><div class="skel" style="width:55%"></div></div></div>
+      <div class="card mt-12" id="tenantBotList"><div class="skel-row"><div class="skel w-55"></div></div></div>
     </div>
     <div class="section">
       <div class="section-head"><h2 data-i18n="h_otp_channel">OTP channel</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="tenantBotSelect" data-i18n="choose_bot">Choose your bot</label><select class="input" id="tenantBotSelect"></select></div>
         <div class="field"><label for="tenantChannel" data-i18n="channel_id">Channel username or ID</label><input class="input" id="tenantChannel" dir="ltr" placeholder="@your_channel or -100…"></div>
         <button class="btn ghost" id="connectTenantChannel" data-i18n="connect_channel">Connect channel</button>
-        <div class="hint" style="margin-top:10px" data-i18n="channel_hint">Add your bot as a channel administrator and allow it to post before connecting.</div>
+        <div class="hint mt-10" data-i18n="channel_hint">Add your bot as a channel administrator and allow it to post before connecting.</div>
       </div>
     </div>
     <div class="section" id="customerMenuEditor" hidden>
       <div class="section-head"><h2 data-i18n="customer_menu">Complete customer menu editor</h2><span class="chip" data-i18n="customer_menu_chip">Customer bot</span></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="tenantWelcomeText" data-i18n="welcome_message">Welcome message</label><textarea class="input" id="tenantWelcomeText" maxlength="600" rows="3" placeholder="Welcome message"></textarea></div>
-        <div class="row" style="justify-content:space-between;border:0;padding:0;background:none">
+        <div class="row plain justify-between rp-0">
           <div class="title" data-i18n="menus_submenus">Menus and submenus</div>
-          <button class="btn ghost" id="tenantAddMenu" style="width:auto;padding:9px 12px" data-i18n="add_menu">+ Add menu</button>
+          <button class="btn ghost btn-compact" id="tenantAddMenu" data-i18n="add_menu">+ Add menu</button>
         </div>
         <div id="tenantMenuWorkspace"></div>
         <button class="btn mint" id="saveTenantMenu" data-i18n="save_menus">Save all menus and buttons</button>
-        <div class="hint" style="margin-top:8px" data-i18n="customer_menu_hint">Edit menu titles, add or remove menus and buttons, change labels in English, Dari and Persian, enable/disable, reorder, and select safe actions.</div>
+        <div class="hint mt-8" data-i18n="customer_menu_hint">Edit menu titles, add or remove menus and buttons, change labels in English, Dari and Persian, enable/disable, reorder, and select safe actions.</div>
       </div>
     </div>
     <div class="section">
       <div class="section-head"><h2 data-i18n="h_customer_orders">Recent customer orders</h2><span class="chip" id="tenantOrderCount">0</span></div>
-      <div class="card" id="tenantOrders"><div class="skel-row"><div class="skel" style="width:60%"></div></div></div>
-      <div class="hint" style="margin-top:8px" data-i18n="orders_privacy">Phone numbers are masked here. OTP messages and codes are never shown to bot owners.</div>
+      <div class="card" id="tenantOrders"><div class="skel-row"><div class="skel w-60"></div></div></div>
+      <div class="hint mt-8" data-i18n="orders_privacy">Phone numbers are masked here. OTP messages and codes are never shown to bot owners.</div>
     </div>
 
   <section id="platformTenantControls" class="section" hidden>
     <div class="section-head"><h2 data-i18n="platform_controls">Platform owner · Customer bot controls</h2><button class="link-btn" id="adminTenantBotsRefresh" data-i18n="refresh">Refresh</button></div>
     <div class="card" id="adminTenantBots"><div class="empty" data-i18n="loading_bots">Loading customer bots…</div></div>
-    <div class="hint" style="margin-top:8px" data-i18n="platform_controls_hint">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock.</div>
+    <div class="hint mt-8" data-i18n="platform_controls_hint">Disable pauses bot activity. Revoke permanently clears the stored token, cancels active tenant orders and returns their numbers to shared stock.</div>
   </section>
   </section>
 
   <!-- ============ SESSIONS ============ -->
   <section data-view="sessions" hidden>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 id="hSessions">Assigned numbers &amp; OTP</h2><button class="link-btn" id="sessionsRefresh">Refresh</button></div>
-      <div class="card" id="sessions"><div class="skel-row"><div class="skel" style="width:48%"></div><div class="skel" style="width:66%"></div></div></div>
+      <div class="card" id="sessions"><div class="skel-row"><div class="skel w-48"></div><div class="skel w-66"></div></div></div>
     </div>
   </section>
 
   <!-- ============ PEOPLE ============ -->
   <section data-view="people" hidden data-admin-only>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 id="hPeople">User lookup</h2></div>
       <div class="search">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="input" id="userQuery" placeholder="Telegram ID or @username" autocomplete="off">
       </div>
       <button class="btn" id="findUser">Find user</button>
-      <div id="userResult" style="margin-top:14px"></div>
+      <div id="userResult" class="mt-14"></div>
     </div>
   </section>
 
   <!-- ============ SETTINGS ============ -->
   <section data-view="settings" hidden data-admin-only>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 id="hRuntime">Runtime</h2></div>
       <div class="card">
         <div class="row">
@@ -737,20 +804,20 @@ body{font-family:var(--font);background:
 
     <div class="section">
       <div class="section-head"><h2 id="hBroadcast">Broadcast</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div id="broadcastStatus" class="meta">—</div>
-        <div class="row" style="gap:8px;margin-top:12px;border:0;padding:0;background:none">
-          <button class="btn ghost" id="bcPause" style="padding:11px 14px">Pause</button>
-          <button class="btn mint" id="bcResume" style="padding:11px 14px">Resume</button>
-          <button class="btn ghost" id="bcDiscard" style="padding:11px 14px">Discard</button>
+        <div class="row plain rp-0 gap-8 mt-12">
+          <button class="btn ghost btn-pad-11" id="bcPause">Pause</button>
+          <button class="btn mint btn-pad-11" id="bcResume">Resume</button>
+          <button class="btn ghost btn-pad-11" id="bcDiscard">Discard</button>
         </div>
-        <div class="hint" style="margin-top:10px" data-i18n="pause_hint">Pausing stops after the current message and keeps the progress.</div>
+        <div class="hint mt-10" data-i18n="pause_hint">Pausing stops after the current message and keeps the progress.</div>
       </div>
     </div>
 
     <div class="section">
       <div class="section-head"><h2 id="hLinks">Links</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" dir="ltr" inputmode="url" placeholder="https://t.me/…"></div>
         <div class="field"><label for="settingOfficial">Official channel URL</label><input class="input" id="settingOfficial" dir="ltr" inputmode="url" placeholder="https://t.me/…"></div>
       </div>
@@ -758,7 +825,7 @@ body{font-family:var(--font);background:
 
     <div class="section">
       <div class="section-head"><h2 id="hMessages">OTP message</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field">
           <label for="settingOtp">Template</label>
           <textarea class="input" id="settingOtp" dir="ltr" spellcheck="false"></textarea>
@@ -769,7 +836,7 @@ body{font-family:var(--font);background:
 
     <div class="section">
       <div class="section-head"><h2 id="hButtons">Button customisation</h2></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field">
           <label for="settingButtons">JSON</label>
           <textarea class="input" id="settingButtons" dir="ltr" spellcheck="false" placeholder="{}"></textarea>
@@ -780,17 +847,17 @@ body{font-family:var(--font);background:
 
     <div class="section">
       <button class="btn mint" id="saveSettings">Save changes</button>
-      <div class="hint" style="text-align:center;margin-top:12px" id="settingsStamp"></div>
+      <div class="hint text-center mt-12" id="settingsStamp"></div>
     </div>
   </section>
 
   <section data-view="buttons" hidden data-admin-only>
-    <div class="section" style="margin-top:6px">
+    <div class="section mt-6">
       <div class="section-head"><h2 id="hButtonsEditor" data-i18n="h_buttons_editor">Buttons &amp; menus</h2>
         <button class="link-btn" id="addMenu" data-i18n="add_menu">+ Menu</button></div>
       <div class="field"><label for="menuPicker" data-i18n="menus_submenus">Menu</label>
         <select class="input" id="menuPicker"></select></div>
-      <div class="card" style="padding:15px">
+      <div class="card pad-15">
         <div class="field"><label for="menuId" data-i18n="menu_id">Menu id</label><input class="input mono" id="menuId"></div>
         <div class="field"><label for="menuEn" data-i18n="title_en">Title (English)</label><input class="input" id="menuEn"></div>
         <div class="field"><label for="menuDr" data-i18n="title_dr">Title (Dari)</label><input class="input" id="menuDr"></div>
@@ -799,13 +866,13 @@ body{font-family:var(--font);background:
           <select class="input" id="menuKind"><option value="inline" data-i18n="inline_word">Inline</option><option value="reply" data-i18n="reply_word">Reply</option></select></div>
         <div class="field"><label for="menuParent" data-i18n="parent_menu">Parent menu</label>
           <select class="input" id="menuParent"></select></div>
-        <button class="btn ghost" id="deleteMenu" style="padding:11px 14px" data-i18n="delete_menu">Delete menu</button>
+        <button class="btn ghost btn-pad-11" id="deleteMenu" data-i18n="delete_menu">Delete menu</button>
       </div>
-      <div class="section-head" style="margin-top:18px"><h2 data-i18n="buttons_title">Buttons</h2>
+      <div class="section-head mt-18"><h2 data-i18n="buttons_title">Buttons</h2>
         <button class="link-btn" id="addButton" data-i18n="add_button">+ Button</button></div>
       <div class="card" id="buttonList"></div>
-      <button class="btn mint" id="saveButtons" style="margin-top:14px" data-i18n="save_buttons">Save buttons</button>
-      <div class="hint" style="margin-top:8px" id="buttonsStamp"></div>
+      <button class="btn mint mt-14" id="saveButtons" data-i18n="save_buttons">Save buttons</button>
+      <div class="hint mt-8" id="buttonsStamp"></div>
     </div>
   </section>
 
@@ -1259,11 +1326,16 @@ body{font-family:var(--font);background:
       (meta ? '<div class="meta">' + meta + "</div>" : "") + "</div>" + (right || "") + "</div>";
   }
 
+  function widthClass(pct) {
+    var step = Math.max(5, Math.min(95, Math.round(pct / 5) * 5));
+    return "w-" + step;
+  }
+
   function skeleton(rows) {
     var html = "";
     for (var i = 0; i < (rows || 2); i += 1) {
-      html += '<div class="skel-row"><div class="skel" style="width:' + (52 + i * 9) + '%"></div>' +
-        '<div class="skel" style="width:' + (30 + i * 7) + '%"></div></div>';
+      html += '<div class="skel-row"><div class="skel ' + widthClass(52 + i * 9) + '"></div>' +
+        '<div class="skel ' + widthClass(30 + i * 7) + '"></div></div>';
     }
     return html;
   }
@@ -1283,8 +1355,8 @@ body{font-family:var(--font);background:
   function renderMetrics() {
     var box = document.getElementById("metrics");
     if (!state.overview) {
-      box.innerHTML = '<div class="metric"><span class="k">&nbsp;</span><span class="v skel" style="height:24px"></span></div>' +
-        '<div class="metric"><span class="k">&nbsp;</span><span class="v skel" style="height:24px"></span></div>';
+      box.innerHTML = '<div class="metric"><span class="k">&nbsp;</span><span class="v skel skel-tall"></span></div>' +
+        '<div class="metric"><span class="k">&nbsp;</span><span class="v skel skel-tall"></span></div>';
       return;
     }
     var s = state.overview.stats || {};
@@ -1365,9 +1437,9 @@ body{font-family:var(--font);background:
           '" data-request-country="' + esc(c.country) + '" title="' + esc(t("get_number")) + '">' +
           esc(c.country) + " · " + num(c.count) + " ＋</button>";
       }).join(" ");
-      return '<div class="row" style="align-items:flex-start"><div class="grow"><div class="title">' +
+      return '<div class="row align-start"><div class="grow"><div class="title">' +
         esc(service.name) + '</div><div class="meta">' + esc(t("pick_country")) + "</div>" +
-        '<div class="row" style="flex-wrap:wrap;gap:6px;border:0;padding:8px 0 0;background:none">' +
+        '<div class="row plain wrap gap-6 rp-t8-b">' +
         (picks || esc(t("no_stock"))) + "</div></div>" +
         '<span class="chip">' + num(service.count) + "</span></div>";
     }).join("");
@@ -1384,9 +1456,9 @@ body{font-family:var(--font);background:
     }
     box.innerHTML = sessions.map(function (item) {
       var otp = item.otp_message
-        ? '<div class="meta" style="margin-top:6px;color:var(--mint)">' + esc(String(item.otp_message).slice(0, 220)) + "</div>"
-        : '<div class="meta" style="margin-top:6px">' + esc(t("otp_waiting")) + "</div>";
-      return '<div class="row" style="align-items:flex-start">' +
+        ? '<div class="meta mt-6 text-mint">' + esc(String(item.otp_message).slice(0, 220)) + "</div>"
+        : '<div class="meta mt-6">' + esc(t("otp_waiting")) + "</div>";
+      return '<div class="row align-start">' +
         '<div class="grow"><div class="title">' + esc(item.service) + " · " + esc(item.country) + "</div>" +
         '<div class="meta mono">' + esc(item.number) + "</div>" + otp +
         '<div class="meta">' + esc(item.created_at || "") + "</div></div>" +
@@ -1408,11 +1480,11 @@ body{font-family:var(--font);background:
       '<div class="card"><div class="row"><div class="grow">' +
       '<div class="title">' + esc(user.first_name || "—") + "</div>" +
       '<div class="meta mono">ID ' + num(user.id) + (user.username ? " · @" + esc(user.username) : "") + "</div></div></div>" +
-      '<div class="row" style="flex-wrap:wrap;gap:6px">' + chips.join("") + "</div>" +
-      '<div class="row" style="gap:8px"><div class="grow">' +
-      '<div class="field" style="margin:0"><label for="userPointsDelta">' + esc(t("give_points")) + "</label>" +
+      '<div class="row wrap gap-6">' + chips.join("") + "</div>" +
+      '<div class="row gap-8"><div class="grow">' +
+      '<div class="field m-0"><label for="userPointsDelta">' + esc(t("give_points")) + "</label>" +
       '<input class="input" id="userPointsDelta" inputmode="numeric" placeholder="' + esc(t("delta_ph")) + '"></div></div>' +
-      '<button class="btn" style="width:auto;padding:12px 16px" id="applyUserPoints">' + esc(t("apply")) + "</button></div>" +
+      '<button class="btn btn-auto" id="applyUserPoints">' + esc(t("apply")) + "</button></div>" +
       '<div class="row"><div class="grow"><div class="title">' + esc(t("banned_chip")) + "</div></div>" +
       '<span class="switch' + (user.is_banned ? " on" : "") + '" id="toggleUserBan" role="switch" tabindex="0"></span></div></div>';
 
@@ -1543,7 +1615,7 @@ body{font-family:var(--font);background:
       }
       return '<div class="row"><div class="grow"><div class="title">@' + esc(bot.username) + '</div><div class="meta">' + esc(t("owner_word")) + ' ' +
         num(bot.owner_user_id) + ' · ' + esc(bot.channel_title || t("no_channel")) + '</div><div class="meta">' + esc(t("status_word")) + ': ' +
-        esc(status) + '</div></div><div class="btn-row" style="flex-wrap:wrap;max-width:150px">' + actions + '</div></div>';
+        esc(status) + '</div></div><div class="btn-row wrap btn-row-narrow">' + actions + '</div></div>';
     }).join("");
   }
 
@@ -1603,26 +1675,26 @@ body{font-family:var(--font);background:
               return '<option value="' + esc(target.id) + '"' + (button.value === target.id ? " selected" : "") + '>' + esc(target.title_en || target.title_dr || target.id) + ' (' + esc(target.id) + ')</option>';
             }).join("") + '</select>'
           : '<input class="input" maxlength="400" data-tenant-button-field="value" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.value || "") + '" placeholder="' + esc(button.action === "url" ? "https://example.com" : button.action === "text" ? "Your reply text" : "") + '">';
-        return '<div class="brow" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)">' +
-          '<div class="row" style="justify-content:space-between;border:0;padding:0 0 8px;background:none">' +
+        return '<div class="brow brow-pad brow-line">' +
+          '<div class="row plain justify-between rp-b8">' +
           '<strong>Button ' + (buttonIndex + 1) + '</strong>' +
-          '<label class="row" style="gap:6px;border:0;padding:0;background:none"><input type="checkbox" data-tenant-button-enabled="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '"' + (button.enabled !== false ? " checked" : "") + '> Enabled</label></div>' +
+          '<label class="row plain rp-0 gap-6"><input type="checkbox" data-tenant-button-enabled="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '"' + (button.enabled !== false ? " checked" : "") + '> Enabled</label></div>' +
           '<div class="field"><label>English label</label><input class="input" maxlength="48" data-tenant-button-field="label_en" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_en || "") + '"></div>' +
           '<div class="field"><label>Dari label</label><input class="input" maxlength="48" data-tenant-button-field="label_dr" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" value="' + esc(button.label_dr || "") + '"></div>' +
           '<div class="field"><label>Action</label><select class="input" data-tenant-button-field="action" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">' + options + '</select></div>' +
           '<div class="field"><label>' + valueLabel + '</label>' + valueControl + '</div>' +
-          '<div class="row" style="gap:6px;border:0;padding:4px 0;background:none">' +
-          '<button class="btn ghost" data-tenant-button-move="up" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↑</button>' +
-          '<button class="btn ghost" data-tenant-button-move="down" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">↓</button>' +
-          '<button class="btn ghost" data-tenant-button-delete="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '" style="width:auto;padding:7px 11px">Delete</button></div></div>';
+          '<div class="row plain rp-t4 gap-6">' +
+          '<button class="btn ghost btn-icon" data-tenant-button-move="up" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">↑</button>' +
+          '<button class="btn ghost btn-icon" data-tenant-button-move="down" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">↓</button>' +
+          '<button class="btn ghost btn-icon" data-tenant-button-delete="1" data-menu-index="' + menuIndex + '" data-button-index="' + buttonIndex + '">Delete</button></div></div>';
       }).join("");
-      return '<div class="card" style="padding:13px;margin-top:12px">' +
-        '<div class="row" style="justify-content:space-between;border:0;padding:0;background:none"><div class="title">Menu: ' + esc(item.id) + '</div>' +
-        (item.id === "main" ? '<span class="chip">Welcome menu</span>' : '<button class="btn ghost" data-tenant-menu-delete="' + menuIndex + '" style="width:auto;padding:7px 10px">Delete menu</button>') + '</div>' +
+      return '<div class="card pad-13 mt-12">' +
+        '<div class="row plain justify-between rp-0"><div class="title">Menu: ' + esc(item.id) + '</div>' +
+        (item.id === "main" ? '<span class="chip">Welcome menu</span>' : '<button class="btn ghost btn-mini" data-tenant-menu-delete="' + menuIndex + '">Delete menu</button>') + '</div>' +
         '<div class="field"><label>Menu title (English)</label><input class="input" maxlength="48" data-tenant-menu-field="title_en" data-menu-index="' + menuIndex + '" value="' + esc(item.title_en || "") + '"></div>' +
         '<div class="field"><label>Menu title (Dari)</label><input class="input" maxlength="48" data-tenant-menu-field="title_dr" data-menu-index="' + menuIndex + '" value="' + esc(item.title_dr || "") + '"></div>' +
-        '<div class="row" style="justify-content:space-between;border:0;padding:6px 0;background:none"><strong>Buttons (' + buttons.length + '/20)</strong>' +
-        '<button class="btn ghost" data-tenant-button-add="' + menuIndex + '" style="width:auto;padding:7px 10px">+ Button</button></div>' +
+        '<div class="row plain justify-between rp-t6"><strong>Buttons (' + buttons.length + '/20)</strong>' +
+        '<button class="btn ghost btn-mini" data-tenant-button-add="' + menuIndex + '">+ Button</button></div>' +
         buttonHtml + '</div>';
     }).join("");
   }
@@ -1787,8 +1859,8 @@ body{font-family:var(--font);background:
       var options = ACTIONS.map(function (a) {
         return '<option value="' + a + '"' + (b.action === a ? " selected" : "") + ">" + a + "</option>";
       }).join("");
-      return '<div class="brow" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)">' +
-        '<div class="row" style="border:0;padding:0 0 8px;background:none"><div class="grow">' +
+      return '<div class="brow brow-pad brow-line-soft">' +
+        '<div class="row plain rp-b8"><div class="grow">' +
         '<div class="title">' + (i + 1) + ". " + esc(b.en || b.key) + '</div>' +
         '<div class="meta mono">' + esc(b.key) + "</div></div>" +
         '<span class="switch' + (b.enabled ? " on" : "") + '" role="switch" tabindex="0" data-btn-toggle="' + i + '"></span></div>' +
@@ -1798,10 +1870,10 @@ body{font-family:var(--font);background:
         '<div class="field"><label>Emoji</label><input class="input" data-btn="emoji" data-index="' + i + '" value="' + esc(b.emoji) + '"></div>' +
         '<div class="field"><label>Action</label><select class="input" data-btn="action" data-index="' + i + '">' + options + "</select></div>" +
         '<div class="field"><label>Value / callback</label><input class="input mono" data-btn="value" data-index="' + i + '" value="' + esc(b.value) + '"></div>' +
-        '<div class="row" style="gap:6px;border:0;padding:6px 0 0;background:none">' +
-        '<button class="btn ghost" data-btn-move="up" data-index="' + i + '" style="width:auto;padding:8px 12px">↑</button>' +
-        '<button class="btn ghost" data-btn-move="down" data-index="' + i + '" style="width:auto;padding:8px 12px">↓</button>' +
-        '<button class="btn ghost" data-btn-delete="' + i + '" style="width:auto;padding:8px 12px">✕</button>' +
+        '<div class="row plain rp-t6-b gap-6">' +
+        '<button class="btn ghost btn-xs" data-btn-move="up" data-index="' + i + '">↑</button>' +
+        '<button class="btn ghost btn-xs" data-btn-move="down" data-index="' + i + '">↓</button>' +
+        '<button class="btn ghost btn-xs" data-btn-delete="' + i + '">✕</button>' +
         "</div></div>";
     }).join("");
   }

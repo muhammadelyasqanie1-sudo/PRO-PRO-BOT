@@ -64,10 +64,10 @@ fn inline_element_hashes(html: &str, tag: &str) -> Vec<String> {
 
 /// Content Security Policy for the Mini App page. The inline script and style
 /// blocks are allowed by their SHA-256 hashes, so an injected script or style
-/// tag does not run even if an XSS bug appears. Telegram's SDK script is the
-/// only remote script allowed. Style attributes stay allowed because the
-/// single-file UI uses them for layout. The page may be framed by Telegram
-/// Web, so that origin is listed in `frame-ancestors`.
+/// tag does not run even if an XSS bug appears. The page uses no inline style
+/// attributes; all styling comes from the `<style>` block. Telegram's SDK
+/// script is the only remote script allowed. The page may be framed by
+/// Telegram Web, so that origin is listed in `frame-ancestors`.
 static CONTENT_SECURITY_POLICY: once_cell::sync::Lazy<String> = once_cell::sync::Lazy::new(|| {
     let html = include_str!("../webapp/index.html");
     let styles = inline_element_hashes(html, "style");
@@ -77,7 +77,7 @@ static CONTENT_SECURITY_POLICY: once_cell::sync::Lazy<String> = once_cell::sync:
     let mut script_sources = vec!["'self'".to_string(), "https://telegram.org".to_string()];
     script_sources.extend(scripts);
     format!(
-        "default-src 'self'; script-src {}; style-src {}; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+        "default-src 'self'; script-src {}; style-src {}; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
         script_sources.join(" "),
         style_sources.join(" ")
     )
@@ -129,8 +129,12 @@ mod tests {
         assert!(!script_src.contains("'unsafe-inline'"));
         assert!(style_src.contains("'sha256-"), "no style hash: {style_src}");
         assert!(!style_src.contains("'unsafe-inline'"));
-        // Every embedded inline block must be covered by its own hash.
+        // No directive may allow unsafe-inline, and the page must not use
+        // inline style attributes.
+        assert!(!csp.contains("'unsafe-inline'"));
         let html = include_str!("../webapp/index.html");
+        assert!(!html.to_ascii_lowercase().contains("style="));
+        // Every embedded inline block must be covered by its own hash.
         for hash in inline_element_hashes(html, "script") {
             assert!(script_src.contains(&hash), "missing script hash {hash}");
         }
