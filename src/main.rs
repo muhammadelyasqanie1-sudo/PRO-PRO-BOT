@@ -1,5 +1,7 @@
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures::FutureExt;
 use serde_json::Value;
@@ -8,6 +10,112 @@ use proprob::app::App;
 use proprob::config::Settings;
 use proprob::db::Db;
 use proprob::{api, backup, buttons, emoji, i18n, keyboards, miniapp, premium, telegram};
+
+fn storage_bytes(path: &Path) -> u64 {
+    fn walk(path: &Path) -> u64 {
+        let Ok(entries) = std::fs::read_dir(path) else {
+            return 0;
+        };
+        entries
+            .flatten()
+            .map(|entry| {
+                let path = entry.path();
+                match entry.file_type() {
+                    Ok(kind) if kind.is_file() => {
+                        entry.metadata().map(|metadata| metadata.len()).unwrap_or(0)
+                    }
+                    Ok(kind) if kind.is_dir() => walk(&path),
+                    _ => 0,
+                }
+            })
+            .sum()
+    }
+
+    let mut total = std::fs::metadata(path)
+        .map(|metadata| metadata.len())
+        .unwrap_or(0);
+    if let Some(parent) = path.parent() {
+        total = total.saturating_add(walk(&parent.join("backups")));
+    }
+    total
+}
+
+fn start_watchdog(app: Arc<App>) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(60));
+        let mut last_integrity = Instant::now() - Duration::from_secs(600);
+        let mut last_telegram_check = Instant::now() - Duration::from_secs(600);
+        let mut last_alerts: HashMap<String, Instant> = HashMap::new();
+
+        loop {
+            ticker.tick().await;
+            let mut problems: Vec<(String, String)> = Vec::new();
+
+            if let Err(error) = app.db.ping() {
+                problems.push((
+                    "database-ping".into(),
+                    format!("PRO PRO BOT alert: database ping failed: {error}"),
+                ));
+            }
+
+            if last_integrity.elapsed() >= Duration::from_secs(300) {
+                last_integrity = Instant::now();
+                match app.db.integrity_check() {
+                    Ok(result) if result.eq_ignore_ascii_case("ok") => {}
+                    Ok(result) => problems.push((
+                        "database-integrity".into(),
+                        format!("PRO PRO BOT alert: SQLite integrity check returned: {result}"),
+                    )),
+                    Err(error) => problems.push((
+                        "database-integrity".into(),
+                        format!("PRO PRO BOT alert: SQLite integrity check failed: {error}"),
+                    )),
+                }
+            }
+
+            if last_telegram_check.elapsed() >= Duration::from_secs(300) {
+                last_telegram_check = Instant::now();
+                if let Err(error) = app.tg.call("getMe", serde_json::json!({})).await {
+                    problems.push((
+                        "telegram-api".into(),
+                        format!("PRO PRO BOT alert: Telegram API heartbeat failed: {error}"),
+                    ));
+                }
+            }
+
+            let used = storage_bytes(&app.settings.db_path);
+            let limit_mb = std::env::var("DATA_VOLUME_LIMIT_MB")
+                .ok()
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(450);
+            let limit = limit_mb.saturating_mul(1024 * 1024);
+            if used >= limit {
+                problems.push((
+                    "storage-capacity".into(),
+                    format!(
+                        "PRO PRO BOT alert: database and backup files use {:.1} MiB; configured warning threshold is {limit_mb} MiB. Review backup retention or expand the data volume.",
+                        used as f64 / (1024.0 * 1024.0)
+                    ),
+                ));
+            }
+
+            for (key, message) in problems {
+                log::error!("{message}");
+                let should_send = last_alerts
+                    .get(&key)
+                    .map(|last| last.elapsed() >= Duration::from_secs(1800))
+                    .unwrap_or(true);
+                if should_send {
+                    last_alerts.insert(key, Instant::now());
+                    let _ = app
+                        .tg
+                        .send_message(&serde_json::json!(app.settings.owner_id), &message, None)
+                        .await;
+                }
+            }
+        }
+    });
+}
 
 #[tokio::main]
 async fn main() {
@@ -89,6 +197,7 @@ async fn main() {
 
     let web_settings = settings.clone();
     let app = Arc::new(App::new(settings, db, tg.clone()));
+    start_watchdog(app.clone());
 
     // Restore each customer-owned bot after a deployment or process restart.
     // Tokens remain encrypted at rest and are never written to logs.
