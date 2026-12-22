@@ -122,12 +122,7 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             Some("success"),
         )],
         vec![
-            custom_button(
-                "menu_app",
-                lang,
-                &t(lang, "menu_app"),
-                Some("success"),
-            ),
+            custom_button("menu_app", lang, &t(lang, "menu_app"), Some("success")),
             custom_button(
                 "menu_sessions",
                 lang,
@@ -227,7 +222,11 @@ pub fn wallet_keyboard(lang: Option<&str>) -> Value {
 
 /// Dollar packages for the crypto top-up. Each button carries only the amount
 /// in cents; the price itself is checked against the server-side list again.
-pub fn crypto_packages_keyboard(packages: &[i64], lang: Option<&str>, points_per_usd: i64) -> Value {
+pub fn crypto_packages_keyboard(
+    packages: &[i64],
+    lang: Option<&str>,
+    points_per_usd: i64,
+) -> Value {
     let mut rows: Vec<Vec<Value>> = Vec::new();
     let mut row: Vec<Value> = Vec::new();
     for cents in packages {
