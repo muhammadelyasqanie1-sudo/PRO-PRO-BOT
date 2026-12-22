@@ -51,6 +51,14 @@ fn mini_app_ships_the_button_and_menu_editor() {
 }
 
 #[test]
+fn mini_app_has_desktop_layout_and_keyboard_accessibility_styles() {
+    assert!(HTML.contains("@media (min-width:760px)"));
+    assert!(HTML.contains("grid-template-columns:repeat(4,minmax(0,1fr))"));
+    assert!(HTML.contains(":focus-visible"));
+    assert!(HTML.contains("max-width:1080px"));
+}
+
+#[test]
 fn mini_app_polls_for_new_otp_only_while_sessions_are_visible() {
     for hook in [
         "sessionsPollTimer",

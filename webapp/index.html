@@ -497,6 +497,19 @@ body{font-family:var(--font);background:
  .bot-device{width:74px;height:120px}
 }
 
+
+/* Hardening: responsive desktop layout and keyboard accessibility */
+:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.55}
+@media (min-width:760px){
+  #app{max-width:960px;padding:24px 28px 18px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .hero{padding:26px 28px}
+  .section{margin-top:30px}
+  .tabbar{max-width:920px}
+}
+@media (min-width:1100px){#app{max-width:1120px}.tabbar{max-width:1080px}}
+@media (max-width:380px){#app{padding:12px 12px 10px}.hero{padding:17px 16px}.grid{gap:8px}}
 </style>
 </head>
 <body>
