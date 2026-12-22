@@ -824,7 +824,8 @@ fn main_menu_migration_preserves_admin_created_custom_buttons() {
         custom.en = "CUSTOM ACTION".into();
         custom.dr = "عمل سفارشی".into();
         custom.fa = "عمل سفارشی".into();
-        custom.value = "custom:action".into();
+        custom.action = "url".into();
+        custom.value = "https://example.com/custom-action".into();
         custom.custom = true;
         main.buttons.push(custom);
     });
@@ -840,6 +841,6 @@ fn main_menu_migration_preserves_admin_created_custom_buttons() {
         .find(|button| button.key == "custom_main_action")
         .expect("custom main-menu button must survive migration");
     assert_eq!(custom.en, "CUSTOM ACTION");
-    assert_eq!(custom.value, "custom:action");
+    assert_eq!(custom.value, "https://example.com/custom-action");
     assert!(custom.custom);
 }
