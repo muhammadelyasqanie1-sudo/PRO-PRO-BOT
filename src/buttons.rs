@@ -1562,6 +1562,15 @@ pub fn init(db: &Db) {
                     }
                     next.push(fresh);
                 }
+                // Keep administrator-created custom buttons while rebuilding
+                // the built-in main menu. The old migration dropped these.
+                let custom_buttons: Vec<Button> = old
+                    .into_iter()
+                    .filter(|button| {
+                        button.custom && !next.iter().any(|fresh| fresh.key == button.key)
+                    })
+                    .collect();
+                next.extend(custom_buttons);
                 menu.buttons = next;
             }
         }
