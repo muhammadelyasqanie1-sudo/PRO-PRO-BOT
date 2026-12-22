@@ -84,7 +84,14 @@ fn invoice_card(ctx: &Ctx, lang: Option<&str>, invoice: &CryptoInvoice) -> Strin
             ("reference", html_escape(&invoice.reference)),
             (
                 "expires",
-                html_escape(&invoice.expires_at.chars().take(16).collect::<String>().replace('T', " ")),
+                html_escape(
+                    &invoice
+                        .expires_at
+                        .chars()
+                        .take(16)
+                        .collect::<String>()
+                        .replace('T', " "),
+                ),
             ),
         ],
     )
@@ -93,11 +100,13 @@ fn invoice_card(ctx: &Ctx, lang: Option<&str>, invoice: &CryptoInvoice) -> Strin
 async fn create(ctx: &Ctx, lang: Option<&str>, amount: &str) {
     let app = &ctx.app;
     let Ok(price_cents) = amount.parse::<i64>() else {
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true).await;
+        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+            .await;
         return;
     };
     if !packages(app).contains(&price_cents) {
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true).await;
+        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+            .await;
         return;
     }
     if let Some(last) = app.db.last_crypto_invoice_at(ctx.user_id) {
@@ -134,7 +143,8 @@ async fn create(ctx: &Ctx, lang: Option<&str>, amount: &str) {
         &expires,
     ) {
         log::error!("Cannot store crypto invoice: {error}");
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true).await;
+        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+            .await;
         return;
     }
 
@@ -149,9 +159,9 @@ async fn create(ctx: &Ctx, lang: Option<&str>, amount: &str) {
         Ok(payment) => payment,
         Err(error) => {
             log::warn!("Crypto invoice {reference} was not created: {error}");
-            app.db
-                .set_crypto_invoice_status(&reference, "failed");
-            ctx.answer(Some(&t(lang, "crypto_create_failed")), true).await;
+            app.db.set_crypto_invoice_status(&reference, "failed");
+            ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+                .await;
             let markup = crypto_packages_keyboard(&packages(app), lang, points_per_usd(app));
             ctx.reply_markup(&t(lang, "crypto_create_failed"), Some(&markup))
                 .await;
@@ -165,7 +175,8 @@ async fn create(ctx: &Ctx, lang: Option<&str>, amount: &str) {
         &payment.pay_amount,
     ) {
         log::error!("Cannot attach the provider payment to invoice {reference}");
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true).await;
+        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+            .await;
         return;
     }
     ctx.answer(None, false).await;
@@ -261,10 +272,7 @@ pub async fn settle_invoice(
                     }
                     Ok(None) => None,
                     Err(error) => {
-                        log::error!(
-                            "Crypto credit failed for {}: {error}",
-                            invoice.reference
-                        );
+                        log::error!("Crypto credit failed for {}: {error}", invoice.reference);
                         None
                     }
                 },
