@@ -1689,6 +1689,7 @@ fn callback_target_is_registered(value: &str, layout: &Layout) -> bool {
                 | "otp_bot_label"
                 | "otp_bot_link"
                 | "countries"
+                | "crypto"
                 | "country_info"
                 | "country_add"
                 | "services"
@@ -1904,6 +1905,7 @@ pub fn replace_layout_with_role_policy(
         "menu_support",
         "menu_about",
         "menu_points",
+        "menu_crypto",
         "menu_wallet_back",
         "menu_daily_points",
         "menu_send_points",
