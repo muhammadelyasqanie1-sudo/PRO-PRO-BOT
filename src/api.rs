@@ -327,6 +327,18 @@ impl Tg {
         .map(|_| ())
     }
 
+    /// Client for unit tests: no network call, only a placeholder base URL.
+    #[cfg(test)]
+    pub(crate) fn test_bot(token: &str) -> Tg {
+        Tg {
+            http: reqwest::Client::new(),
+            token: token.into(),
+            base: "http://127.0.0.1:1".into(),
+            id: 1,
+            username: "test_bot".into(),
+        }
+    }
+
     pub async fn get_updates(&self, offset: i64) -> Result<Vec<Value>, TgError> {
         let result = self
             .call(

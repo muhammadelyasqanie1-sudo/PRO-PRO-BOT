@@ -245,7 +245,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_invoices_provider
     ON crypto_invoices(provider_payment_id) WHERE provider_payment_id <> '';
 CREATE INDEX IF NOT EXISTS idx_crypto_invoices_user ON crypto_invoices(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_crypto_invoices_status ON crypto_invoices(status, id);
+-- Fixed-window counters for API, callback and message rate limits. Stored in
+-- SQLite so limits survive restarts and are shared by every process on the DB.
+CREATE TABLE IF NOT EXISTS rate_limits (
+    key          TEXT    PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    hits         INTEGER NOT NULL
+);
 "#;
+
+/// Best-effort lockdown: the database and its WAL files hold user data and
+/// encrypted bot tokens, so only the process user should read them.
+#[cfg(unix)]
+fn restrict_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        perms.set_mode(0o600);
+        let _ = std::fs::set_permissions(path, perms);
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &Path) {}
 
 pub fn now_iso() -> String {
     // Keep the same "+00:00" shape the previous implementation stored.
@@ -604,6 +626,15 @@ impl Db {
 
         tx.commit()
             .map_err(|e| format!("Cannot commit database migration: {e}"))?;
+        // WAL files exist only after the first write, so lock the files down
+        // after the migration transaction has touched the database.
+        let mut wal_path = path.as_os_str().to_os_string();
+        wal_path.push("-wal");
+        let mut shm_path = path.as_os_str().to_os_string();
+        shm_path.push("-shm");
+        for target in [path, Path::new(&wal_path), Path::new(&shm_path)] {
+            restrict_permissions(target);
+        }
         Ok(Db {
             conn: Mutex::new(conn),
         })
@@ -3429,6 +3460,51 @@ impl Db {
         .unwrap_or_else(|| default.to_string())
     }
 
+    /// Count one hit for `key` in a fixed window and report whether it stays
+    /// inside `limit`, plus whether this is the first refusal in the window.
+    /// The counter lives in SQLite so a restart or a second process sharing
+    /// the same database file does not reset it.
+    pub fn rate_hit(&self, key: &str, window_secs: i64, limit: u32) -> (bool, bool) {
+        let now = Utc::now().timestamp();
+        let window_secs = window_secs.max(1);
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            // This is a spam guard, not authoritative state: if the database
+            // cannot take the write, allow the request instead of blocking.
+            Err(_) => return (true, false),
+        };
+        let updated = tx
+            .execute(
+                "INSERT INTO rate_limits(key,window_start,hits) VALUES(?1,?2,1) \
+                 ON CONFLICT(key) DO UPDATE SET \
+                 hits = CASE WHEN rate_limits.window_start <= ?2 - ?3 THEN 1 ELSE rate_limits.hits + 1 END, \
+                 window_start = CASE WHEN rate_limits.window_start <= ?2 - ?3 THEN ?2 ELSE rate_limits.window_start END",
+                params![key, now, window_secs],
+            )
+            .is_ok();
+        if !updated {
+            return (true, false);
+        }
+        let hits: i64 = tx
+            .query_row(
+                "SELECT hits FROM rate_limits WHERE key=?",
+                params![key],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        // Drop stale counters now and then so the table cannot grow forever.
+        if hits % 500 == 1 {
+            let _ = tx.execute(
+                "DELETE FROM rate_limits WHERE window_start < ?",
+                params![now - 3600],
+            );
+        }
+        let _ = tx.commit();
+        let hits = hits.clamp(0, u32::MAX as i64) as u32;
+        (hits <= limit, hits == limit.saturating_add(1))
+    }
+
     /// Write a consistent snapshot of the live database to `path`. The target
     /// must not exist yet, which is what `VACUUM INTO` requires.
     pub fn backup_to(&self, path: &Path) -> Result<(), String> {
@@ -3550,7 +3626,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 7;
+    pub const SCHEMA_VERSION: i64 = 8;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -3599,6 +3675,7 @@ impl Db {
                 | "telegram_update_cursors"
                 | "operation_idempotency"
                 | "background_jobs"
+                | "rate_limits"
         ) {
             return 0;
         }
@@ -3618,5 +3695,81 @@ impl Db {
             "is_banned": user.is_banned,
             "is_active": user.is_active,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open_temp(name: &str) -> (tempfile::TempDir, Db) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = Db::open(&dir.path().join(name)).expect("open database");
+        (dir, db)
+    }
+
+    #[test]
+    fn rate_hit_refuses_after_the_limit_and_reports_first_refusal() {
+        let (_dir, db) = open_temp("rate-limit.db");
+        for _ in 0..3 {
+            assert_eq!(db.rate_hit("api:7", 60, 3), (true, false));
+        }
+        assert_eq!(db.rate_hit("api:7", 60, 3), (false, true));
+        assert_eq!(db.rate_hit("api:7", 60, 3), (false, false));
+        // Another key keeps its own budget.
+        assert_eq!(db.rate_hit("api:8", 60, 3), (true, false));
+    }
+
+    #[test]
+    fn rate_hit_survives_a_reopen_and_resets_after_the_window() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("rate-persist.db");
+        {
+            let db = Db::open(&path).expect("open database");
+            assert_eq!(db.rate_hit("callback:5", 60, 2), (true, false));
+            assert_eq!(db.rate_hit("callback:5", 60, 2), (true, false));
+        }
+        let db = Db::open(&path).expect("reopen database");
+        // The counter is stored in SQLite, so a restart does not reset it.
+        assert_eq!(db.rate_hit("callback:5", 60, 2), (false, true));
+        // Simulate the window ending, as if sixty seconds had passed.
+        db.raw_exec(
+            "UPDATE rate_limits SET window_start = window_start - 3600 WHERE key='callback:5'",
+        );
+        assert_eq!(db.rate_hit("callback:5", 60, 2), (true, false));
+    }
+
+    #[test]
+    fn schema_records_rate_limits_table_and_version() {
+        let (_dir, db) = open_temp("schema.db");
+        assert_eq!(db.schema_version(), Db::SCHEMA_VERSION);
+        assert_eq!(Db::SCHEMA_VERSION, 8);
+        assert_eq!(db.count("rate_limits"), 0);
+        // The table is real and usable after the transactional migration.
+        assert_eq!(db.rate_hit("probe", 10, 1), (true, false));
+        assert_eq!(db.count("rate_limits"), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn database_wal_and_shm_files_are_private_to_the_process_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("private.db");
+        let db = Db::open(&path).expect("open database");
+        let _ = db.rate_hit("perm-probe", 10, 1);
+        for suffix in ["", "-wal", "-shm"] {
+            let candidate = format!("{}{}", path.display(), suffix);
+            if let Ok(meta) = std::fs::metadata(&candidate) {
+                let mode = meta.permissions().mode() & 0o777;
+                assert_eq!(mode, 0o600, "{candidate} has mode {mode:o}");
+            }
+        }
+        let mode = std::fs::metadata(&path)
+            .expect("db metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600);
     }
 }
