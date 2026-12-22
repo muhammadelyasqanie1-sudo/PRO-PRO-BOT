@@ -119,20 +119,22 @@ pub async fn open_mini_app(ctx: &Ctx) {
         return;
     }
     let target = format!("{}/", url.trim_end_matches('/'));
-    let markup =
-        crate::buttons::render_inline("mini_app", lang.as_deref(), false, false, &[("url", target.clone())])
-            .unwrap_or_else(|| {
-                json!({"inline_keyboard": [[ib(
-                    &t(lang.as_deref(), "mini_app_open_button"),
-                    Some("success"),
-                    &[("web_app", json!({"url": target}))],
-                )]]})
-            });
-    ctx.reply_markup(
-        &t(lang.as_deref(), "mini_app_open_text"),
-        Some(&markup),
+    let markup = crate::buttons::render_inline(
+        "mini_app",
+        lang.as_deref(),
+        false,
+        false,
+        &[("url", target.clone())],
     )
-    .await;
+    .unwrap_or_else(|| {
+        json!({"inline_keyboard": [[ib(
+            &t(lang.as_deref(), "mini_app_open_button"),
+            Some("success"),
+            &[("web_app", json!({"url": target}))],
+        )]]})
+    });
+    ctx.reply_markup(&t(lang.as_deref(), "mini_app_open_text"), Some(&markup))
+        .await;
 }
 
 pub async fn route_text(ctx: &Ctx) {
@@ -1079,8 +1081,7 @@ pub async fn handle_points_state(ctx: &Ctx, state: &str) {
             Err(_) => return,
         };
         if recipient_id == ctx.user_id {
-            ctx.reply(&t(lang.as_deref(), "send_points_self"))
-                .await;
+            ctx.reply(&t(lang.as_deref(), "send_points_self")).await;
             return;
         }
         let recipient = app.db.get_user(recipient_id);
