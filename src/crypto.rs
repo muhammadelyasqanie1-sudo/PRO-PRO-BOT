@@ -113,7 +113,10 @@ fn as_text(value: &Value, key: &str) -> String {
 
 fn as_amount(value: &Value, key: &str) -> f64 {
     let text = as_text(value, key).replace(',', "");
-    text.parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0)
+    text.parse::<f64>()
+        .ok()
+        .filter(|v| v.is_finite())
+        .unwrap_or(0.0)
 }
 
 pub async fn create_payment(
