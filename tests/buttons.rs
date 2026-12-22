@@ -485,7 +485,6 @@ fn mini_app_editor_saves_a_valid_layout_and_rejects_broken_ones() {
     );
 }
 
-
 #[test]
 fn main_menu_migration_preserves_admin_created_custom_buttons() {
     let _guard = LAYOUT_LOCK.lock().unwrap_or_else(|e| e.into_inner());
