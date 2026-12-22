@@ -248,10 +248,7 @@ Edit any field below. “Value” is the callback data, URL, copy text or menu k
             row("✏️ English text", &format!("bm:field:{base}:en")),
             row("✏️ Dari text", &format!("bm:field:{base}:dr")),
         ],
-        vec![row(
-            "✏️ Persian text",
-            &format!("bm:field:{base}:fa"),
-        )],
+        vec![row("✏️ Persian text", &format!("bm:field:{base}:fa"))],
         vec![
             row("😀 Emoji", &format!("bm:field:{base}:emoji")),
             row("✨ Premium emoji ID", &format!("bm:field:{base}:emoji_id")),

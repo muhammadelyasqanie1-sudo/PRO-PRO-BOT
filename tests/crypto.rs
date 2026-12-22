@@ -22,7 +22,10 @@ fn an_invoice_is_credited_exactly_once() {
         .expect("create invoice");
     assert!(db.attach_crypto_payment("pp-1-abc", "50771234", "TXyz", "10.5"));
 
-    assert_eq!(db.credit_crypto_invoice("pp-1-abc", 500).unwrap(), Some((1, 500)));
+    assert_eq!(
+        db.credit_crypto_invoice("pp-1-abc", 500).unwrap(),
+        Some((1, 500))
+    );
     assert_eq!(db.credit_crypto_invoice("pp-1-abc", 500).unwrap(), None);
     assert_eq!(db.get_user(1).unwrap().points, 500);
 
@@ -52,8 +55,14 @@ fn a_second_provider_payment_cannot_replace_the_deposit_address() {
 fn a_banned_owner_gets_no_credit_and_the_invoice_is_held() {
     let (_dir, db) = temp_db();
     seed_user(&db, 2);
-    db.create_crypto_invoice(2, "pp-2-def", 1000, "usdttrc20", "2099-01-01T00:00:00+00:00")
-        .expect("create invoice");
+    db.create_crypto_invoice(
+        2,
+        "pp-2-def",
+        1000,
+        "usdttrc20",
+        "2099-01-01T00:00:00+00:00",
+    )
+    .expect("create invoice");
     assert!(db.attach_crypto_payment("pp-2-def", "50779999", "TAddr", "10.0"));
     db.raw_exec("UPDATE users SET is_banned=1 WHERE id=2");
 
@@ -148,7 +157,10 @@ fn a_held_invoice_can_be_credited_manually_once() {
         .expect("invoice");
     assert!(db.set_crypto_invoice_status("pp-1-a", "held"));
 
-    assert_eq!(db.credit_crypto_invoice("pp-1-a", 500).unwrap(), Some((1, 500)));
+    assert_eq!(
+        db.credit_crypto_invoice("pp-1-a", 500).unwrap(),
+        Some((1, 500))
+    );
     assert_eq!(db.credit_crypto_invoice("pp-1-a", 500).unwrap(), None);
     assert!(db.review_crypto_invoices(10).is_empty());
 }
@@ -170,7 +182,10 @@ fn an_underpaid_invoice_stays_in_the_poller_until_it_settles() {
     assert_eq!(rechecked, vec!["pp-1-a".to_string()]);
 
     // Once credited it leaves the poller and the review list.
-    assert_eq!(db.credit_crypto_invoice("pp-1-a", 500).unwrap(), Some((1, 500)));
+    assert_eq!(
+        db.credit_crypto_invoice("pp-1-a", 500).unwrap(),
+        Some((1, 500))
+    );
     assert!(db.crypto_invoices_for_recheck(10).is_empty());
     assert!(db.review_crypto_invoices(10).is_empty());
 }
@@ -180,10 +195,19 @@ fn closed_invoices_land_in_the_owner_history() {
     let (_dir, db) = temp_db();
     seed_user(&db, 1);
     for (reference, cents) in [("pp-h-1", 500), ("pp-h-2", 1000), ("pp-h-3", 2500)] {
-        db.create_crypto_invoice(1, reference, cents, "usdttrc20", "2099-01-01T00:00:00+00:00")
-            .expect("invoice");
+        db.create_crypto_invoice(
+            1,
+            reference,
+            cents,
+            "usdttrc20",
+            "2099-01-01T00:00:00+00:00",
+        )
+        .expect("invoice");
     }
-    assert_eq!(db.credit_crypto_invoice("pp-h-1", 750).unwrap(), Some((1, 750)));
+    assert_eq!(
+        db.credit_crypto_invoice("pp-h-1", 750).unwrap(),
+        Some((1, 750))
+    );
     assert!(db.set_crypto_invoice_status("pp-h-2", "failed"));
 
     // Waiting invoices are not history, and the newest closed one comes first.

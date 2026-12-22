@@ -1081,13 +1081,7 @@ fn default_layout() -> Layout {
         menus: vec![
             menu("main", "Main menu", "منوی اصلی", "inline", main_buttons),
             menu("wallet", "Wallet", "کیف پول", "inline", wallet_buttons),
-            menu(
-                "profile",
-                "Profile",
-                "پروفایل",
-                "inline",
-                profile_buttons(),
-            ),
+            menu("profile", "Profile", "پروفایل", "inline", profile_buttons()),
             menu(
                 "admin_home",
                 "Admin panel",
@@ -1365,7 +1359,9 @@ fn button_i18n_key(key: &str) -> Option<String> {
         "refer_copy" => Some("copy_link".into()),
         "refer_close" => Some("menu_wallet_back".into()),
         "open_mini_app" => Some("mini_app_open_button".into()),
-        other if other.starts_with("menu_") && crate::i18n::has(None, other) => Some(other.to_string()),
+        other if other.starts_with("menu_") && crate::i18n::has(None, other) => {
+            Some(other.to_string())
+        }
         _ => None,
     }
 }
@@ -2150,7 +2146,7 @@ pub fn menu_view(
             }]]}),
         }
     };
-            Some((format!("{title}\n"), markup))
+    Some((format!("{title}\n"), markup))
 }
 
 fn normalize(text: &str) -> String {

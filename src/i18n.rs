@@ -13,11 +13,8 @@ use std::sync::RwLock;
 
 pub const DEFAULT_LANG: &str = "en";
 
-pub const LANGUAGE_NAMES: &[(&str, &str)] = &[
-    ("en", "🇺🇸 English"),
-    ("dr", "🇦🇫 دری"),
-    ("fa", "🇮🇷 فارسی"),
-];
+pub const LANGUAGE_NAMES: &[(&str, &str)] =
+    &[("en", "🇺🇸 English"), ("dr", "🇦🇫 دری"), ("fa", "🇮🇷 فارسی")];
 
 pub const DEFAULT_OTP_TEMPLATE: &str = "🔐  <b>{service} · {country}</b>\n\
 ━━━━━━━━━━━━━━━━━━\n\
