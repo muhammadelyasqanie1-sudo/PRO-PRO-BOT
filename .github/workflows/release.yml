@@ -36,7 +36,7 @@ jobs:
           cp "$BIN" "dist/proprob-${VERSION}-linux-x86_64"
           cd dist
           sha256sum "proprob-${VERSION}-linux-x86_64" > "proprob-${VERSION}-linux-x86_64.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-artifacts
           path: dist/*
