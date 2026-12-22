@@ -296,10 +296,11 @@ select.input{
   box-shadow:0 26px 46px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.08);
 }
 .tab{
-  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px 7px;
-  border-radius:16px;color:var(--dim);font-size:10px;font-weight:650;letter-spacing:.02em;
+  flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 1px 7px;
+  border-radius:16px;color:var(--dim);font-size:9.5px;font-weight:650;letter-spacing:0;white-space:nowrap;
   transition:color .18s var(--ease),background .18s var(--ease);
 }
+@media(max-width:380px){.tab{font-size:9px}}
 .tab svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .tab:active{transform:scale(.96)}
 .tab.active{
@@ -354,10 +355,12 @@ select.input{
 /* ---------- rtl ---------- */
 [dir="rtl"] .search svg{left:auto;right:14px}
 [dir="rtl"] .search .input{padding-left:14px;padding-right:40px}
-[dir="rtl"] select.input{background-position:17px 50%,12px 50%;padding-right:14px;padding-left:34px}
+[dir="rtl"] select.input{background-position:7px 50%,12px 50%;padding-right:14px;padding-left:34px}
 [dir="rtl"] .switch::after{left:auto;right:3px}
 [dir="rtl"] .switch.on::after{transform:translateX(-19px)}
 [dir="rtl"] .hero .value{letter-spacing:0}
+[dir="rtl"] input[dir="ltr"], [dir="rtl"] .input.mono{direction:ltr;text-align:right}
+[dir="rtl"] textarea[dir="ltr"]{direction:ltr;text-align:left}
 
 /* ===== Samiotech Store premium storefront layer ===== */
 :root{
@@ -476,7 +479,7 @@ body{font-family:var(--font);background:
  .store-links{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .store-links button{min-width:0;min-height:40px;padding:7px 4px;font-size:10px;line-height:1.45;white-space:normal}
  .store-hero{grid-template-columns:1fr;padding:23px 19px;gap:4px}
- .hero-visual{min-height:150px}
+ .hero-visual{min-height:220px}
  .orbit{width:150px;height:150px}
  .device-card{width:135px;padding:12px}
  .device-card .device-icon{font-size:29px}
@@ -631,7 +634,7 @@ body{font-family:var(--font);background:
         <div class="field"><label for="adminService">Service</label><input class="input" id="adminService" list="serviceOptions" placeholder="e.g. WhatsApp"></div>
         <datalist id="serviceOptions"></datalist>
         <div class="field"><label for="adminCountry">Country</label><input class="input" id="adminCountry" placeholder="e.g. Sweden"></div>
-        <div class="field"><label for="adminNumber">Number</label><input class="input" id="adminNumber" inputmode="tel" placeholder="+46 000 000 000"></div>
+        <div class="field"><label for="adminNumber">Number</label><input class="input" id="adminNumber" dir="ltr" inputmode="tel" placeholder="+46 000 000 000"></div>
         <label class="row" style="border:0;padding:0 0 14px;background:none;align-items:center;gap:12px">
           <span class="grow"><span class="title" style="display:block">Activate service</span><span class="meta" style="display:block">Enable it for users immediately</span></span>
           <span class="switch on" id="adminActivate" role="switch" aria-checked="true" tabindex="0"></span>
@@ -657,7 +660,7 @@ body{font-family:var(--font);background:
       <div class="card" style="padding:15px">
         <div class="field">
           <label for="tenantBotToken" data-i18n="bot_token">BotFather token</label>
-          <input class="input" id="tenantBotToken" type="password" autocomplete="off" placeholder="Paste your BotFather token">
+          <input class="input" id="tenantBotToken" type="password" autocomplete="off" dir="ltr" placeholder="Paste your BotFather token">
         </div>
         <button class="btn mint" id="connectTenantBot" data-i18n="connect_bot">Connect bot</button>
         <div class="hint" style="margin-top:10px" data-i18n="bot_token_hint">The token is encrypted before storage and is never shown again.</div>
@@ -668,7 +671,7 @@ body{font-family:var(--font);background:
       <div class="section-head"><h2 data-i18n="h_otp_channel">OTP channel</h2></div>
       <div class="card" style="padding:15px">
         <div class="field"><label for="tenantBotSelect" data-i18n="choose_bot">Choose your bot</label><select class="input" id="tenantBotSelect"></select></div>
-        <div class="field"><label for="tenantChannel" data-i18n="channel_id">Channel username or ID</label><input class="input" id="tenantChannel" placeholder="@your_channel or -100…"></div>
+        <div class="field"><label for="tenantChannel" data-i18n="channel_id">Channel username or ID</label><input class="input" id="tenantChannel" dir="ltr" placeholder="@your_channel or -100…"></div>
         <button class="btn ghost" id="connectTenantChannel" data-i18n="connect_channel">Connect channel</button>
         <div class="hint" style="margin-top:10px" data-i18n="channel_hint">Add your bot as a channel administrator and allow it to post before connecting.</div>
       </div>
@@ -748,8 +751,8 @@ body{font-family:var(--font);background:
     <div class="section">
       <div class="section-head"><h2 id="hLinks">Links</h2></div>
       <div class="card" style="padding:15px">
-        <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" placeholder="https://t.me/…"></div>
-        <div class="field"><label for="settingOfficial">Official channel URL</label><input class="input" id="settingOfficial" placeholder="https://t.me/…"></div>
+        <div class="field"><label for="settingSupport">Support URL</label><input class="input" id="settingSupport" dir="ltr" inputmode="url" placeholder="https://t.me/…"></div>
+        <div class="field"><label for="settingOfficial">Official channel URL</label><input class="input" id="settingOfficial" dir="ltr" inputmode="url" placeholder="https://t.me/…"></div>
       </div>
     </div>
 
@@ -758,7 +761,7 @@ body{font-family:var(--font);background:
       <div class="card" style="padding:15px">
         <div class="field">
           <label for="settingOtp">Template</label>
-          <textarea class="input" id="settingOtp" spellcheck="false"></textarea>
+          <textarea class="input" id="settingOtp" dir="ltr" spellcheck="false"></textarea>
         </div>
         <div class="hint" dir="ltr">{service} · {country} · {number} · {code} · {time} · {message} · {language}</div>
       </div>
@@ -769,7 +772,7 @@ body{font-family:var(--font);background:
       <div class="card" style="padding:15px">
         <div class="field">
           <label for="settingButtons">JSON</label>
-          <textarea class="input" id="settingButtons" spellcheck="false" placeholder="{}"></textarea>
+          <textarea class="input" id="settingButtons" dir="ltr" spellcheck="false" placeholder="{}"></textarea>
         </div>
         <div class="hint" dir="ltr">Per-key labels: {"menu_numbers": {"en": "Get number", "dr": "دریافت شماره"}}</div>
       </div>
@@ -921,7 +924,7 @@ body{font-family:var(--font);background:
       add_buttons_then_save: "Add buttons, then save"
     },
     dr: {
-      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌های من",
+      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌ها",
       tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
       h_my_bots: "اتصال ربات تلگرام شما", bot_token: "توکن BotFather", connect_bot: "اتصال ربات",
       bot_token_hint: "توکن پیش از ثبت رمزگذاری می‌شود و دوباره نمایش داده نمی‌شود.",
@@ -990,7 +993,7 @@ body{font-family:var(--font);background:
       add_buttons_then_save: "دکمه اضافه کنید، سپس ثبت کنید"
     },
     fa: {
-      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌های من",
+      tab_overview: "نمای کلی", tab_inventory: "موجودی", tab_sessions: "نشست‌ها", tab_bots: "ربات‌ها",
       tab_people: "کاربران", tab_settings: "تنظیمات", tab_buttons: "دکمه‌ها",
       h_my_bots: "اتصال ربات تلگرام شما", bot_token: "توکن BotFather", connect_bot: "اتصال ربات",
       bot_token_hint: "توکن پیش از ذخیره رمزگذاری می‌شود و دوباره نمایش داده نخواهد شد.",
@@ -1271,10 +1274,10 @@ body{font-family:var(--font);background:
     document.getElementById("firstName").textContent = label;
     document.getElementById("avatar").textContent = (label.replace(/^@/, "").charAt(0) || "A").toUpperCase();
     var bits = [];
-    if (user.username) { bits.push("@" + user.username); }
-    bits.push("ID " + num(user.id));
-    bits.push(t("balance") + " " + num(user.points));
-    document.getElementById("userSub").textContent = bits.join(" · ");
+    if (user.username) { bits.push("<bdi>@" + esc(user.username) + "</bdi>"); }
+    bits.push("<bdi>ID " + num(user.id) + "</bdi>");
+    bits.push("<bdi>" + esc(t("balance") + " " + num(user.points)) + "</bdi>");
+    document.getElementById("userSub").innerHTML = bits.join(" · ");
   }
 
   function renderMetrics() {
