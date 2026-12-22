@@ -246,7 +246,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_invoices_provider
     ON crypto_invoices(provider_payment_id) WHERE provider_payment_id <> '';
 CREATE INDEX IF NOT EXISTS idx_crypto_invoices_user ON crypto_invoices(user_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_crypto_invoices_status ON crypto_invoices(status, id);
+-- Fixed-window counters for API, callback and message rate limits. Stored in
+-- SQLite so limits survive restarts and are shared by every process on the DB.
+CREATE TABLE IF NOT EXISTS rate_limits (
+    key          TEXT    PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    hits         INTEGER NOT NULL
+);
 "#;
+
+/// Best-effort lockdown: the database and its WAL files hold user data and
+/// encrypted bot tokens, so only the process user should read them.
+#[cfg(unix)]
+fn restrict_permissions(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        perms.set_mode(0o600);
+        let _ = std::fs::set_permissions(path, perms);
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &Path) {}
 
 pub fn now_iso() -> String {
     // Keep the same "+00:00" shape the previous implementation stored.
@@ -525,6 +547,13 @@ impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
         let conn = Connection::open(path).map_err(|e| e.to_string())?;
         conn.execute_batch(SCHEMA).map_err(|e| e.to_string())?;
+        let mut wal_path = path.as_os_str().to_os_string();
+        wal_path.push("-wal");
+        let mut shm_path = path.as_os_str().to_os_string();
+        shm_path.push("-shm");
+        for target in [Path::new(path), Path::new(&wal_path), Path::new(&shm_path)] {
+            restrict_permissions(target);
+        }
         // Migration for databases created before Buy Coin existed.
         if !column_exists(&conn, "users", "points") {
             let _ = conn.execute(
@@ -3385,6 +3414,51 @@ impl Db {
             .map_err(|e| format!("VACUUM INTO {}: {e}", path.display()))
     }
 
+    /// Count one hit for `key` in a fixed window and report whether it stays
+    /// inside `limit`, plus whether this is the first refusal in the window.
+    /// The counter lives in SQLite so a restart or a second process sharing
+    /// the same database file does not reset it.
+    pub fn rate_hit(&self, key: &str, window_secs: i64, limit: u32) -> (bool, bool) {
+        let now = Utc::now().timestamp();
+        let window_secs = window_secs.max(1);
+        let mut conn = self.lock();
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            // This is a spam guard, not authoritative state: if the database
+            // cannot take the write, allow the request instead of blocking.
+            Err(_) => return (true, false),
+        };
+        let updated = tx
+            .execute(
+                "INSERT INTO rate_limits(key,window_start,hits) VALUES(?1,?2,1) \
+                 ON CONFLICT(key) DO UPDATE SET \
+                 hits = CASE WHEN rate_limits.window_start <= ?2 - ?3 THEN 1 ELSE rate_limits.hits + 1 END, \
+                 window_start = CASE WHEN rate_limits.window_start <= ?2 - ?3 THEN ?2 ELSE rate_limits.window_start END",
+                params![key, now, window_secs],
+            )
+            .is_ok();
+        if !updated {
+            return (true, false);
+        }
+        let hits: i64 = tx
+            .query_row(
+                "SELECT hits FROM rate_limits WHERE key=?",
+                params![key],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        // Drop stale counters now and then so the table cannot grow forever.
+        if hits % 500 == 1 {
+            let _ = tx.execute(
+                "DELETE FROM rate_limits WHERE window_start < ?",
+                params![now - 3600],
+            );
+        }
+        let _ = tx.commit();
+        let hits = hits.clamp(0, u32::MAX as i64) as u32;
+        (hits <= limit, hits == limit.saturating_add(1))
+    }
+
     // ---------- chat sessions ----------
     /// Wizard/flow state kept across restarts, stored as JSON.
     pub fn load_user_session(&self, user_id: i64) -> Option<String> {
@@ -3485,7 +3559,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 7;
+    pub const SCHEMA_VERSION: i64 = 8;
 
     pub fn schema_version(&self) -> i64 {
         self.one(

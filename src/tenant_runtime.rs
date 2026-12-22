@@ -180,6 +180,25 @@ async fn handle_update(
         if user_id <= 0 || chat_id <= 0 {
             return;
         }
+        // Customer bots share the same guard as the main bot: a user cannot
+        // flood a tenant bot with taps and Bot API calls.
+        let (allowed, first_refusal) = app.rate_ok(
+            &format!("tenant_callback:{user_id}"),
+            Duration::from_secs(5),
+            20,
+        );
+        if !allowed {
+            if first_refusal {
+                let _ = bot
+                    .answer_callback(
+                        callback_id,
+                        Some("Too many taps. Wait a moment and try again."),
+                        true,
+                    )
+                    .await;
+            }
+            return;
+        }
         app.db
             .touch_tenant_user(tenant_id, user_id, first_name, username);
         let _ = bot.answer_callback(callback_id, None, false).await;
@@ -220,6 +239,17 @@ async fn handle_update(
     }
     let first_name = from.get("first_name").and_then(Value::as_str).unwrap_or("");
     let username = from.get("username").and_then(Value::as_str).unwrap_or("");
+    // Same message limit as the main bot, so text cannot flood a tenant bot.
+    if !app
+        .rate_ok(
+            &format!("tenant_message:{user_id}"),
+            Duration::from_secs(10),
+            20,
+        )
+        .0
+    {
+        return;
+    }
     app.db
         .touch_tenant_user(tenant_id, user_id, first_name, username);
 
@@ -538,6 +568,19 @@ async fn handle_callback(
         let Some(country) = countries.get(country_index) else {
             return;
         };
+        // One number request per five seconds per user, like the Mini App.
+        // A repeated update for the same click is replayed by idempotency.
+        let cooldown_key = format!("tenant_number:{user_id}");
+        if !app.rate_ok(&cooldown_key, Duration::from_secs(5), 1).0 {
+            let _ = bot
+                .send_message(
+                    &json!(chat_id),
+                    "Please wait a few seconds before requesting another number.",
+                    None,
+                )
+                .await;
+            return;
+        }
 
         let request_key = format!("bot:{}:update:{}", bot.id, update_id);
         let request_hash = format!("{}|{}", service.to_lowercase(), country.to_lowercase());

@@ -3,9 +3,10 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use axum::body::Bytes;
-use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::{Html, IntoResponse};
+use axum::extract::{Query, Request, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use hmac::{Hmac, Mac};
@@ -19,7 +20,125 @@ use crate::i18n::DEFAULT_OTP_TEMPLATE;
 use crate::ui::html_escape;
 
 type HmacSha256 = Hmac<Sha256>;
-const MAX_INIT_AGE_SECONDS: u64 = 60 * 60 * 24;
+const MAX_INIT_AGE_SECONDS: u64 = 60 * 60 * 12;
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = *chunk.get(1).unwrap_or(&0);
+        let b2 = *chunk.get(2).unwrap_or(&0);
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(((b1 & 0x0f) << 2) | (b2 >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(b2 & 0x3f) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// CSP hash source for each plain `<tag>...</tag>` block in the embedded page.
+fn inline_element_hashes(html: &str, tag: &str) -> Vec<String> {
+    let open = format!("<{tag}>");
+    let close = format!("</{tag}>");
+    let mut hashes = Vec::new();
+    let mut rest = html;
+    while let Some(start) = rest.find(&open) {
+        let after = &rest[start + open.len()..];
+        let Some(end) = after.find(&close) else {
+            break;
+        };
+        let digest = Sha256::digest(after[..end].as_bytes());
+        hashes.push(format!("'sha256-{}'", base64_encode(&digest)));
+        rest = &after[end + close.len()..];
+    }
+    hashes
+}
+
+/// Content Security Policy for the Mini App page. The inline script and style
+/// blocks are allowed by their SHA-256 hashes, so an injected script or style
+/// tag does not run even if an XSS bug appears. Telegram's SDK script is the
+/// only remote script allowed. Style attributes stay allowed because the
+/// single-file UI uses them for layout. The page may be framed by Telegram
+/// Web, so that origin is listed in `frame-ancestors`.
+static CONTENT_SECURITY_POLICY: once_cell::sync::Lazy<String> = once_cell::sync::Lazy::new(|| {
+    let html = include_str!("../webapp/index.html");
+    let styles = inline_element_hashes(html, "style");
+    let scripts = inline_element_hashes(html, "script");
+    let mut style_sources = vec!["'self'".to_string()];
+    style_sources.extend(styles);
+    let mut script_sources = vec!["'self'".to_string(), "https://telegram.org".to_string()];
+    script_sources.extend(scripts);
+    format!(
+        "default-src 'self'; script-src {}; style-src {}; style-src-attr 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+        script_sources.join(" "),
+        style_sources.join(" ")
+    )
+});
+
+/// Add hardening headers to every response and keep API responses out of any
+/// browser or proxy cache, since they carry account data.
+async fn security_headers(request: Request, next: Next) -> Response {
+    let is_api = request.uri().path().starts_with("/api/");
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    headers.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    if let Ok(value) = HeaderValue::from_str(CONTENT_SECURITY_POLICY.as_str()) {
+        headers.insert(header::CONTENT_SECURITY_POLICY, value);
+    }
+    if is_api {
+        headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csp_allows_inline_blocks_by_hash_not_unsafe_inline() {
+        let csp = CONTENT_SECURITY_POLICY.as_str();
+        let directives: Vec<&str> = csp.split(';').map(|part| part.trim()).collect();
+        let script_src = directives
+            .iter()
+            .find(|part| part.starts_with("script-src "))
+            .expect("script-src directive");
+        let style_src = directives
+            .iter()
+            .find(|part| part.starts_with("style-src "))
+            .expect("style-src directive");
+        assert!(
+            script_src.contains("'sha256-"),
+            "no script hash: {script_src}"
+        );
+        assert!(!script_src.contains("'unsafe-inline'"));
+        assert!(style_src.contains("'sha256-"), "no style hash: {style_src}");
+        assert!(!style_src.contains("'unsafe-inline'"));
+        // Every embedded inline block must be covered by its own hash.
+        let html = include_str!("../webapp/index.html");
+        for hash in inline_element_hashes(html, "script") {
+            assert!(script_src.contains(&hash), "missing script hash {hash}");
+        }
+        for hash in inline_element_hashes(html, "style") {
+            assert!(style_src.contains(&hash), "missing style hash {hash}");
+        }
+    }
+}
 
 fn json_response(status: StatusCode, value: Value) -> (StatusCode, Json<Value>) {
     (status, Json(value))
@@ -67,8 +186,13 @@ pub fn validate_init_data(init_data: &str, bot_token: &str) -> Result<(Value, i6
     let secret_key = secret.finalize().into_bytes();
     let mut mac = HmacSha256::new_from_slice(&secret_key).map_err(|e| e.to_string())?;
     mac.update(check_string.as_bytes());
-    let expected = hex::encode(mac.finalize().into_bytes());
-    if expected != received_hash.to_lowercase() {
+    // Decode the hex tag and verify it in constant time, so the comparison
+    // time does not depend on how many leading bytes match.
+    let received = hex::decode(received_hash.to_lowercase())
+        .ok()
+        .filter(|tag| tag.len() == 32)
+        .ok_or("Missing or invalid Telegram WebApp signature.")?;
+    if mac.verify_slice(&received).is_err() {
         return Err("Telegram WebApp signature verification failed.".into());
     }
 
@@ -199,6 +323,7 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         // button editor sends the whole layout, which is larger than a normal
         // request, so the cap is 256 KB rather than the 64 KB used elsewhere.
         .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
+        .layer(middleware::from_fn(security_headers))
         .with_state(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
@@ -222,10 +347,14 @@ async fn health() -> impl IntoResponse {
 async fn ready(State(app): State<SharedApp>) -> impl IntoResponse {
     match app.db.ping() {
         Ok(()) => (StatusCode::OK, Json(json!({"ok": true, "database": "ok"}))),
-        Err(error) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"ok": false, "database": error})),
-        ),
+        Err(error) => {
+            // Keep database details in the log, not in a public response.
+            log::error!("Readiness check failed: {error}");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(json!({"ok": false, "database": "unavailable"})),
+            )
+        }
     }
 }
 
@@ -1411,6 +1540,13 @@ async fn admin_update_user(
         return json_response(
             StatusCode::FORBIDDEN,
             json!({"ok": false, "error": "The owner account cannot be modified here."}),
+        );
+    }
+    // Only the owner may change another administrator's account.
+    if app.db.is_admin(user_id) && session.row.id != app.settings.owner_id {
+        return json_response(
+            StatusCode::FORBIDDEN,
+            json!({"ok": false, "error": "Only the owner can modify administrator accounts."}),
         );
     }
     if let Some(banned) = payload.get("banned").and_then(|v| v.as_bool()) {
