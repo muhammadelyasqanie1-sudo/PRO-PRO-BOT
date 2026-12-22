@@ -956,10 +956,11 @@ async fn show_number_stock(ctx: &Ctx, owner: bool) {
     let mut rows: Vec<Vec<Value>> = numbers
         .iter()
         .map(|n| {
-            let label: String = format!("🗑️ #{} {} · {} · {}", n.id, n.service, n.country, n.number)
-                .chars()
-                .take(60)
-                .collect();
+            let label: String =
+                format!("🗑️ #{} {} · {} · {}", n.id, n.service, n.country, n.number)
+                    .chars()
+                    .take(60)
+                    .collect();
             vec![crate::keyboards::btn(
                 &label,
                 &format!("adm:num_del:{}", n.id),
