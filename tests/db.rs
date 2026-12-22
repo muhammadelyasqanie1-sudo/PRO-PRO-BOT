@@ -793,3 +793,101 @@ fn expired_job_at_retry_limit_is_failed_instead_of_claimed_again() {
     assert_eq!(expired.attempts, 1);
     assert!(expired.last_error.contains("maximum attempts"));
 }
+
+#[test]
+fn failed_legacy_migration_rolls_back_without_stamping_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("legacy-failing.sqlite");
+    {
+        let conn = rusqlite::Connection::open(&path).expect("legacy database");
+        conn.execute_batch(
+            "CREATE TABLE users (
+                id INTEGER PRIMARY KEY,
+                first_name TEXT NOT NULL DEFAULT '',
+                username TEXT NOT NULL DEFAULT '',
+                lang TEXT,
+                referrer_id INTEGER,
+                referrals INTEGER NOT NULL DEFAULT 0,
+                is_banned INTEGER NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                joined_at TEXT NOT NULL,
+                last_seen TEXT NOT NULL
+            );
+            CREATE TABLE phone_numbers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                service TEXT NOT NULL,
+                country TEXT NOT NULL,
+                number TEXT NOT NULL UNIQUE,
+                status TEXT NOT NULL DEFAULT 'available',
+                assigned_user_id INTEGER,
+                assigned_at TEXT,
+                created_at TEXT NOT NULL
+            );
+            INSERT INTO phone_numbers(service,country,number,status,created_at)
+            VALUES('Any Service','Test','+12025550123','available','2026-01-01T00:00:00Z');
+            CREATE TRIGGER abort_legacy_service_normalization
+            BEFORE UPDATE OF service ON phone_numbers
+            WHEN lower(OLD.service) = 'any service'
+            BEGIN
+                SELECT RAISE(ABORT, 'forced migration failure');
+            END;",
+        )
+        .expect("create legacy schema and deliberate migration failure");
+    }
+
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("migration must fail closed"),
+    };
+    assert!(error.contains("normalize legacy service names"), "{error}");
+
+    let conn = rusqlite::Connection::open(&path).expect("reopen unchanged legacy database");
+    fn has_column(conn: &rusqlite::Connection, table: &str, column: &str) -> bool {
+        let mut statement = conn
+            .prepare(&format!("PRAGMA table_info({table})"))
+            .expect("table info");
+        let rows = statement
+            .query_map([], |row| row.get::<_, String>(1))
+            .expect("columns");
+        for row in rows {
+            if row.expect("column name") == column {
+                return true;
+            }
+        }
+        false
+    }
+    assert!(!has_column(&conn, "users", "points"));
+    assert!(!has_column(&conn, "phone_numbers", "assigned_tenant_id"));
+    let schema_version_exists: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_version')",
+            [],
+            |row| row.get(0),
+        )
+        .expect("schema metadata probe");
+    assert!(
+        !schema_version_exists,
+        "a failed migration must roll back schema_version table creation too"
+    );
+    let number: String = conn
+        .query_row("SELECT number FROM phone_numbers", [], |row| row.get(0))
+        .expect("legacy number must remain");
+    assert_eq!(number, "+12025550123");
+}
+
+#[test]
+fn refuses_to_open_a_database_from_a_newer_schema_version() {
+    let dir = tempfile::tempdir().expect("temporary directory");
+    let path = dir.path().join("future-schema.sqlite");
+    {
+        let db = Db::open(&path).expect("open current database");
+        db.raw_exec(
+            "INSERT OR REPLACE INTO schema_version(version,applied_at) VALUES(999,'future')",
+        );
+    }
+    let error = match Db::open(&path) {
+        Err(error) => error,
+        Ok(_) => panic!("older binary must not open a newer schema"),
+    };
+    assert!(error.contains("newer than this binary supports"), "{error}");
+}

@@ -68,3 +68,16 @@ fn rejects_missing_signature() {
     assert!(validate_init_data("", TOKEN).is_err());
     assert!(validate_init_data("auth_date=1&user=%7B%7D", TOKEN).is_err());
 }
+
+#[test]
+fn accepts_valid_signature_encoded_with_uppercase_hex() {
+    let data = signed_init_data(456, now());
+    let (prefix, signature) = data.rsplit_once("hash=").expect("hash field");
+    let uppercase = format!("{prefix}hash={}", signature.to_uppercase());
+    let (user, user_id) = validate_init_data(&uppercase, TOKEN).expect("uppercase hex is valid");
+    assert_eq!(user_id, 456);
+    assert_eq!(
+        user.get("first_name").and_then(|value| value.as_str()),
+        Some("Test")
+    );
+}
