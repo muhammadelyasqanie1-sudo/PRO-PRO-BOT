@@ -576,18 +576,13 @@ fn assigned_payload(
         .map(|item| number_prefix(&item.number))
         .unwrap_or_else(|| "—".to_string());
 
-    // Keep the status card short: country, service, waiting state and prefix.
+    // Compact status header: one identity line and only useful live details.
     let text = format!(
-        "{} <b>{}</b>\n💰 <b>{}</b>\n⏳ {}\n📍 PREFIX: <code>+{}</code>",
+        "{} <b>{}</b> · <b>{}</b>\\n📦 <b>{}</b>\\n⏳ {}\\n📍 <code>+{}</code>",
         flag,
         html_escape(service),
-        fill(
-            &t(Some(lang), "assigned_count"),
-            &[
-                ("count", assigned.len().to_string()),
-                ("service", html_escape(service)),
-            ],
-        ),
+        html_escape(country),
+        assigned.len(),
         t(Some(lang), "assigned_waiting"),
         html_escape(&prefix),
     );
