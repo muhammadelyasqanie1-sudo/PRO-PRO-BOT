@@ -366,11 +366,11 @@ pub fn btn(text: &str, data: &str) -> Value {
     ib(text, admin_style(data), &[("callback_data", json!(data))])
 }
 
-pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
+pub fn admin_panel_keyboard(maintenance: bool, owner: bool, lang: Option<&str>) -> Value {
     let state = if maintenance { "ON 🔴" } else { "OFF 🟢" };
     if let Some(markup) = crate::buttons::render_inline(
         "admin_home",
-        None,
+        lang,
         true,
         owner,
         &[("maint", state.to_string())],
