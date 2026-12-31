@@ -576,7 +576,7 @@ fn assigned_payload(
 
     // Compact status header: one identity line and only useful live details.
     let text = format!(
-        "{} <b>{}</b> · <b>{}</b>\\n📦 <b>{}</b>\\n⏳ {}\\n📍 <code>+{}</code>",
+        "{} <b>{}</b> · <b>{}</b>\n📦 <b>{}</b>\n⏳ {}\n📍 <code>+{}</code>",
         flag,
         html_escape(service),
         html_escape(country),
