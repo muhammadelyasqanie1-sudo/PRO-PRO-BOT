@@ -339,7 +339,12 @@ fn default_layout() -> Layout {
     ));
     admin_rows.extend(pair(
         b(
-            "adm_ban", "🚫 Ban", "🚫 مسدودسازی", "danger", "callback", "adm:ban",
+            "adm_ban",
+            "🚫 Ban",
+            "🚫 مسدودسازی",
+            "danger",
+            "callback",
+            "adm:ban",
         ),
         b(
             "adm_unban",
