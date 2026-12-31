@@ -429,6 +429,16 @@ async fn main() {
             if released > 0 {
                 log::info!("Released {released} expired number(s) back to stock (TTL {ttl}m)");
             }
+            let retention_days = janitor_app
+                .db
+                .get_setting("otp_retention_days", "7")
+                .parse::<i64>()
+                .unwrap_or(7)
+                .clamp(1, 90);
+            let pruned = janitor_app.db.prune_otp_messages(retention_days);
+            if pruned > 0 {
+                log::info!("Pruned {pruned} expired OTP record(s) (retention {retention_days}d)");
+            }
         }
     });
 
