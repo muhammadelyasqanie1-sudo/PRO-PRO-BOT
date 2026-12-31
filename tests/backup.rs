@@ -90,7 +90,7 @@ fn a_failed_snapshot_leaves_the_live_database_alone() {
     let taken = backup::create(&dir.path().join("backups"), &db, KEY).expect("snapshot");
     // The same second would overwrite the file, so a second call in the same
     // second must fail instead of clobbering the first snapshot.
-    let again = backup::create(&dir.path().join("backups"), &db);
+    let again = backup::create(&dir.path().join("backups"), &db, KEY);
     if let Err(message) = again {
         assert!(message.contains("already exists"), "unexpected: {message}");
     }
