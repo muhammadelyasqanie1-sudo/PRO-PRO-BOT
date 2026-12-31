@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 use crate::app::SharedApp;
 use crate::db::{BroadcastJob, Db};
-use crate::i18n::{fill, DEFAULT_OTP_TEMPLATE};
+use crate::i18n::{fill, t, DEFAULT_OTP_TEMPLATE};
 use crate::keyboards::{
     admin_panel_keyboard, back_keyboard, confirm_broadcast_keyboard, number_service_keyboard,
     with_broadcast_controls,
@@ -67,11 +67,23 @@ fn prompt(action: &str) -> Option<String> {
 async fn render_panel(ctx: &Ctx) -> (String, Value) {
     let maintenance = ctx.app.db.get_setting("maintenance", "") == "1";
     let stats = ctx.app.db.stats();
+    let user = ctx.app.db.get_user(ctx.user_id).unwrap_or_default();
+    let lang = user.lang.as_deref();
+    let state = if maintenance {
+        t(lang, "admin_on")
+    } else {
+        t(lang, "admin_off")
+    };
     let text = format!(
-        "⚙️ <b>Admin</b>\n👥 <b>{}</b> users  ·  🟢 <b>{}</b> active\n🛠 Maintenance: <b>{}</b>\n\nSelect a section.",
+        "{}\\n{}: <b>{}</b>  ·  {}: <b>{}</b>\\n{}: <b>{}</b>\\n\\n{}",
+        t(lang, "admin_title"),
+        t(lang, "admin_users"),
         stats.total,
+        t(lang, "admin_active"),
         stats.active,
-        if maintenance { "ON" } else { "OFF" }
+        t(lang, "admin_maintenance"),
+        state,
+        t(lang, "admin_select"),
     );
     (text, admin_panel_keyboard(maintenance, ctx.is_owner()))
 }
