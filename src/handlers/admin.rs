@@ -476,17 +476,13 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             .await;
         }
         "provider_pending" => {
-            let pending = db.list_pending_provider_numbers(20);
-            let mut rows: Vec<Vec<Value>> = pending
+            let groups = db.list_pending_provider_country_groups(100);
+            let mut rows: Vec<Vec<Value>> = groups
                 .iter()
-                .map(|n| {
-                    let label: String = format!("#{} · {} · {}", n.id, n.number, n.country)
-                        .chars()
-                        .take(60)
-                        .collect();
+                .map(|(country, count, _representative_id)| {
                     vec![crate::keyboards::btn(
-                        &label,
-                        &format!("adm:provider_review:{}", n.id),
+                        &format!("🌍 {} · {} numbers", country, count),
+                        &format!("adm:provider_country:{}", country),
                     )]
                 })
                 .collect();
@@ -495,19 +491,52 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 owner,
                 &[],
                 vec![
-                    vec![crate::keyboards::btn(
-                        "🔄 Provider sync",
-                        "adm:provider_sync",
-                    )],
+                    vec![crate::keyboards::btn("🔄 Provider sync", "adm:provider_sync")],
                     vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
                 ],
             ));
-            let text = if pending.is_empty() {
+            let text = if groups.is_empty() {
                 "📥 <b>No numbers awaiting approval.</b>\nUse Provider sync to check your IVASMS account."
             } else {
-                "📥 <b>Numbers awaiting approval</b>\nChoose a number, then assign it to an active service."
+                "📥 <b>Pending numbers by country</b>\nSelect a country to approve or reject all its pending numbers together."
             };
             edit(ctx, text, Some(&json!({"inline_keyboard": rows}))).await;
+        }
+        "provider_country" => {
+            let country = arg.trim();
+            let count = db.count_pending_provider_country(country);
+            if country.is_empty() || count == 0 {
+                edit(ctx, "No pending numbers remain for this country.", Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Country list", "adm:provider_pending")]]}))).await;
+                return;
+            }
+            let active = db.list_active_services();
+            let mut rows: Vec<Vec<Value>> = active.iter().enumerate().map(|(i, service)| {
+                vec![crate::keyboards::btn(service, &format!("adm:provider_country_approve:{}|{}", country, i))]
+            }).collect();
+            rows.push(vec![crate::keyboards::btn("❌ Reject all for this country", &format!("adm:provider_country_reject:{}", country))]);
+            rows.push(vec![crate::keyboards::btn("⬅️ Country list", "adm:provider_pending")]);
+            let body = format!("🌍 <b>{}</b>\n📥 Pending numbers: <b>{}</b>\n\nChoose the service to approve every pending number for this country in one action. Or reject the entire country's pending batch.", esc(country), count);
+            edit(ctx, &body, Some(&json!({"inline_keyboard": rows}))).await;
+        }
+        "provider_country_approve" => {
+            let Some((country, raw_index)) = arg.rsplit_once('|') else {
+                edit(ctx, "Invalid country approval request.", Some(&back_keyboard())).await;
+                return;
+            };
+            let active = db.list_active_services();
+            let index: usize = raw_index.parse().unwrap_or(usize::MAX);
+            if index >= active.len() || country.is_empty() {
+                edit(ctx, "Choose a valid active service.", Some(&back_keyboard())).await;
+                return;
+            }
+            let (approved, duplicates) = db.approve_pending_provider_country(country, &active[index]);
+            let msg = format!("✅ Country batch reviewed: <b>{}</b>\nApproved and added: <b>{}</b>\nDuplicates skipped: <b>{}</b>", esc(country), approved, duplicates);
+            edit(ctx, &msg, Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Review other countries", "adm:provider_pending")], [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]]}))).await;
+        }
+        "provider_country_reject" => {
+            let rejected = db.reject_pending_provider_country(arg);
+            let msg = format!("❌ Rejected <b>{}</b> pending numbers for <b>{}</b>.", rejected, esc(arg));
+            edit(ctx, &msg, Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Review other countries", "adm:provider_pending")], [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]]}))).await;
         }
         "provider_review" => {
             let id: i64 = arg.parse().unwrap_or(0);
