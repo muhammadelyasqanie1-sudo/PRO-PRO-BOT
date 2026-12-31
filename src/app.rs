@@ -21,6 +21,7 @@ pub struct Session {
     pub points_recipient: Option<i64>,
     pub num_add_service: Option<String>,
     pub num_add_country: Option<String>,
+    pub provider_pending_country: Option<String>,
     pub bc_source: Option<(i64, i64)>,
     pub operators: Vec<String>,
 }
@@ -28,6 +29,7 @@ pub struct Session {
 /// The parts of a session worth keeping across a restart. `last_request` stays
 /// in memory: a number cooldown should not outlive the process.
 #[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
 struct PersistedSession {
     state: Option<String>,
     services: Vec<String>,
@@ -38,6 +40,7 @@ struct PersistedSession {
     points_recipient: Option<i64>,
     num_add_service: Option<String>,
     num_add_country: Option<String>,
+    provider_pending_country: Option<String>,
     bc_source: Option<(i64, i64)>,
     operators: Vec<String>,
 }
@@ -54,6 +57,7 @@ impl PersistedSession {
             points_recipient: session.points_recipient,
             num_add_service: session.num_add_service.clone(),
             num_add_country: session.num_add_country.clone(),
+            provider_pending_country: session.provider_pending_country.clone(),
             bc_source: session.bc_source,
             operators: session.operators.clone(),
         }
@@ -71,6 +75,7 @@ impl PersistedSession {
             points_recipient: self.points_recipient,
             num_add_service: self.num_add_service,
             num_add_country: self.num_add_country,
+            provider_pending_country: self.provider_pending_country,
             bc_source: self.bc_source,
             operators: self.operators,
         }
