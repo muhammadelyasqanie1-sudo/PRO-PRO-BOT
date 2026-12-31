@@ -42,9 +42,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "welcome",
-        "🔐 <b>WELCOME, {name}</b>\\n<i>Numbers &amp; OTP, delivered simply.</i>\\n\\n🪙 <b>{points}</b> Buy Coin  ·  👥 <b>{referrals}</b> referrals\\n\\nChoose an option below.",
-        "🔐 <b>خوش آمدید، {name}</b>\\n<i>شماره و کد تأیید، ساده و سریع</i>\\n\\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\\n\\nیکی از گزینه‌های زیر را انتخاب کنید.",
-        "🔐 <b>خوش آمدید، {name}</b>\\n<i>شماره و کد تأیید، ساده و سریع</i>\\n\\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\\n\\nیک گزینه از منوی زیر انتخاب کنید.",
+        "🔐 <b>WELCOME, {name}</b>\n<i>Numbers &amp; OTP, delivered simply.</i>\n\n🪙 <b>{points}</b> Buy Coin  ·  👥 <b>{referrals}</b> referrals\n\nChoose an option below.",
+        "🔐 <b>خوش آمدید، {name}</b>\n<i>شماره و کد تأیید، ساده و سریع</i>\n\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\n\nیکی از گزینه‌های زیر را انتخاب کنید.",
+        "🔐 <b>خوش آمدید، {name}</b>\n<i>شماره و کد تأیید، ساده و سریع</i>\n\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\n\nیک گزینه از منوی زیر انتخاب کنید.",
     ),
     ("menu_profile", "👤 PROFILE", "👤 پروفایل", "👤 پروفایل"),
     (
