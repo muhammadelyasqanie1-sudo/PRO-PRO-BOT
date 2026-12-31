@@ -2403,9 +2403,9 @@ mod tests {
     use super::*;
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
+    use axum::response::Response;
     use std::sync::Arc;
     use tower::ServiceExt;
-    use axum::response::Response;
 
     fn test_settings(db_path: std::path::PathBuf) -> crate::config::Settings {
         crate::config::Settings {
