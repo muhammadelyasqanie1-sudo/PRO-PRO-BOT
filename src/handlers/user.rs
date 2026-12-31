@@ -357,7 +357,7 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 lines.join("\n")
             };
             let text = format!(
-                "{}\n\n{}\n{}\n{}\n{}",
+                "{}\n\n{}\n{}",
                 fill(
                     &t(Some(&lang), "points"),
                     &[("points", row.points.to_string())]
