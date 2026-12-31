@@ -305,7 +305,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_stats",
         "📊 Stats",
-        "📊 Stats",
+        "📊 آمار",
         "primary",
         "callback",
         "adm:stats",
@@ -314,7 +314,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_broadcast",
         "📢 Broadcast",
-        "📢 Broadcast",
+        "📢 پیام همگانی",
         "primary",
         "callback",
         "adm:broadcast",
@@ -323,7 +323,7 @@ fn default_layout() -> Layout {
         b(
             "adm_user_info",
             "🔍 User info",
-            "🔍 User info",
+            "🔍 معلومات کاربر",
             "primary",
             "callback",
             "adm:user_info",
@@ -331,7 +331,7 @@ fn default_layout() -> Layout {
         b(
             "adm_channels",
             "📢 Force join",
-            "📢 Force join",
+            "📢 عضویت اجباری",
             "primary",
             "callback",
             "adm:channels",
@@ -339,12 +339,12 @@ fn default_layout() -> Layout {
     ));
     admin_rows.extend(pair(
         b(
-            "adm_ban", "🚫 Ban", "🚫 Ban", "danger", "callback", "adm:ban",
+            "adm_ban", "🚫 Ban", "🚫 مسدودسازی", "danger", "callback", "adm:ban",
         ),
         b(
             "adm_unban",
             "✅ Unban",
-            "✅ Unban",
+            "✅ رفع مسدودی",
             "success",
             "callback",
             "adm:unban",
@@ -354,7 +354,7 @@ fn default_layout() -> Layout {
         b(
             "adm_num_stock",
             "📱 Numbers",
-            "📱 Numbers",
+            "📱 شماره‌ها",
             "primary",
             "callback",
             "adm:num_stock",
@@ -362,7 +362,7 @@ fn default_layout() -> Layout {
         b(
             "adm_services",
             "🧩 Services",
-            "🧩 Services",
+            "🧩 سرویس‌ها",
             "primary",
             "callback",
             "adm:services",
@@ -372,7 +372,7 @@ fn default_layout() -> Layout {
         b(
             "adm_countries",
             "🌐 Countries",
-            "🌐 Countries",
+            "🌐 کشورها",
             "primary",
             "callback",
             "adm:countries",
@@ -380,7 +380,7 @@ fn default_layout() -> Layout {
         b(
             "adm_provider_pending",
             "📥 Provider review",
-            "📥 Provider review",
+            "📥 بررسی شماره‌ها",
             "primary",
             "callback",
             "adm:provider_pending",
@@ -389,7 +389,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_buttons",
         "🔘 Bot buttons",
-        "🔘 Bot buttons",
+        "🔘 دکمه‌های ربات",
         "success",
         "callback",
         "adm:buttons",
@@ -397,7 +397,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_audit",
         "📜 Audit log",
-        "📜 لاگ مدیریت",
+        "📜 گزارش فعالیت",
         "primary",
         "callback",
         "adm:audit",
@@ -407,7 +407,7 @@ fn default_layout() -> Layout {
         b(
             "adm_api_keys",
             "🔑 API keys",
-            "🔑 API keys",
+            "🔑 کلیدهای API",
             "primary",
             "callback",
             "adm:api_keys",
@@ -415,7 +415,7 @@ fn default_layout() -> Layout {
         b(
             "adm_points",
             "🪙 Buy Coin",
-            "🪙 Buy Coin",
+            "🪙 بای‌کوین",
             "primary",
             "callback",
             "adm:points",
@@ -424,7 +424,7 @@ fn default_layout() -> Layout {
     owner_rows.push(b(
         "adm_button_custom",
         "✏️ Button text & emoji",
-        "✏️ Button text & emoji",
+        "✏️ ویرایش دکمه‌ها",
         "primary",
         "callback",
         "adm:button_custom",
@@ -433,7 +433,7 @@ fn default_layout() -> Layout {
         b(
             "adm_otp_template",
             "📝 OTP template",
-            "📝 OTP template",
+            "📝 قالب کد تأیید",
             "primary",
             "callback",
             "adm:otp_template",
@@ -441,7 +441,7 @@ fn default_layout() -> Layout {
         b(
             "adm_otp_buttons",
             "🔘 OTP buttons",
-            "🔘 OTP buttons",
+            "🔘 دکمه‌های کد",
             "primary",
             "callback",
             "adm:otp_buttons",
@@ -451,7 +451,7 @@ fn default_layout() -> Layout {
         b(
             "adm_admins",
             "👤 Admins",
-            "👤 Admins",
+            "👤 مدیران",
             "primary",
             "callback",
             "adm:admins",
@@ -459,7 +459,7 @@ fn default_layout() -> Layout {
         b(
             "adm_otp_settings",
             "📝 OTP settings",
-            "📝 OTP settings",
+            "📝 تنظیمات کد",
             "primary",
             "callback",
             "adm:otp_settings",
@@ -468,7 +468,7 @@ fn default_layout() -> Layout {
     owner_rows.push(b(
         "adm_pe",
         "✨ Premium Emoji",
-        "✨ Premium Emoji",
+        "✨ ایموجی ویژه",
         "primary",
         "callback",
         "adm:pe",
@@ -488,7 +488,7 @@ fn default_layout() -> Layout {
     let mut maint = b(
         "adm_maint",
         "🛠 Maintenance: {maint}",
-        "🛠 Maintenance: {maint}",
+        "🛠 حالت تعمیر: {maint}",
         "danger",
         "callback",
         "adm:maint",
@@ -499,7 +499,7 @@ fn default_layout() -> Layout {
         b(
             "adm_support",
             "🔗 Support",
-            "🔗 Support",
+            "🔗 پشتیبانی",
             "primary",
             "callback",
             "adm:support",
@@ -507,7 +507,7 @@ fn default_layout() -> Layout {
         b(
             "adm_official",
             "📢 Official channel",
-            "📢 Official channel",
+            "📢 کانال رسمی",
             "primary",
             "callback",
             "adm:official",
@@ -516,7 +516,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_close",
         "✕ Close",
-        "✕ Close",
+        "✕ بستن",
         "danger",
         "callback",
         "adm:close",
