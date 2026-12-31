@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS otp_messages (
     message TEXT NOT NULL,
     received_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_otp_messages_received_at ON otp_messages(received_at);
 CREATE TABLE IF NOT EXISTS api_keys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
