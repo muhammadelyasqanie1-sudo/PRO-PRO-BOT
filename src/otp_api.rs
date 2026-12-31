@@ -1,182 +1,122 @@
-//! Provider inventory sync (numbers land in the pending-review queue).
+//! IVASMS inventory sync. Newly discovered numbers are staged for owner approval.
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
 use crate::app::SharedApp;
 
-const MIN_SYNC_INTERVAL_SECONDS: u64 = 30;
+const MIN_SYNC_INTERVAL_SECONDS: u64 = 55;
+const PAGE_SIZE: u64 = 100;
+const MAX_PAGES: u64 = 8;
 
 fn endpoint(app: &SharedApp) -> String {
     let base = app.settings.augestel_api_base.trim_end_matches('/');
     let path = app.settings.augestel_messages_path.trim();
-    if path.starts_with('/') {
-        format!("{base}{path}")
-    } else {
-        format!("{base}/{path}")
-    }
+    if path.starts_with('/') { format!("{base}{path}") } else { format!("{base}/{path}") }
 }
 
-fn api_keys(app: &SharedApp) -> Vec<String> {
-    let mut keys: Vec<String> = app
-        .db
-        .list_active_api_keys()
-        .into_iter()
-        .map(|k| k.api_key.trim().to_string())
-        .filter(|k| !k.is_empty())
-        .collect();
-    let fallback = app.settings.augestel_api_key.trim();
-    if !fallback.is_empty() && !keys.iter().any(|k| k == fallback) {
-        keys.push(fallback.to_string());
+fn country_from_number(number: &str) -> &'static str {
+    let digits: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
+    // Longest international prefixes first. Unknown prefixes remain explicitly unknown.
+    for (prefix, country) in [
+        ("93", "Afghanistan"), ("971", "United Arab Emirates"), ("966", "Saudi Arabia"),
+        ("98", "Iran"), ("92", "Pakistan"), ("91", "India"), ("90", "Turkey"),
+        ("44", "United Kingdom"), ("49", "Germany"), ("33", "France"),
+        ("1", "United States/Canada"), ("61", "Australia"), ("62", "Indonesia"),
+        ("63", "Philippines"), ("64", "New Zealand"), ("65", "Singapore"),
+        ("81", "Japan"), ("82", "South Korea"), ("86", "China"),
+        ("880", "Bangladesh"), ("977", "Nepal"), ("94", "Sri Lanka"),
+        ("20", "Egypt"), ("27", "South Africa"), ("234", "Nigeria"),
+        ("254", "Kenya"), ("255", "Tanzania"), ("256", "Uganda"),
+        ("258", "Mozambique"), ("351", "Portugal"), ("352", "Luxembourg"),
+        ("353", "Ireland"), ("354", "Iceland"), ("358", "Finland"),
+        ("370", "Lithuania"), ("371", "Latvia"), ("372", "Estonia"),
+        ("380", "Ukraine"), ("381", "Serbia"), ("385", "Croatia"),
+        ("420", "Czechia"), ("421", "Slovakia"), ("852", "Hong Kong"),
+        ("853", "Macau"), ("855", "Cambodia"), ("856", "Laos"),
+        ("880", "Bangladesh"), ("886", "Taiwan"), ("960", "Maldives"),
+        ("961", "Lebanon"), ("962", "Jordan"), ("963", "Syria"),
+        ("964", "Iraq"), ("965", "Kuwait"), ("966", "Saudi Arabia"),
+        ("967", "Yemen"), ("968", "Oman"), ("970", "Palestine"),
+        ("972", "Israel"), ("973", "Bahrain"), ("974", "Qatar"),
+        ("975", "Bhutan"), ("976", "Mongolia"), ("977", "Nepal"),
+        ("992", "Tajikistan"), ("993", "Turkmenistan"), ("994", "Azerbaijan"),
+        ("995", "Georgia"), ("996", "Kyrgyzstan"), ("998", "Uzbekistan"),
+    ] {
+        if digits.starts_with(prefix) { return country; }
     }
-    keys
+    "Unknown"
 }
 
 fn extract_records(payload: &Value) -> Vec<Value> {
-    let mut current = payload.clone();
-    if let Some(obj) = payload.as_object() {
-        let mut found = false;
-        for key in ["data", "items", "numbers", "results", "records"] {
-            match obj.get(key) {
-                Some(Value::Array(items)) => {
-                    current = Value::Array(items.clone());
-                    found = true;
-                    break;
-                }
-                Some(Value::Object(inner)) => {
-                    current = inner
-                        .get("items")
-                        .or_else(|| inner.get("data"))
-                        .cloned()
-                        .unwrap_or(Value::Array(vec![]));
-                    found = true;
-                    break;
-                }
-                _ => {}
-            }
-        }
-        if !found {
-            current = Value::Array(vec![Value::Object(obj.clone())]);
-        }
-    }
-    let Some(items) = current.as_array() else {
-        return Vec::new();
-    };
-    let mut records = Vec::new();
-    for item in items {
-        if let Some(text) = item.as_str() {
-            records.push(serde_json::json!({"number": text, "country": "", "range_name": ""}));
-            continue;
-        }
-        let Some(obj) = item.as_object() else {
-            continue;
-        };
-        let pick = |keys: &[&str]| -> String {
-            keys.iter()
-                .find_map(|k| obj.get(*k).and_then(|v| v.as_str()))
-                .unwrap_or("")
-                .trim()
-                .to_string()
-        };
+    let items = payload.get("data").and_then(Value::as_array)
+        .or_else(|| payload.get("numbers").and_then(Value::as_array))
+        .or_else(|| payload.get("items").and_then(Value::as_array))
+        .or_else(|| payload.get("results").and_then(Value::as_array))
+        .or_else(|| payload.get("data").and_then(|v| v.get("data")).and_then(Value::as_array))
+        .or_else(|| payload.get("data").and_then(|v| v.get("items")).and_then(Value::as_array))
+        .or_else(|| payload.as_array());
+    let Some(items) = items else { return Vec::new(); };
+    items.iter().filter_map(|item| {
+        let obj = item.as_object()?;
+        let pick = |keys: &[&str]| keys.iter().find_map(|key| obj.get(*key)
+            .and_then(|v| v.as_str()).map(str::trim).filter(|v| !v.is_empty())).unwrap_or("");
         let number = pick(&["number", "phone_number", "phone", "msisdn", "did"]);
-        if number.is_empty() {
-            continue;
-        }
-        let country = pick(&["country", "country_name", "countryCode"]);
-        let range_name = pick(&["range", "range_name", "name"]);
-        records.push(serde_json::json!({
-            "number": number,
-            "country": country,
-            "range_name": range_name,
-        }));
-    }
-    records
+        if number.is_empty() { return None; }
+        let range_name = pick(&["range_name", "range", "name"]);
+        let explicit_country = pick(&["country", "country_name", "countryName"]);
+        let country = if explicit_country.is_empty() { country_from_number(number) } else { explicit_country };
+        Some(serde_json::json!({"number": number, "country": country, "range_name": range_name}))
+    }).collect()
 }
 
-async fn call_provider(app: &SharedApp, url: &str, api_key: &str) -> Result<Vec<Value>, String> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .build()
-        .map_err(|e| e.to_string())?;
-    let response = client
-        .get(url)
-        .header("Authorization", format!("Bearer {api_key}"))
-        .header("X-API-Key", api_key)
-        .header("Accept", "application/json")
-        .header("User-Agent", "num-bot/1.0")
-        .query(&[("api_key", api_key)])
-        .send()
-        .await
-        .map_err(|_| "Could not reach the provider API.".to_string())?;
+async fn fetch_page(app: &SharedApp, url: &str, api_key: &str, page: u64) -> Result<Vec<Value>, String> {
+    let response = reqwest::Client::builder().timeout(std::time::Duration::from_secs(20))
+        .build().map_err(|_| "Could not initialize the IVASMS API client.".to_string())?
+        .get(url).bearer_auth(api_key).header("Accept", "application/json")
+        .header("User-Agent", "SEDRAVOX/1.0")
+        .query(&[("per_page", PAGE_SIZE.to_string()), ("page", page.to_string())])
+        .send().await.map_err(|_| "Could not reach the IVASMS API.".to_string())?;
     let status = response.status().as_u16();
-    if status == 401 || status == 403 {
-        return Err("The provider rejected every configured API key.".into());
-    }
-    if status == 429 {
-        return Err("The provider is rate limiting requests. Wait at least a minute.".into());
-    }
-    if status >= 400 {
-        return Err(format!("The provider API answered HTTP {status}."));
-    }
-    let payload: Value = response
-        .json()
-        .await
-        .map_err(|_| "The provider returned a response that is not JSON.".to_string())?;
-    if payload.get("success").and_then(|v| v.as_bool()) == Some(false) {
-        return Err("The provider reported a failure for this request.".into());
+    if status == 401 || status == 403 { return Err("IVASMS rejected the configured API key (401/403).".into()); }
+    if status == 429 { return Err("IVASMS rate limit reached. Wait before syncing again.".into()); }
+    if status >= 400 { return Err(format!("IVASMS API returned HTTP {status}.")); }
+    let payload: Value = response.json().await.map_err(|_| "IVASMS returned invalid JSON.".to_string())?;
+    if payload.get("success").and_then(Value::as_bool) == Some(false) {
+        return Err("IVASMS reported that the numbers request failed.".into());
     }
     let _ = app;
     Ok(extract_records(&payload))
 }
 
-/// Fetch the provider catalogue into the pending review queue.
-pub async fn sync_augestel_numbers(app: &SharedApp) -> Result<Value, String> {
-    let keys = api_keys(app);
-    if keys.is_empty() {
-        return Err(
-            "No provider API key is configured. Add one under API keys or set AUGESTEL_API_KEY."
-                .into(),
-        );
+/// Fetch the account's assigned numbers, stage new entries, and never publish them automatically.
+pub async fn sync_ivasms_numbers(app: &SharedApp) -> Result<Value, String> {
+    let key = app.settings.augestel_api_key.trim();
+    if key.is_empty() {
+        return Err("IVASMS_API_KEY is not configured in Railway Variables.".into());
     }
     let url = endpoint(app);
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let last = app.db.get_setting("last_provider_sync", "");
     if let Ok(last) = last.parse::<u64>() {
         if now.saturating_sub(last) < MIN_SYNC_INTERVAL_SECONDS {
-            let wait = MIN_SYNC_INTERVAL_SECONDS - now.saturating_sub(last);
-            return Err(format!(
-                "Please wait at least {} seconds between provider syncs.",
-                wait.max(1)
-            ));
+            return Err(format!("Please wait {} seconds before the next IVASMS sync.", MIN_SYNC_INTERVAL_SECONDS - now.saturating_sub(last)));
         }
     }
-    app.db.set_setting("last_provider_sync", &now.to_string());
-
     let mut records = Vec::new();
-    let mut last_error: Option<String> = None;
-    for key in &keys {
-        match call_provider(app, &url, key).await {
-            Ok(found) => {
-                records = found;
-                last_error = None;
-                break;
-            }
-            Err(err) => last_error = Some(err),
-        }
+    for page in 1..=MAX_PAGES {
+        let found = fetch_page(app, &url, key, page).await?;
+        let count = found.len();
+        records.extend(found);
+        if count < PAGE_SIZE as usize { break; }
     }
-    if let Some(err) = last_error {
-        return Err(err);
-    }
-    if records.is_empty() {
-        return Ok(serde_json::json!({"fetched": 0, "added": 0, "duplicates": 0}));
-    }
+    let fetched = records.len();
     let (added, duplicates) = app.db.add_pending_provider_numbers(&records);
-    Ok(serde_json::json!({
-        "fetched": records.len(),
-        "added": added,
-        "duplicates": duplicates,
-    }))
+    app.db.set_setting("last_provider_sync", &now.to_string());
+    Ok(serde_json::json!({"provider":"IVASMS","fetched":fetched,"added":added,"duplicates":duplicates,"pending_approval":true}))
+}
+
+/// Backwards-compatible entry point used by the admin panel.
+pub async fn sync_augestel_numbers(app: &SharedApp) -> Result<Value, String> {
+    sync_ivasms_numbers(app).await
 }

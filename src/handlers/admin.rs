@@ -462,7 +462,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "provider_sync" => {
             edit(
                 ctx,
-                "KSI IPRN API key is configured in Railway. Provider synchronization is being migrated to KSI; no inventory was fetched by this button yet.",
+                "IVASMS account sync is active. New numbers are imported into the pending-review queue and are not public until an administrator approves them.",
                 Some(&sub(
                     "admin_provider",
                     owner,
@@ -503,7 +503,7 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 ],
             ));
             let text = if pending.is_empty() {
-                "📥 <b>No numbers awaiting approval.</b>\nProvider sync is being migrated to KSI."
+                "📥 <b>No numbers awaiting approval.</b>\nUse Provider sync to check your IVASMS account."
             } else {
                 "📥 <b>Numbers awaiting approval</b>\nChoose a number, then assign it to an active service."
             };

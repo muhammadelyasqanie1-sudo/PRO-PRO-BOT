@@ -206,6 +206,31 @@ async fn main() {
     let app = Arc::new(App::new(settings, db, tg.clone()));
     start_watchdog(app.clone());
 
+    // Poll IVASMS conservatively (once per minute). Only newly staged inventory
+    // generates an owner alert; publication still requires explicit approval.
+    let inventory_app = app.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            match proprob::otp_api::sync_ivasms_numbers(&inventory_app).await {
+                Ok(result) => {
+                    let added = result.get("added").and_then(Value::as_u64).unwrap_or(0);
+                    if added > 0 {
+                        let message = format!(
+                            "📥 <b>New IVASMS inventory awaiting approval</b>\\nNew numbers: <b>{added}</b>\\nThese numbers are not public yet. Open Admin → Provider → Review pending to approve or reject them."
+                        );
+                        if let Err(error) = inventory_app.tg.send_message(
+                            &serde_json::json!(inventory_app.settings.owner_id), &message, None
+                        ).await {
+                            log::warn!("Could not notify owner about pending IVASMS inventory: {error}");
+                        }
+                    }
+                }
+                Err(error) => log::warn!("IVASMS inventory sync failed: {error}"),
+            }
+        }
+    });
+
     // Restore each customer-owned bot after a deployment or process restart.
     // Tokens remain encrypted at rest and are never written to logs.
     for record in app.db.tenant_bot_runtime_records() {
