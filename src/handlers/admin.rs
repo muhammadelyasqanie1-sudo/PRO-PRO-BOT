@@ -741,44 +741,6 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
             )
             .await;
         }
-        "provider_country_name" => {
-            if !(2..=60).contains(&text.chars().count()) {
-                ctx.reply("Send a country name with its emoji (2–60 characters).").await;
-                return;
-            }
-            let mut session = app.session(ctx.user_id);
-            session.selected_country = text.clone();
-            session.state = Some("provider_service_name".into());
-            app.save_session(ctx.user_id, session);
-            ctx.reply("Now type the service name with its emoji (example: 📱 WhatsApp).").await;
-        }
-        "provider_service_name" => {
-            if !(2..=40).contains(&text.chars().count()) {
-                ctx.reply("Send a service name with its emoji (2–40 characters).").await;
-                return;
-            }
-            let mut session = app.session(ctx.user_id);
-            let Some(source_country) = session.provider_pending_country.clone() else {
-                clear_state(ctx);
-                ctx.reply("Approval session expired. Open Provider → Review pending and start again.").await;
-                return;
-            };
-            let display_country = session.selected_country.trim().to_string();
-            if display_country.is_empty() {
-                clear_state(ctx);
-                ctx.reply("Country name is missing. Start the approval again.").await;
-                return;
-            }
-            let (approved, duplicates) = db.approve_pending_provider_country_as(&source_country, &display_country, &text);
-            session.state = None;
-            session.provider_pending_country = None;
-            session.selected_country.clear();
-            app.save_session(ctx.user_id, session);
-            ctx.reply_markup(
-                &format!("✅ <b>Batch approval complete</b>\n🌍 Country: <b>{}</b>\n🧩 Service: <b>{}</b>\n📥 Added to public stock: <b>{}</b>\n♻️ Duplicates skipped: <b>{}</b>", esc(&display_country), esc(&text), approved, duplicates),
-                Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Review other countries", "adm:provider_pending")], [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]]})),
-            ).await;
-        }
         "service_add" | "country_add" => {
             let mut session = app.session(ctx.user_id);
             session.state = Some(action.to_string());
@@ -1305,6 +1267,44 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
             clear_state(ctx);
             ctx.reply_markup("✅ OTP setting saved.", Some(&back_keyboard()))
                 .await;
+        }
+        "provider_country_name" => {
+            if !(2..=60).contains(&text.chars().count()) {
+                ctx.reply("Send a country name with its emoji (2–60 characters).").await;
+                return;
+            }
+            let mut session = app.session(ctx.user_id);
+            session.selected_country = text.clone();
+            session.state = Some("provider_service_name".into());
+            app.save_session(ctx.user_id, session);
+            ctx.reply("Now type the service name with its emoji (example: 📱 WhatsApp).").await;
+        }
+        "provider_service_name" => {
+            if !(2..=40).contains(&text.chars().count()) {
+                ctx.reply("Send a service name with its emoji (2–40 characters).").await;
+                return;
+            }
+            let mut session = app.session(ctx.user_id);
+            let Some(source_country) = session.provider_pending_country.clone() else {
+                clear_state(ctx);
+                ctx.reply("Approval session expired. Open Provider → Review pending and start again.").await;
+                return;
+            };
+            let display_country = session.selected_country.trim().to_string();
+            if display_country.is_empty() {
+                clear_state(ctx);
+                ctx.reply("Country name is missing. Start the approval again.").await;
+                return;
+            }
+            let (approved, duplicates) = db.approve_pending_provider_country_as(&source_country, &display_country, &text);
+            session.state = None;
+            session.provider_pending_country = None;
+            session.selected_country.clear();
+            app.save_session(ctx.user_id, session);
+            ctx.reply_markup(
+                &format!("✅ <b>Batch approval complete</b>\n🌍 Country: <b>{}</b>\n🧩 Service: <b>{}</b>\n📥 Added to public stock: <b>{}</b>\n♻️ Duplicates skipped: <b>{}</b>", esc(&display_country), esc(&text), approved, duplicates),
+                Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Review other countries", "adm:provider_pending")], [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]]})),
+            ).await;
         }
         "service_add" | "country_add" => {
             let count = text.chars().count();
