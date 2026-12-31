@@ -208,6 +208,7 @@ CREATE TABLE IF NOT EXISTS otp_messages (
     message TEXT NOT NULL,
     received_at TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_otp_messages_received_at ON otp_messages(received_at);
 CREATE TABLE IF NOT EXISTS api_keys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -2061,6 +2062,18 @@ impl Db {
         );
     }
 
+    /// Prune old OTP payloads and deduplication keys to bound database growth.
+    /// Keep at least one day so delayed provider retries do not create duplicates.
+    pub fn prune_otp_messages(&self, retention_days: i64) -> usize {
+        let days = retention_days.clamp(1, 90);
+        let cutoff =
+            (Utc::now() - Duration::days(days)).to_rfc3339_opts(SecondsFormat::Secs, false);
+        self.exec(
+            "DELETE FROM otp_messages WHERE received_at < ?",
+            params![cutoff],
+        )
+    }
+
     pub fn assigned_users_for_number(&self, number: &str) -> Vec<i64> {
         self.all(
             "SELECT assigned_user_id FROM phone_numbers WHERE number=? AND status='assigned' AND assigned_user_id IS NOT NULL",
@@ -3683,7 +3696,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 7;
+    pub const SCHEMA_VERSION: i64 = 8;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -3698,7 +3711,7 @@ impl Db {
         self.lock()
             .query_row("SELECT 1", [], |r| r.get::<_, i64>(0))
             .map(|_| ())
-            .map_err(|e| e.to_string())
+            .map_err(|_| "Database readiness check failed.".to_string())
     }
 
     /// SQLite's own consistency check, run once at startup after migrations so
@@ -3751,5 +3764,38 @@ impl Db {
             "is_banned": user.is_banned,
             "is_active": user.is_active,
         })
+    }
+}
+
+#[cfg(test)]
+mod otp_retention_tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn prunes_old_otp_records_but_keeps_recent_deduplication_keys() {
+        let dir = tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+        assert!(db.save_otp_once(
+            "old-provider-event",
+            "+15550000001",
+            "old code",
+            "2020-01-01T00:00:00+00:00",
+        ));
+        assert!(db.save_otp_once(
+            "recent-provider-event",
+            "+15550000002",
+            "recent code",
+            &now_iso(),
+        ));
+
+        assert_eq!(db.prune_otp_messages(7), 1);
+        assert_eq!(db.count("otp_messages"), 1);
+        assert!(!db.save_otp_once(
+            "recent-provider-event",
+            "+15550000002",
+            "duplicate",
+            &now_iso(),
+        ));
     }
 }
