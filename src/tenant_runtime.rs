@@ -185,26 +185,33 @@ async fn handle_update(
         if user_id <= 0 || chat_id <= 0 {
             return;
         }
-        // Keep each customer's bot and tenant on an independent user budget.
-        let (allowed, first_refusal) = app.tenant_rate_ok(
-            bot_record_id,
-            tenant_id,
-            "callback",
-            user_id,
-            TENANT_CALLBACK_WINDOW,
-            TENANT_CALLBACK_LIMIT,
-        );
-        if !allowed {
-            if first_refusal {
-                let _ = bot
-                    .answer_callback(
-                        callback_id,
-                        Some("Too many taps. Wait a moment and try again."),
-                        true,
-                    )
-                    .await;
+        // Number-selection callbacks must reach the transactional idempotency
+        // lookup even when Telegram redelivers an update after a partial failure.
+        // The database enforces the active-order cap and returns the original
+        // result for a replayed update key. Other callbacks remain rate-limited.
+        let is_idempotent_number_request = data.starts_with("tn:c:");
+        if !is_idempotent_number_request {
+            // Keep each customer's bot and tenant on an independent user budget.
+            let (allowed, first_refusal) = app.tenant_rate_ok(
+                bot_record_id,
+                tenant_id,
+                "callback",
+                user_id,
+                TENANT_CALLBACK_WINDOW,
+                TENANT_CALLBACK_LIMIT,
+            );
+            if !allowed {
+                if first_refusal {
+                    let _ = bot
+                        .answer_callback(
+                            callback_id,
+                            Some("Too many taps. Wait a moment and try again."),
+                            true,
+                        )
+                        .await;
+                }
+                return;
             }
-            return;
         }
         app.db
             .touch_tenant_user(tenant_id, user_id, first_name, username);
