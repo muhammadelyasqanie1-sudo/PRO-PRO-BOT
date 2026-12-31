@@ -14,7 +14,7 @@ use crate::db::Db;
 use crate::i18n::norm_lang;
 
 pub const SETTING_KEY: &str = "button_layout_v1";
-pub const BACK_EN: &str = "⬅️ BACK";
+pub const BACK_EN: &str = "⬅️ Back";
 pub const BACK_DR: &str = "⬅️ بازگشت";
 pub const BACK_FA: &str = "⬅️ بازگشت";
 
@@ -130,7 +130,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     let mut buttons = Vec::new();
     buttons.push(b(
         "menu_numbers",
-        "📲 GET NUMBER",
+        "📲 Get Number",
         "📲 دریافت شماره",
         "success",
         "text",
@@ -139,7 +139,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_app",
-            "📱 MINI APP",
+            "📱 Mini App",
             "📱 مینی‌اپ",
             "success",
             "text",
@@ -147,7 +147,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_sessions",
-            "📋 MY NUMBERS",
+            "📋 My Numbers",
             "📋 شماره‌های من",
             "primary",
             "text",
@@ -157,7 +157,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_profile",
-            "👤 PROFILE",
+            "👤 Profile",
             "👤 پروفایل",
             "primary",
             "text",
@@ -165,7 +165,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_language",
-            "🌐 LANGUAGE",
+            "🌐 Language",
             "🌐 زبان",
             "primary",
             "text",
@@ -175,7 +175,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_support",
-            "❓ HELP",
+            "❓ Help",
             "❓ راهنما",
             "primary",
             "text",
@@ -183,7 +183,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_about",
-            "📢 CHANNEL",
+            "📢 Channel",
             "📢 کانال",
             "primary",
             "text",
@@ -193,7 +193,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     if admin {
         let mut admin_btn = b(
             "menu_admin",
-            "🛠 ADMIN PANEL",
+            "🛠 Admin Panel",
             "🛠 پنل مدیریت",
             "danger",
             "text",
@@ -210,7 +210,7 @@ fn profile_buttons() -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_points",
-            "🪙 BUY COINS",
+            "🪙 Buy Coin",
             "🪙 بای‌کوین",
             "success",
             "text",
@@ -218,7 +218,7 @@ fn profile_buttons() -> Vec<Button> {
         ),
         b(
             "menu_invite",
-            "🎁 INVITE FRIENDS",
+            "🎁 Invite Friends",
             "🎁 دعوت دوستان",
             "success",
             "text",
@@ -228,7 +228,7 @@ fn profile_buttons() -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_daily_points",
-            "📅 DAILY REWARD",
+            "📅 Daily Reward",
             "📅 پاداش روزانه",
             "primary",
             "text",
@@ -236,7 +236,7 @@ fn profile_buttons() -> Vec<Button> {
         ),
         b(
             "menu_traffic",
-            "📊 TRAFFIC",
+            "📊 Stock Overview",
             "📊 ترافیک",
             "primary",
             "text",
@@ -245,7 +245,7 @@ fn profile_buttons() -> Vec<Button> {
     ));
     buttons.push(b(
         "menu_wallet_back",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "danger",
         "text",
@@ -261,7 +261,7 @@ fn default_layout() -> Layout {
     wallet_buttons.extend(pair(
         b(
             "menu_daily_points",
-            "📅 DAILY REWARD",
+            "📅 Daily Reward",
             "📅 پاداش روزانه",
             "success",
             "text",
@@ -278,7 +278,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_send_points",
-        "🔁 TRANSFER",
+        "🔁 Transfer",
         "🔁 انتقال",
         "primary",
         "text",
@@ -286,7 +286,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_crypto",
-        "💳 TOP UP",
+        "💳 Add Balance",
         "💳 شارژ کیف پول",
         "success",
         "text",
@@ -294,7 +294,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_wallet_back",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "danger",
         "text",
@@ -305,7 +305,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_stats",
         "📊 Stats",
-        "📊 Stats",
+        "📊 آمار",
         "primary",
         "callback",
         "adm:stats",
@@ -314,7 +314,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_broadcast",
         "📢 Broadcast",
-        "📢 Broadcast",
+        "📢 پیام همگانی",
         "primary",
         "callback",
         "adm:broadcast",
@@ -323,7 +323,7 @@ fn default_layout() -> Layout {
         b(
             "adm_user_info",
             "🔍 User info",
-            "🔍 User info",
+            "🔍 معلومات کاربر",
             "primary",
             "callback",
             "adm:user_info",
@@ -331,7 +331,7 @@ fn default_layout() -> Layout {
         b(
             "adm_channels",
             "📢 Force join",
-            "📢 Force join",
+            "📢 عضویت اجباری",
             "primary",
             "callback",
             "adm:channels",
@@ -339,12 +339,17 @@ fn default_layout() -> Layout {
     ));
     admin_rows.extend(pair(
         b(
-            "adm_ban", "🚫 Ban", "🚫 Ban", "danger", "callback", "adm:ban",
+            "adm_ban",
+            "🚫 Ban",
+            "🚫 مسدودسازی",
+            "danger",
+            "callback",
+            "adm:ban",
         ),
         b(
             "adm_unban",
             "✅ Unban",
-            "✅ Unban",
+            "✅ رفع مسدودی",
             "success",
             "callback",
             "adm:unban",
@@ -354,7 +359,7 @@ fn default_layout() -> Layout {
         b(
             "adm_num_stock",
             "📱 Numbers",
-            "📱 Numbers",
+            "📱 شماره‌ها",
             "primary",
             "callback",
             "adm:num_stock",
@@ -362,7 +367,7 @@ fn default_layout() -> Layout {
         b(
             "adm_services",
             "🧩 Services",
-            "🧩 Services",
+            "🧩 سرویس‌ها",
             "primary",
             "callback",
             "adm:services",
@@ -372,7 +377,7 @@ fn default_layout() -> Layout {
         b(
             "adm_countries",
             "🌐 Countries",
-            "🌐 Countries",
+            "🌐 کشورها",
             "primary",
             "callback",
             "adm:countries",
@@ -380,7 +385,7 @@ fn default_layout() -> Layout {
         b(
             "adm_provider_pending",
             "📥 Provider review",
-            "📥 Provider review",
+            "📥 بررسی شماره‌ها",
             "primary",
             "callback",
             "adm:provider_pending",
@@ -389,7 +394,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_buttons",
         "🔘 Bot buttons",
-        "🔘 Bot buttons",
+        "🔘 دکمه‌های ربات",
         "success",
         "callback",
         "adm:buttons",
@@ -397,7 +402,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_audit",
         "📜 Audit log",
-        "📜 لاگ مدیریت",
+        "📜 گزارش فعالیت",
         "primary",
         "callback",
         "adm:audit",
@@ -407,7 +412,7 @@ fn default_layout() -> Layout {
         b(
             "adm_api_keys",
             "🔑 API keys",
-            "🔑 API keys",
+            "🔑 کلیدهای API",
             "primary",
             "callback",
             "adm:api_keys",
@@ -415,7 +420,7 @@ fn default_layout() -> Layout {
         b(
             "adm_points",
             "🪙 Buy Coin",
-            "🪙 Buy Coin",
+            "🪙 بای‌کوین",
             "primary",
             "callback",
             "adm:points",
@@ -424,7 +429,7 @@ fn default_layout() -> Layout {
     owner_rows.push(b(
         "adm_button_custom",
         "✏️ Button text & emoji",
-        "✏️ Button text & emoji",
+        "✏️ ویرایش دکمه‌ها",
         "primary",
         "callback",
         "adm:button_custom",
@@ -432,8 +437,8 @@ fn default_layout() -> Layout {
     owner_rows.extend(pair(
         b(
             "adm_otp_template",
-            "📝 OTP message",
-            "📝 OTP message",
+            "📝 OTP template",
+            "📝 قالب کد تأیید",
             "primary",
             "callback",
             "adm:otp_template",
@@ -441,7 +446,7 @@ fn default_layout() -> Layout {
         b(
             "adm_otp_buttons",
             "🔘 OTP buttons",
-            "🔘 OTP buttons",
+            "🔘 دکمه‌های کد",
             "primary",
             "callback",
             "adm:otp_buttons",
@@ -451,7 +456,7 @@ fn default_layout() -> Layout {
         b(
             "adm_admins",
             "👤 Admins",
-            "👤 Admins",
+            "👤 مدیران",
             "primary",
             "callback",
             "adm:admins",
@@ -459,7 +464,7 @@ fn default_layout() -> Layout {
         b(
             "adm_otp_settings",
             "📝 OTP settings",
-            "📝 OTP settings",
+            "📝 تنظیمات کد",
             "primary",
             "callback",
             "adm:otp_settings",
@@ -468,7 +473,7 @@ fn default_layout() -> Layout {
     owner_rows.push(b(
         "adm_pe",
         "✨ Premium Emoji",
-        "✨ Premium Emoji",
+        "✨ ایموجی ویژه",
         "primary",
         "callback",
         "adm:pe",
@@ -488,7 +493,7 @@ fn default_layout() -> Layout {
     let mut maint = b(
         "adm_maint",
         "🛠 Maintenance: {maint}",
-        "🛠 Maintenance: {maint}",
+        "🛠 حالت تعمیر: {maint}",
         "danger",
         "callback",
         "adm:maint",
@@ -499,7 +504,7 @@ fn default_layout() -> Layout {
         b(
             "adm_support",
             "🔗 Support",
-            "🔗 Support",
+            "🔗 پشتیبانی",
             "primary",
             "callback",
             "adm:support",
@@ -507,7 +512,7 @@ fn default_layout() -> Layout {
         b(
             "adm_official",
             "📢 Official channel",
-            "📢 Official channel",
+            "📢 کانال رسمی",
             "primary",
             "callback",
             "adm:official",
@@ -516,7 +521,7 @@ fn default_layout() -> Layout {
     admin_rows.push(b(
         "adm_close",
         "✕ Close",
-        "✕ Close",
+        "✕ بستن",
         "danger",
         "callback",
         "adm:close",
@@ -553,7 +558,7 @@ fn default_layout() -> Layout {
 
     let mut refer_buttons = vec![b(
         "refer_copy",
-        "📋 COPY LINK",
+        "📋 Copy Link",
         "📋 کاپی لینک",
         "success",
         "copy",
@@ -561,7 +566,7 @@ fn default_layout() -> Layout {
     )];
     refer_buttons.push(b(
         "refer_close",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "primary",
         "callback",
@@ -1097,7 +1102,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "join_verify",
-                    "✅ VERIFY",
+                    "✅ Verify",
                     "✅ تأیید",
                     "success",
                     "callback",
@@ -1112,7 +1117,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "close",
-                    "❌ CLOSE",
+                    "✕ Close",
                     "❌ بستن",
                     "danger",
                     "callback",
@@ -1231,7 +1236,7 @@ fn default_layout() -> Layout {
                 vec![
                     b(
                         "otp_channel_link_btn",
-                        "📢 OTP channel",
+                        "📢 OTP Channel",
                         "📢 کانال OTP",
                         "primary",
                         "url",
@@ -1254,7 +1259,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_link",
-                    "🔗 OPEN LINK",
+                    "🔗 Open Link",
                     "🔗 باز کردن لینک",
                     "primary",
                     "url",
@@ -1268,8 +1273,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open Mini App",
+                    "📱 Open Mini App",
                     "success",
                     "webapp",
                     "{url}",
@@ -1283,7 +1288,7 @@ fn default_layout() -> Layout {
                 vec![
                     b(
                         "num_prev",
-                        "⬅️ PREV",
+                        "⬅️ Previous",
                         "⬅️ قبلی",
                         "primary",
                         "callback",
@@ -1299,7 +1304,7 @@ fn default_layout() -> Layout {
                     ),
                     b(
                         "num_next",
-                        "NEXT ➡️",
+                        "Next ➡️",
                         "بعدی ➡️",
                         "primary",
                         "callback",
@@ -1530,7 +1535,7 @@ pub fn init(db: &Db) {
                 .iter_mut()
                 .find(|button| button.key == "refer_close")
             {
-                back.en = "🏠 MAIN MENU".into();
+                back.en = "⌂ Main Menu".into();
                 back.dr = "🏠 منوی اصلی".into();
                 back.fa = "🏠 منوی اصلی".into();
                 back.action = "callback".into();
@@ -2387,7 +2392,7 @@ pub fn menu_view(
         match render_inline(id, lang, admin, owner, &[]) {
             Some(markup) => markup,
             None => json!({"inline_keyboard": [[{
-                "text": label(&Button { key: "close".into(), en: "❌ CLOSE".into(), dr: "❌ بستن".into(), fa: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
+                "text": label(&Button { key: "close".into(), en: "✕ Close".into(), dr: "❌ بستن".into(), fa: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
                 "callback_data": "ui:close"
             }]]}),
         }

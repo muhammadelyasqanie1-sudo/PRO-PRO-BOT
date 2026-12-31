@@ -13,7 +13,7 @@ use crate::keyboards::{
     refer_keyboard, url_keyboard, wallet_keyboard,
 };
 use crate::telegram::Ctx;
-use crate::ui::{bar, country_flag, html_escape, mask_number, number_prefix, THIN, WIDE};
+use crate::ui::{bar, country_flag, html_escape, mask_number, number_prefix};
 
 pub const REFER_REWARD: i64 = 10;
 const NUMBER_COOLDOWN_SECS: u64 = 10;
@@ -357,14 +357,13 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 lines.join("\n")
             };
             let text = format!(
-                "{}\n\n{}\n{}\n{}\n{}",
+                "{}\n\n{}\n{}\n{}",
                 fill(
                     &t(Some(&lang), "points"),
                     &[("points", row.points.to_string())]
                 ),
                 t(Some(&lang), "activity_title"),
                 history_body,
-                WIDE,
                 fill(
                     &t(Some(&lang), "wallet_tip"),
                     &[("per", REFER_REWARD.to_string())]
@@ -520,10 +519,9 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 .collect();
             rows.push(vec![close_button(Some(&lang), None)]);
             let text = format!(
-                "{}\n{}\n{}",
+                "{}\n{}",
                 t(Some(&lang), "sessions_title"),
-                blocks.join(&format!("\n{THIN}\n")),
-                WIDE
+                blocks.join("\n\n")
             );
             ctx.reply_markup(&text, Some(&json!({"inline_keyboard": rows})))
                 .await;
@@ -569,30 +567,25 @@ fn assigned_payload(
     service: &str,
     assigned: &[PhoneNumber],
 ) -> (String, Value) {
-    let mut blocks = Vec::new();
-    for item in assigned {
-        blocks.push(format!(
-            "🔐  <b>{} · {}  {}</b>\n{}\n👤  <b>{}</b>   <code>{}</code>\n📞  <b>{}</b>  <code>{}</code>\n🔐  <b>{}</b>      {}",
-            html_escape(service).to_uppercase(),
-            country_flag(&item.country),
-            html_escape(&item.country).to_uppercase(),
-            WIDE,
-            t(Some(lang), "assigned_prefix"),
-            html_escape(&number_prefix(&item.number)),
-            t(Some(lang), "assigned_number_label"),
-            html_escape(&mask_number(&item.number)),
-            t(Some(lang), "assigned_otp_label"),
-            t(Some(lang), "assigned_waiting"),
-        ));
-    }
-    let mut lines = vec![fill(
-        &t(Some(lang), "assigned_count"),
-        &[
-            ("count", assigned.len().to_string()),
-            ("service", html_escape(service)),
-        ],
-    )];
-    lines.extend(blocks);
+    let first = assigned.first();
+    let country = first.map(|item| item.country.as_str()).unwrap_or("");
+    let flag = country_flag(country);
+    let prefix = first
+        .map(|item| number_prefix(&item.number))
+        .unwrap_or_else(|| "—".to_string());
+
+    // Compact status header: one identity line and only useful live details.
+    let mut lines = vec![
+        format!(
+            "{} <b>{}</b> · <b>{}</b>",
+            flag,
+            html_escape(service),
+            html_escape(country),
+        ),
+        format!("📦 <b>{}</b>", assigned.len()),
+        t(Some(lang), "assigned_waiting"),
+        format!("📍 <code>+{}</code>", html_escape(&prefix)),
+    ];
     let ttl = ctx.app.db.number_ttl_minutes();
     if ttl > 0 {
         lines.push(fill(
@@ -600,25 +593,21 @@ fn assigned_payload(
             &[("minutes", ttl.to_string())],
         ));
     }
-    lines.push(t(Some(lang), "assigned_footer"));
-    let buttons: Vec<Vec<Value>> = assigned
+    let text = lines.join("\n");
+
+    // One clean number row per assignment. Copy and release stay available,
+    // but the release action is reduced to a compact icon.
+    let mut buttons: Vec<Vec<Value>> = assigned
         .iter()
         .map(|item| {
             vec![
-                crate::buttons::render_button(
-                    "copy_number",
-                    Some(lang),
-                    &[("number", item.number.clone())],
-                )
-                .unwrap_or_else(|| {
-                    ib(
-                        &format!("📋  {}", item.number),
-                        Some("success"),
-                        &[("copy_text", json!({"text": item.number}))],
-                    )
-                }),
                 ib(
-                    &t(Some(lang), "assigned_release"),
+                    &format!("{}  ▢  {}", country_flag(&item.country), item.number),
+                    Some("success"),
+                    &[("copy_text", json!({"text": item.number}))],
+                ),
+                ib(
+                    "✖",
                     Some("danger"),
                     &[(
                         "callback_data",
@@ -628,43 +617,7 @@ fn assigned_payload(
             ]
         })
         .collect();
-    let mut buttons = buttons;
-    let mut link_row = Vec::new();
-    let otp_link = ctx.app.db.get_setting("otp_channel_link", "");
-    if otp_link.starts_with("https://t.me/") {
-        if let Some(btn) = crate::buttons::render_button(
-            "otp_channel_link_btn",
-            Some(lang),
-            &[("otp_link", otp_link.clone())],
-        ) {
-            link_row.push(btn);
-        } else {
-            link_row.push(ib(
-                &format!("📢 {}", t(Some(lang), "assigned_otp_channel")),
-                Some("primary"),
-                &[("url", json!(otp_link))],
-            ));
-        }
-    }
-    let bot_link = ctx.app.bot_link();
-    if bot_link.starts_with("https://t.me/") {
-        if let Some(btn) = crate::buttons::render_button(
-            "num_bot_link_btn",
-            Some(lang),
-            &[("bot_link", bot_link.clone())],
-        ) {
-            link_row.push(btn);
-        } else {
-            link_row.push(ib(
-                &format!("🤖 {}", t(Some(lang), "assigned_bot")),
-                Some("primary"),
-                &[("url", json!(bot_link))],
-            ));
-        }
-    }
-    if !link_row.is_empty() {
-        buttons.push(link_row);
-    }
+
     buttons.push(vec![crate::buttons::render_button(
         "num_change",
         Some(lang),
@@ -677,25 +630,8 @@ fn assigned_payload(
             &[("callback_data", json!("number:get:0"))],
         )
     })]);
-    if let Some(rows) = crate::buttons::inline_rows("number_back", Some(lang), false, false, &[]) {
-        for row in rows {
-            buttons.push(row);
-        }
-    } else {
-        buttons.push(vec![
-            ib(
-                &t(Some(lang), "assigned_back_countries"),
-                Some("primary"),
-                &[("callback_data", json!("number:back:countries"))],
-            ),
-            ib(
-                &t(Some(lang), "assigned_back_services"),
-                Some("primary"),
-                &[("callback_data", json!("number:back:services"))],
-            ),
-        ]);
-    }
-    (lines.join("\n\n"), json!({"inline_keyboard": buttons}))
+
+    (text, json!({"inline_keyboard": buttons}))
 }
 
 fn cooldown_remaining(session: &crate::app::Session) -> Option<u64> {

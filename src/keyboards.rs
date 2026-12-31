@@ -366,11 +366,11 @@ pub fn btn(text: &str, data: &str) -> Value {
     ib(text, admin_style(data), &[("callback_data", json!(data))])
 }
 
-pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
+pub fn admin_panel_keyboard(maintenance: bool, owner: bool, lang: Option<&str>) -> Value {
     let state = if maintenance { "ON 🔴" } else { "OFF 🟢" };
     if let Some(markup) = crate::buttons::render_inline(
         "admin_home",
-        None,
+        lang,
         true,
         owner,
         &[("maint", state.to_string())],
@@ -379,21 +379,21 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
     }
     let mut rows: Vec<Vec<Value>> = vec![
         vec![
-            btn("📊 Stats", "adm:stats"),
+            btn("📊 Statistics", "adm:stats"),
             btn("📢 Broadcast", "adm:broadcast"),
         ],
         vec![
-            btn("🔍 User info", "adm:user_info"),
-            btn("📢 Force join", "adm:channels"),
+            btn("🔍 User details", "adm:user_info"),
+            btn("📢 Join channels", "adm:channels"),
         ],
         vec![btn("🚫 Ban", "adm:ban"), btn("✅ Unban", "adm:unban")],
         vec![
-            btn("📱 Numbers", "adm:num_stock"),
+            btn("📱 Number stock", "adm:num_stock"),
             btn("🧩 Services", "adm:services"),
         ],
         vec![
             btn("🌐 Countries", "adm:countries"),
-            btn("📥 Provider review", "adm:provider_pending"),
+            btn("📥 Pending numbers", "adm:provider_pending"),
         ],
         vec![btn("📜 Audit log", "adm:audit")],
     ];
@@ -402,16 +402,16 @@ pub fn admin_panel_keyboard(maintenance: bool, owner: bool) -> Value {
             btn("🔑 API keys", "adm:api_keys"),
             btn("🪙 Buy Coin", "adm:points"),
         ]);
-        rows.push(vec![btn("✏️ Button text & emoji", "adm:button_custom")]);
+        rows.push(vec![btn("✏️ Edit buttons", "adm:button_custom")]);
         rows.push(vec![
-            btn("📝 OTP message", "adm:otp_template"),
+            btn("📝 OTP template", "adm:otp_template"),
             btn("🔘 OTP buttons", "adm:otp_buttons"),
         ]);
         rows.push(vec![
             btn("👤 Admins", "adm:admins"),
             btn("📝 OTP settings", "adm:otp_settings"),
         ]);
-        rows.push(vec![btn("✨ Premium Emoji", "adm:pe")]);
+        rows.push(vec![btn("✨ Premium emoji", "adm:pe")]);
         rows.push(vec![btn("₿ Crypto", "adm:crypto")]);
     }
     rows.push(vec![btn(
@@ -433,7 +433,7 @@ pub fn back_keyboard() -> Value {
     if let Some(markup) = crate::buttons::render_inline("back", None, true, true, &[]) {
         return markup;
     }
-    inline(vec![vec![btn("⬅️ Admin panel / پنل مدیریت", "adm:home")]])
+    inline(vec![vec![btn("⬅️ Admin dashboard", "adm:home")]])
 }
 
 /// Put pause (running) or resume/discard (paused) in front of an existing
