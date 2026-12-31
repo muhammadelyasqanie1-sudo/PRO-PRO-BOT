@@ -68,10 +68,10 @@ async fn render_panel(ctx: &Ctx) -> (String, Value) {
     let maintenance = ctx.app.db.get_setting("maintenance", "") == "1";
     let stats = ctx.app.db.stats();
     let text = format!(
-        "⚙️ <b>Admin panel / پنل مدیریت</b>\n\n👥 Users / کاربران: <b>{}</b>  ·  🟢 Active / فعال: <b>{}</b>\n🛠 Maintenance / حالت تعمیر: <b>{}</b>\n\nChoose a section / یک بخش را انتخاب کنید.",
+        "⚙️ <b>Admin</b>\\n👥 <b>{}</b> users  ·  🟢 <b>{}</b> active\\n🛠 Maintenance: <b>{}</b>\\n\\nSelect a section.",
         stats.total,
         stats.active,
-        if maintenance { "ON / روشن" } else { "OFF / خاموش" }
+        if maintenance { "ON" } else { "OFF" }
     );
     (text, admin_panel_keyboard(maintenance, ctx.is_owner()))
 }
