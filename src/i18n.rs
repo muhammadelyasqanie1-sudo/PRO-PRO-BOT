@@ -16,16 +16,13 @@ pub const DEFAULT_LANG: &str = "en";
 pub const LANGUAGE_NAMES: &[(&str, &str)] =
     &[("en", "🇺🇸 English"), ("dr", "🇦🇫 دری"), ("fa", "🇮🇷 فارسی")];
 
-pub const DEFAULT_OTP_TEMPLATE: &str = "🔐  <b>{service} · {country}</b>\n\
-\n\
-🔐  <b>CODE</b>\n\
-<blockquote><b>{code}</b>\n\
-tap the button below to copy</blockquote>\n\
-📞  <code>{number}</code>\n\
-🕒  {time}\n\
-━━━━━━━━━━━━━━━━━━\n\
-<blockquote expandable><pre>{message}</pre></blockquote>\n\
-<i>Never share this code with anyone.</i>";
+pub const DEFAULT_OTP_TEMPLATE: &str = r#"🔐 <b>{service} · {country}</b>
+🔐 <b>CODE</b>
+<blockquote><b>{code}</b>
+Tap below to copy</blockquote>
+📞 <code>{number}</code>  ·  🕒 {time}
+<blockquote expandable><pre>{message}</pre></blockquote>
+<i>Never share this code with anyone.</i>"#;
 
 /// (key, English, Dari, Persian)
 type Entry = (&'static str, &'static str, &'static str, &'static str);
