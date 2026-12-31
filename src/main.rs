@@ -219,7 +219,7 @@ async fn main() {
                         let groups = inventory_app.db.list_pending_provider_country_groups(200);
                         for (country, count, pending_id) in groups {
                             let message = format!(
-                                "🌍 <b>{}</b>\\n📥 Pending numbers: <b>{}</b>\\n\\nChoose whether to add this batch. If you add it, you will type the country name + emoji and service name + emoji yourself.",
+                                "🌍 <b>{}</b>\n📥 Pending numbers: <b>{}</b>\n\nChoose whether to add this batch. If you add it, you will type the country name + emoji and service name + emoji yourself.",
                                 proprob::ui::html_escape(&country), count
                             );
                             let markup = serde_json::json!({"inline_keyboard": [
