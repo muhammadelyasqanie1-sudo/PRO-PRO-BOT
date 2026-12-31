@@ -1862,7 +1862,10 @@ impl Db {
     /// Returns (inserted, duplicates); no pending row is made public before this call.
     pub fn approve_pending_provider_country(&self, country: &str, service: &str) -> (usize, usize) {
         let mut conn = self.lock();
-        let tx = match conn.transaction() { Ok(tx) => tx, Err(_) => return (0, 0) };
+        let tx = match conn.transaction() {
+            Ok(tx) => tx,
+            Err(_) => return (0, 0),
+        };
         let items: Vec<(i64, String)> = match tx.prepare(
             "SELECT id, number FROM pending_provider_numbers WHERE status='pending' AND country=? COLLATE NOCASE ORDER BY id"
         ) {
@@ -1880,13 +1883,21 @@ impl Db {
                 "INSERT OR IGNORE INTO phone_numbers(service,country,number,status,created_at) VALUES(?,?,?,'available',?)",
                 params![service.chars().take(40).collect::<String>(), country.chars().take(60).collect::<String>(), number, now],
             ).unwrap_or(0) == 1;
-            let status = if inserted { approved += 1; "approved" } else { duplicates += 1; "duplicate" };
+            let status = if inserted {
+                approved += 1;
+                "approved"
+            } else {
+                duplicates += 1;
+                "duplicate"
+            };
             let _ = tx.execute(
                 "UPDATE pending_provider_numbers SET status=?,service=?,reviewed_at=? WHERE id=? AND status='pending'",
                 params![status, service.chars().take(40).collect::<String>(), now, id],
             );
         }
-        if tx.commit().is_err() { return (0, 0); }
+        if tx.commit().is_err() {
+            return (0, 0);
+        }
         (approved, duplicates)
     }
 
@@ -1934,7 +1945,10 @@ impl Db {
         // inventory is filtered by active_services, so enable it here as well.
         drop(conn);
         let mut active_services = self.list_active_services();
-        if !active_services.iter().any(|value| value.eq_ignore_ascii_case(&service)) {
+        if !active_services
+            .iter()
+            .any(|value| value.eq_ignore_ascii_case(&service))
+        {
             active_services.push(service);
             self.set_setting("active_services", &active_services.join("\n"));
         }
