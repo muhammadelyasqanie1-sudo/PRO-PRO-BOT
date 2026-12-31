@@ -75,7 +75,7 @@ async fn render_panel(ctx: &Ctx) -> (String, Value) {
         t(lang, "admin_off")
     };
     let text = format!(
-        "{}\\n{}: <b>{}</b>  ·  {}: <b>{}</b>\\n{}: <b>{}</b>\\n\\n{}",
+        "{}\n{}: <b>{}</b>  ·  {}: <b>{}</b>\n{}: <b>{}</b>\n\n{}",
         t(lang, "admin_title"),
         t(lang, "admin_users"),
         stats.total,
