@@ -696,6 +696,18 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:auto}
 }
 
+/* ---------- crypto top-up ---------- */
+.crypto-panel{padding:14px 15px}
+.crypto-panel .rate{font-size:11.8px;color:var(--dim);margin-bottom:10px}
+.crypto-panel .meta{font-size:11.8px;color:var(--dim)}
+.crypto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.crypto-grid .btn{width:100%;padding:11px 10px;font-size:13px}
+.crypto-invoice{margin-top:14px;padding-top:13px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.crypto-invoice .label{font-size:11px;color:var(--dim);font-weight:600;letter-spacing:.03em;margin-bottom:4px}
+.crypto-invoice .value{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;word-break:break-all;background:rgba(5,8,16,.42);border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;direction:ltr;text-align:left}
+:root[data-scheme="light"] .crypto-invoice .value{background:#fff}
+.crypto-invoice .meta-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.crypto-invoice .btn.ghost{padding:11px 14px;font-size:13.5px}
 </style>
 </head>
 <body>
@@ -742,6 +754,14 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
 
   <!-- ============ INVENTORY ============ -->
   <section data-view="inventory" hidden>
+
+    <div class="section" id="walletSection" style="margin-top:6px">
+      <div class="section-head">
+        <h2 data-i18n="h_wallet">Wallet &amp; top-up</h2>
+        <span class="chip gold" id="walletBalance">—</span>
+      </div>
+      <div class="card" id="cryptoPanel"><div class="skel-row"><div class="skel" style="width:58%"></div><div class="skel" style="width:40%"></div></div></div>
+    </div>
 
     <div class="store-nav" aria-label="ناوبری فروشگاه">
       <div class="store-brand"><span class="store-logo">S</span><span>Samiotech <span style="color:#72baff">Store</span></span></div>
@@ -1091,6 +1111,25 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       service_created: "Service created", number_added: "Number added",
       sync_done: "Provider sync finished", delta_applied: "Buy Coin updated",
       balance: "Buy Coin", invites: "Invites", joined: "Joined",
+      h_wallet: "Wallet & top-up", crypto_rate: "{rate} Buy Coin per $1",
+      crypto_unavailable: "Crypto top-up is not available right now.",
+      crypto_amount: "Send exactly", crypto_address: "Deposit address",
+      crypto_reference: "Reference", crypto_expires: "Expires",
+      crypto_status_label: "Status", crypto_copy_address: "Copy address",
+      crypto_check: "Check payment", crypto_expected: "You receive {points} Buy Coin",
+      crypto_invoice_created: "Deposit invoice created",
+      crypto_cooldown_toast: "Wait {seconds} seconds before another invoice.",
+      crypto_open_limit_toast: "You already have {count} open invoices.",
+      crypto_invalid_amount: "Unsupported deposit amount.",
+      crypto_provider_error: "Could not reach the payment provider. Try again.",
+      crypto_waiting_toast: "Payment not confirmed yet.",
+      crypto_credited_toast: "Payment received. Buy Coin added.",
+      crypto_underpaid_toast: "The received amount is too low.",
+      crypto_expired_toast: "This invoice is expired.",
+      crypto_failed_toast: "Payment failed. Create a new invoice.",
+      crypto_status_waiting: "Waiting for payment", crypto_status_confirming: "Confirming",
+      crypto_status_underpaid: "Underpaid", crypto_status_expired: "Expired",
+      crypto_status_credited: "Credited", crypto_status_failed: "Failed",
       stock_count: "{n} numbers", countries: "{n} countries",
       get_number: "Get number", release: "Release number", releasing: "Release number", released: "Number released",
       confirm_get: "Assign a number for {service} · {country}?",
@@ -1160,6 +1199,25 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
       sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین تازه شد",
       balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
+      h_wallet: "کیف پول و شارژ", crypto_rate: "{rate} بای‌کوین برای هر ۱ دالر",
+      crypto_unavailable: "شارژ با کریپتو فعلاً فعال نیست.",
+      crypto_amount: "دقیقاً همین مبلغ را بفرستید", crypto_address: "آدرس واریز",
+      crypto_reference: "شماره فاکتور", crypto_expires: "انقضا",
+      crypto_status_label: "وضعیت", crypto_copy_address: "کاپی آدرس",
+      crypto_check: "بررسی پرداخت", crypto_expected: "{points} بای‌کوین دریافت می‌کنید",
+      crypto_invoice_created: "فاکتور واریز ساخته شد",
+      crypto_cooldown_toast: "برای فاکتور بعدی {seconds} ثانیه صبر کنید.",
+      crypto_open_limit_toast: "شما {count} فاکتور باز دارید.",
+      crypto_invalid_amount: "این مبلغ پشتیبانی نمی‌شود.",
+      crypto_provider_error: "ارتباط با ارائه‌دهنده ممکن نشد. دوباره تلاش کنید.",
+      crypto_waiting_toast: "پرداخت هنوز تأیید نشده است.",
+      crypto_credited_toast: "پرداخت دریافت شد و بای‌کوین اضافه شد.",
+      crypto_underpaid_toast: "مبلغ دریافتی کمتر از مبلغ فاکتور است.",
+      crypto_expired_toast: "این فاکتور منقضی شده است.",
+      crypto_failed_toast: "پرداخت ناموفق بود. فاکتور تازه بسازید.",
+      crypto_status_waiting: "در انتظار پرداخت", crypto_status_confirming: "در حال تأیید",
+      crypto_status_underpaid: "پرداخت ناقص", crypto_status_expired: "منقضی",
+      crypto_status_credited: "شارژ‌شده", crypto_status_failed: "ناموفق",
       stock_count: "{n} شماره", countries: "{n} کشور",
       get_number: "دریافت شماره", release: "آزادسازی شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
       confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
@@ -1229,6 +1287,25 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       service_created: "سرویس ساخته شد", number_added: "شماره اضافه شد",
       sync_done: "همگام‌سازی انجام شد", delta_applied: "بای‌کوین به‌روزرسانی شد",
       balance: "بای‌کوین", invites: "دعوت‌ها", joined: "عضویت",
+      h_wallet: "کیف پول و شارژ", crypto_rate: "{rate} بای‌کوین برای هر ۱ دلار",
+      crypto_unavailable: "شارژ با کریپتو فعلاً فعال نیست.",
+      crypto_amount: "دقیقاً این مبلغ را بفرستید", crypto_address: "آدرس واریز",
+      crypto_reference: "شماره فاکتور", crypto_expires: "انقضا",
+      crypto_status_label: "وضعیت", crypto_copy_address: "کپی آدرس",
+      crypto_check: "بررسی پرداخت", crypto_expected: "{points} بای‌کوین دریافت می‌کنید",
+      crypto_invoice_created: "فاکتور واریز ساخته شد",
+      crypto_cooldown_toast: "برای فاکتور بعدی {seconds} ثانیه صبر کنید.",
+      crypto_open_limit_toast: "شما {count} فاکتور باز دارید.",
+      crypto_invalid_amount: "این مبلغ پشتیبانی نمی‌شود.",
+      crypto_provider_error: "ارتباط با ارائه‌دهنده ممکن نشد. دوباره تلاش کنید.",
+      crypto_waiting_toast: "پرداخت هنوز تأیید نشده است.",
+      crypto_credited_toast: "پرداخت دریافت شد و بای‌کوین اضافه شد.",
+      crypto_underpaid_toast: "مبلغ دریافتی کمتر از مبلغ فاکتور است.",
+      crypto_expired_toast: "این فاکتور منقضی شده است.",
+      crypto_failed_toast: "پرداخت ناموفق بود. فاکتور تازه بسازید.",
+      crypto_status_waiting: "در انتظار پرداخت", crypto_status_confirming: "در حال تأیید",
+      crypto_status_underpaid: "پرداخت ناقص", crypto_status_expired: "منقضی",
+      crypto_status_credited: "شارژ‌شده", crypto_status_failed: "ناموفق",
       stock_count: "{n} شماره", countries: "{n} کشور",
       get_number: "دریافت شماره", release: "آزادسازی شماره", releasing: "آزادسازی شماره", released: "شماره آزاد شد",
       confirm_get: "یک شماره برای {service} · {country} اختصاص یابد؟",
@@ -1353,7 +1430,7 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
   };
 
   var lang = "en";
-  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, tenantMenu: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false };
+  var state = { me: null, overview: null, catalog: null, sessions: null, bots: null, tenantOrders: null, tenantMenu: null, platformTenantBots: null, settings: null, broadcast: null, layout: null, selectedMenu: null, isAdmin: false, crypto: null, cryptoBusy: false };
   var toastTimer = null;
   var sessionsPollTimer = null;
   var sessionsRequestInFlight = false;
@@ -1474,6 +1551,8 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
     bits.push("<bdi>ID " + num(user.id) + "</bdi>");
     bits.push("<bdi>" + esc(t("balance") + " " + num(user.points)) + "</bdi>");
     document.getElementById("userSub").innerHTML = bits.join(" · ");
+    var walletChip = document.getElementById("walletBalance");
+    if (walletChip) { walletChip.textContent = t("balance") + " " + num(user.points); }
   }
 
   function renderMetrics() {
@@ -1668,6 +1747,119 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       state.catalog = res;
       renderCatalog();
     }).catch(function (err) { toast(err.message, "err"); });
+  }
+
+  /* ---------------- crypto top-up ---------------- */
+
+  function cryptoStatusLabel(status) {
+    var key = "crypto_status_" + String(status || "waiting");
+    var text = t(key);
+    return text === key ? String(status || "waiting") : text;
+  }
+
+  function cryptoErrorToast(err) {
+    var payload = err.payload || {};
+    var code = payload.code || "";
+    if (code === "cooldown") { toast(t("crypto_cooldown_toast", { seconds: num(payload.seconds || 0) }), "err"); return; }
+    if (code === "open_limit") { toast(t("crypto_open_limit_toast", { count: num(payload.count || 0) }), "err"); return; }
+    if (code === "unavailable") { toast(t("crypto_unavailable"), "err"); return; }
+    if (code === "provider") { toast(t("crypto_provider_error"), "err"); return; }
+    if (code === "invalid_amount") { toast(t("crypto_invalid_amount"), "err"); return; }
+    toast(err.message || t("failed"), "err");
+  }
+
+  function loadCrypto() {
+    return api("/api/crypto").then(function (res) {
+      state.crypto = res;
+      if (typeof res.balance === "number" && state.me) {
+        state.me.points = res.balance;
+        renderMe();
+      }
+      renderCrypto();
+    }).catch(function () {
+      state.crypto = { enabled: false, packages: [], invoices: [] };
+      renderCrypto();
+    });
+  }
+
+  function renderCrypto() {
+    var box = document.getElementById("cryptoPanel");
+    if (!box) { return; }
+    var data = state.crypto;
+    if (!data) {
+      box.innerHTML = '<div class="skel-row"><div class="skel" style="width:58%"></div><div class="skel" style="width:40%"></div></div>';
+      return;
+    }
+    if (!data.enabled || !(data.packages || []).length) {
+      box.innerHTML = '<div class="crypto-panel"><div class="empty">' + esc(t("crypto_unavailable")) + "</div></div>";
+      return;
+    }
+    var html = '<div class="crypto-panel"><div class="rate">' + esc(t("crypto_rate", { rate: num(data.points_per_usd) })) + "</div>" +
+      '<div class="crypto-grid">' +
+      data.packages.map(function (item) {
+        return '<button class="btn mint crypto-pack" type="button" data-crypto-pack="' + String(Number(item.price_cents)) + '"' + (state.cryptoBusy ? " disabled" : "") + ">" +
+          "$" + esc(item.usd) + " · 🪙 " + esc(num(item.points)) + "</button>";
+      }).join("") + "</div>";
+    var invoices = data.invoices || [];
+    invoices.forEach(function (inv) {
+      var status = String(inv.status || "waiting");
+      var asset = String(inv.pay_currency || (data.pay_currency || "")).toUpperCase();
+      var chipClass = (status === "underpaid" || status === "expired" || status === "failed") ? "chip danger" : "chip gold";
+      html += '<div class="crypto-invoice">' +
+        '<div class="meta-row"><span class="label">' + esc(t("crypto_status_label")) + '</span><span class="' + chipClass + '">' + esc(cryptoStatusLabel(status)) + "</span></div>" +
+        '<div><div class="label">' + esc(t("crypto_amount")) + " (" + esc(asset) + ')</div><div class="value">' + esc(inv.pay_amount) + " " + esc(asset) + "</div></div>" +
+        '<div><div class="label">' + esc(t("crypto_address")) + '</div><div class="value">' + esc(inv.pay_address) + "</div></div>" +
+        '<div class="meta-row"><span class="meta">' + esc(t("crypto_reference")) + ": " + esc(inv.reference) + "</span>" +
+        '<button class="link-btn" type="button" data-copy="' + esc(inv.pay_address) + '">' + esc(t("crypto_copy_address")) + "</button></div>" +
+        '<div class="meta">' + esc(t("crypto_expected", { points: num(inv.points) })) + " · " + esc(t("crypto_expires")) + ": " + esc(String(inv.expires_at || "").slice(0, 16).replace("T", " ")) + "</div>" +
+        '<button class="btn ghost" type="button" data-crypto-check="' + esc(inv.reference) + '">' + esc(t("crypto_check")) + "</button>" +
+        "</div>";
+    });
+    html += "</div>";
+    box.innerHTML = html;
+  }
+
+  function createCryptoInvoice(priceCents) {
+    if (state.cryptoBusy) { return; }
+    state.cryptoBusy = true;
+    renderCrypto();
+    api("/api/crypto/invoice", { method: "POST", body: { price_cents: Number(priceCents) } })
+      .then(function (res) {
+        haptic("medium");
+        if (state.crypto) {
+          state.crypto.invoices = [res.invoice].concat((state.crypto.invoices || []).filter(function (item) {
+            return item.reference !== res.invoice.reference;
+          }));
+          if (typeof res.balance === "number") { state.crypto.balance = res.balance; }
+        }
+        if (state.me && typeof res.balance === "number") { state.me.points = res.balance; renderMe(); }
+        toast(t("crypto_invoice_created"), "ok");
+      })
+      .catch(cryptoErrorToast)
+      .then(function () { state.cryptoBusy = false; renderCrypto(); });
+  }
+
+  function checkCryptoInvoice(reference) {
+    api("/api/crypto/check", { method: "POST", body: { reference: reference } })
+      .then(function (res) {
+        var status = res.invoice && res.invoice.status;
+        if (state.crypto) {
+          state.crypto.invoices = (state.crypto.invoices || []).map(function (item) {
+            return item.reference === reference ? res.invoice : item;
+          }).filter(function (item) {
+            return item && ["waiting", "confirming", "underpaid"].indexOf(item.status) !== -1;
+          });
+          if (typeof res.balance === "number") { state.crypto.balance = res.balance; }
+        }
+        if (state.me && typeof res.balance === "number") { state.me.points = res.balance; renderMe(); }
+        renderCrypto();
+        if (status === "credited") { haptic("medium"); toast(t("crypto_credited_toast"), "ok"); }
+        else if (status === "expired") { toast(t("crypto_expired_toast"), "err"); }
+        else if (status === "failed") { toast(t("crypto_failed_toast"), "err"); }
+        else if (status === "underpaid") { toast(t("crypto_underpaid_toast"), "err"); }
+        else { toast(t("crypto_waiting_toast"), "ok"); }
+      })
+      .catch(cryptoErrorToast);
   }
 
   function loadSessions(silent) {
@@ -2104,7 +2296,7 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
   function refreshAll() {
     haptic("light");
     return loadMe().then(function () {
-      var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders(), loadTenantMenu()];
+      var jobs = [loadCrypto(), loadCatalog(), loadSessions(), loadBots(), loadTenantOrders(), loadTenantMenu()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast()); }
       return Promise.all(jobs);
     }).then(function () { if (tg && tg.ready) { tg.ready(); } });
@@ -2267,6 +2459,7 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
         }
       });
     renderMe();
+    renderCrypto();
     if (state.overview) { renderMetrics(); renderOverview(); }
     if (state.catalog) { renderCatalog(); }
     if (state.sessions) { renderSessions(); }
@@ -2513,6 +2706,10 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       }
       var release = event.target.closest("[data-release]");
       if (release) { releaseNumber(release.getAttribute("data-release")); return; }
+      var pack = event.target.closest("[data-crypto-pack]");
+      if (pack) { createCryptoInvoice(pack.getAttribute("data-crypto-pack")); return; }
+      var cryptoCheck = event.target.closest("[data-crypto-check]");
+      if (cryptoCheck) { checkCryptoInvoice(cryptoCheck.getAttribute("data-crypto-check")); return; }
       var copy = event.target.closest("[data-copy]");
       if (copy) {
         var value = copy.getAttribute("data-copy");
@@ -2567,7 +2764,7 @@ button,input,textarea,select{-webkit-tap-highlight-color:transparent}
       var overviewTab = document.querySelector('[data-tab="overview"]');
       if (overviewTab) { overviewTab.hidden = !state.isAdmin; }
 
-      var jobs = [loadCatalog(), loadSessions(), loadBots(), loadTenantOrders()];
+      var jobs = [loadCrypto(), loadCatalog(), loadSessions(), loadBots(), loadTenantOrders()];
       if (state.isAdmin) { jobs.push(loadOverview(), loadSettings(), loadBroadcast(), loadButtons(), loadAdminTenantBots()); }
       return Promise.all(jobs);
     }).then(function () {

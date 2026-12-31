@@ -46,9 +46,92 @@ fn is_expired(value: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn money(price_cents: i64, rate: i64) -> i64 {
-    // Whole dollars times the rate, used only for the package label.
+/// Expected Buy Coin for a package or invoice at the current rate. Matches the
+/// package button label and the credit ceiling in `crypto::points_for_payment`.
+pub fn expected_points(price_cents: i64, rate: i64) -> i64 {
     (price_cents as f64 / 100.0 * rate as f64).floor() as i64
+}
+
+/// Why an invoice could not be created. Shared by the Telegram flow and the
+/// Mini App API so both apply the same package, cooldown and open-invoice rules.
+pub enum InvoiceError {
+    Unavailable,
+    InvalidAmount,
+    Cooldown { seconds: i64 },
+    OpenLimit { count: i64 },
+    Provider,
+    Storage,
+}
+
+/// Create one deposit invoice for a user after checking the enabled setting,
+/// the server-side package list, the per-user cooldown and the open-invoice
+/// cap. The price is never taken from a request body without this whitelist.
+pub async fn create_invoice(
+    app: &crate::app::App,
+    user_id: i64,
+    price_cents: i64,
+) -> Result<CryptoInvoice, InvoiceError> {
+    if !crypto::enabled(&app.settings) {
+        return Err(InvoiceError::Unavailable);
+    }
+    if !packages(app).contains(&price_cents) {
+        return Err(InvoiceError::InvalidAmount);
+    }
+    if let Some(last) = app.db.last_crypto_invoice_at(user_id) {
+        if let Ok(at) = chrono::DateTime::parse_from_rfc3339(&last) {
+            let elapsed = chrono::Utc::now().signed_duration_since(at.with_timezone(&chrono::Utc));
+            let wait = crypto::CREATE_COOLDOWN_SECONDS - elapsed.num_seconds();
+            if wait > 0 {
+                return Err(InvoiceError::Cooldown { seconds: wait });
+            }
+        }
+    }
+    let open_count = app.db.open_crypto_invoices_for_user(user_id);
+    if open_count >= crypto::MAX_OPEN_INVOICES {
+        return Err(InvoiceError::OpenLimit { count: open_count });
+    }
+
+    let reference = new_reference(user_id);
+    let expires = expires_at();
+    if let Err(error) = app.db.create_crypto_invoice(
+        user_id,
+        &reference,
+        price_cents,
+        &app.settings.crypto_pay_currency,
+        &expires,
+    ) {
+        log::error!("Cannot store crypto invoice: {error}");
+        return Err(InvoiceError::Storage);
+    }
+
+    let payment = match crypto::create_payment(
+        &app.settings,
+        &reference,
+        price_cents,
+        "NUM BOT Buy Coin top-up",
+    )
+    .await
+    {
+        Ok(payment) => payment,
+        Err(error) => {
+            log::warn!("Crypto invoice {reference} was not created: {error}");
+            app.db.set_crypto_invoice_status(&reference, "failed");
+            return Err(InvoiceError::Provider);
+        }
+    };
+    if !app.db.attach_crypto_payment(
+        &reference,
+        &payment.payment_id,
+        &payment.pay_address,
+        &payment.pay_amount,
+    ) {
+        log::error!("Cannot attach the provider payment to invoice {reference}");
+        app.db.set_crypto_invoice_status(&reference, "failed");
+        return Err(InvoiceError::Storage);
+    }
+    app.db
+        .crypto_invoice(&reference)
+        .ok_or(InvoiceError::Storage)
 }
 
 pub async fn open(ctx: &Ctx) {
@@ -73,7 +156,7 @@ pub async fn open(ctx: &Ctx) {
 
 fn invoice_card(ctx: &Ctx, lang: Option<&str>, invoice: &CryptoInvoice) -> String {
     let rate = points_per_usd(&ctx.app);
-    let points = money(invoice.price_cents, rate);
+    let points = expected_points(invoice.price_cents, rate);
     fill(
         &t(lang, "crypto_invoice"),
         &[
@@ -99,94 +182,40 @@ fn invoice_card(ctx: &Ctx, lang: Option<&str>, invoice: &CryptoInvoice) -> Strin
 
 async fn create(ctx: &Ctx, lang: Option<&str>, amount: &str) {
     let app = &ctx.app;
-    let Ok(price_cents) = amount.parse::<i64>() else {
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
-            .await;
-        return;
-    };
-    if !packages(app).contains(&price_cents) {
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
-            .await;
-        return;
-    }
-    if let Some(last) = app.db.last_crypto_invoice_at(ctx.user_id) {
-        if let Ok(at) = chrono::DateTime::parse_from_rfc3339(&last) {
-            let elapsed = chrono::Utc::now().signed_duration_since(at.with_timezone(&chrono::Utc));
-            let wait = crypto::CREATE_COOLDOWN_SECONDS - elapsed.num_seconds();
-            if wait > 0 {
-                let text = fill(
-                    &t(lang, "crypto_cooldown"),
-                    &[("seconds", wait.to_string())],
-                );
-                ctx.answer(Some(&text), true).await;
-                return;
-            }
+    let price_cents = amount.parse::<i64>().unwrap_or(0);
+    match create_invoice(app, ctx.user_id, price_cents).await {
+        Ok(invoice) => {
+            ctx.answer(None, false).await;
+            let text = invoice_card(ctx, lang, &invoice);
+            let markup = crypto_invoice_keyboard(lang, &invoice.reference, &invoice.pay_address);
+            ctx.reply_markup(&text, Some(&markup)).await;
         }
-    }
-    let open_count = app.db.open_crypto_invoices_for_user(ctx.user_id);
-    if open_count >= crypto::MAX_OPEN_INVOICES {
-        let text = fill(
-            &t(lang, "crypto_open_limit"),
-            &[("count", open_count.to_string())],
-        );
-        ctx.answer(Some(&text), true).await;
-        return;
-    }
-
-    let reference = new_reference(ctx.user_id);
-    let expires = expires_at();
-    if let Err(error) = app.db.create_crypto_invoice(
-        ctx.user_id,
-        &reference,
-        price_cents,
-        &app.settings.crypto_pay_currency,
-        &expires,
-    ) {
-        log::error!("Cannot store crypto invoice: {error}");
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
-            .await;
-        return;
-    }
-
-    let payment = match crypto::create_payment(
-        &app.settings,
-        &reference,
-        price_cents,
-        "NUM BOT Buy Coin top-up",
-    )
-    .await
-    {
-        Ok(payment) => payment,
-        Err(error) => {
-            log::warn!("Crypto invoice {reference} was not created: {error}");
-            app.db.set_crypto_invoice_status(&reference, "failed");
+        Err(InvoiceError::Cooldown { seconds }) => {
+            let text = fill(
+                &t(lang, "crypto_cooldown"),
+                &[("seconds", seconds.to_string())],
+            );
+            ctx.answer(Some(&text), true).await;
+        }
+        Err(InvoiceError::OpenLimit { count }) => {
+            let text = fill(
+                &t(lang, "crypto_open_limit"),
+                &[("count", count.to_string())],
+            );
+            ctx.answer(Some(&text), true).await;
+        }
+        Err(InvoiceError::Provider) => {
             ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
                 .await;
             let markup = crypto_packages_keyboard(&packages(app), lang, points_per_usd(app));
             ctx.reply_markup(&t(lang, "crypto_create_failed"), Some(&markup))
                 .await;
-            return;
         }
-    };
-    if !app.db.attach_crypto_payment(
-        &reference,
-        &payment.payment_id,
-        &payment.pay_address,
-        &payment.pay_amount,
-    ) {
-        log::error!("Cannot attach the provider payment to invoice {reference}");
-        ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
-            .await;
-        return;
+        Err(_) => {
+            ctx.answer(Some(&t(lang, "crypto_create_failed")), true)
+                .await;
+        }
     }
-    ctx.answer(None, false).await;
-    let Some(invoice) = app.db.crypto_invoice(&reference) else {
-        ctx.reply(&t(lang, "crypto_create_failed")).await;
-        return;
-    };
-    let text = invoice_card(ctx, lang, &invoice);
-    let markup = crypto_invoice_keyboard(lang, &invoice.reference, &invoice.pay_address);
-    ctx.reply_markup(&text, Some(&markup)).await;
 }
 
 async fn check(ctx: &Ctx, lang: Option<&str>, reference: &str) {
