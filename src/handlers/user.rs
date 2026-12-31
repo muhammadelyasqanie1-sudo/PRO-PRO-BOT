@@ -562,7 +562,7 @@ pub async fn on_close(ctx: &Ctx) {
 }
 
 fn assigned_payload(
-    _ctx: &Ctx,
+    ctx: &Ctx,
     lang: &str,
     service: &str,
     assigned: &[PhoneNumber],
@@ -575,15 +575,25 @@ fn assigned_payload(
         .unwrap_or_else(|| "—".to_string());
 
     // Compact status header: one identity line and only useful live details.
-    let text = format!(
-        "{} <b>{}</b> · <b>{}</b>\n📦 <b>{}</b>\n⏳ {}\n📍 <code>+{}</code>",
-        flag,
-        html_escape(service),
-        html_escape(country),
-        assigned.len(),
+    let mut lines = vec![
+        format!(
+            "{} <b>{}</b> · <b>{}</b>",
+            flag,
+            html_escape(service),
+            html_escape(country),
+        ),
+        format!("📦 <b>{}</b>", assigned.len()),
         t(Some(lang), "assigned_waiting"),
-        html_escape(&prefix),
-    );
+        format!("📍 <code>+{}</code>", html_escape(&prefix)),
+    ];
+    let ttl = ctx.app.db.number_ttl_minutes();
+    if ttl > 0 {
+        lines.push(fill(
+            &t(Some(lang), "assigned_expiry"),
+            &[("minutes", ttl.to_string())],
+        ));
+    }
+    let text = lines.join("\n");
 
     // One clean number row per assignment. Copy and release stay available,
     // but the release action is reduced to a compact icon.
