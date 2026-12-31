@@ -77,7 +77,7 @@ async fn show_panel(ctx: &Ctx) {
     let open = db.open_crypto_invoices(200).len();
     let review = db.review_crypto_invoices(50).len();
     let text = format!(
-        "₿ <b>Crypto payments</b>\\n\\n🪙 Rate: <b>{rate}</b> Buy Coin / USD\\n💳 Packages: <b>{}</b>\\n🔌 Provider: <b>{}</b>\\n⏳ Open invoices: <b>{open}</b>\\n🧾 Needs review: <b>{review}</b>\\n\\n<i>Deposits are credited only after provider confirmation.</i>",
+        "₿ <b>Crypto payments</b>\n\n🪙 Rate: <b>{rate}</b> Buy Coin / USD\n💳 Packages: <b>{}</b>\n🔌 Provider: <b>{}</b>\n⏳ Open invoices: <b>{open}</b>\n🧾 Needs review: <b>{review}</b>\n\n<i>Deposits are credited only after provider confirmation.</i>",
         packages_text(&packages),
         if crypto::enabled(&app.settings) {
             "Configured"
