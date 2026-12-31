@@ -2061,6 +2061,18 @@ impl Db {
         );
     }
 
+    /// Prune old OTP payloads and deduplication keys to bound database growth.
+    /// Keep at least one day so delayed provider retries do not create duplicates.
+    pub fn prune_otp_messages(&self, retention_days: i64) -> usize {
+        let days = retention_days.clamp(1, 90);
+        let cutoff = (Utc::now() - Duration::days(days))
+            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        self.exec(
+            "DELETE FROM otp_messages WHERE received_at < ?",
+            params![cutoff],
+        )
+    }
+
     pub fn assigned_users_for_number(&self, number: &str) -> Vec<i64> {
         self.all(
             "SELECT assigned_user_id FROM phone_numbers WHERE number=? AND status='assigned' AND assigned_user_id IS NOT NULL",
@@ -3683,7 +3695,7 @@ impl Db {
 
     /// Schema level this build writes; bumped whenever `open` gains a
     /// migration that changes stored data.
-    pub const SCHEMA_VERSION: i64 = 7;
+    pub const SCHEMA_VERSION: i64 = 8;
 
     pub fn schema_version(&self) -> i64 {
         self.one(
@@ -3698,7 +3710,7 @@ impl Db {
         self.lock()
             .query_row("SELECT 1", [], |r| r.get::<_, i64>(0))
             .map(|_| ())
-            .map_err(|e| e.to_string())
+            .map_err(|_| "Database readiness check failed.".to_string())
     }
 
     /// SQLite's own consistency check, run once at startup after migrations so
