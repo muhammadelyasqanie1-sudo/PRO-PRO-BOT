@@ -85,7 +85,7 @@ async fn render_panel(ctx: &Ctx) -> (String, Value) {
         state,
         t(lang, "admin_select"),
     );
-    (text, admin_panel_keyboard(maintenance, ctx.is_owner()))
+    (text, admin_panel_keyboard(maintenance, ctx.is_owner(), lang))
 }
 
 /// Screens that only read state; logging them would drown the audit trail.
