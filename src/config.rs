@@ -89,18 +89,18 @@ impl Settings {
             },
             mini_app_url: env_nonempty("MINI_APP_URL"),
             augestel_api_base: {
-                let v = env_nonempty("AUGESTEL_API_BASE");
+                let v = { let current = env_nonempty("IVASMS_BASE_URL"); if current.is_empty() { env_nonempty("AUGESTEL_API_BASE") } else { current } };
                 if v.is_empty() {
-                    "https://augestel.com/api/v1/iprn".into()
+                    "https://www.ivasms.com/api/v1".into()
                 } else {
                     v
                 }
             },
-            augestel_api_key: env_nonempty("AUGESTEL_API_KEY"),
+            augestel_api_key: { let current = env_nonempty("IVASMS_API_KEY"); if current.is_empty() { env_nonempty("AUGESTEL_API_KEY") } else { current } },
             augestel_messages_path: {
-                let v = env_nonempty("AUGESTEL_MESSAGES_PATH");
+                let v = { let current = env_nonempty("IVASMS_NUMBERS_PATH"); if current.is_empty() { env_nonempty("AUGESTEL_MESSAGES_PATH") } else { current } };
                 if v.is_empty() {
-                    "/messages".into()
+                    "/numbers".into()
                 } else {
                     v
                 }
