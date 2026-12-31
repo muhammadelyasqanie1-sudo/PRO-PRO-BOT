@@ -152,8 +152,8 @@ pub fn create(dir: &Path, db: &Db, key_hex: &str) -> Result<PathBuf, String> {
 /// Decrypt and authenticate a backup into a new file. Existing destinations
 /// are never overwritten; callers should verify the restored DB before use.
 pub fn restore(encrypted_path: &Path, destination: &Path, key_hex: &str) -> Result<(), String> {
-    let envelope = fs::read(encrypted_path)
-        .map_err(|e| format!("cannot read encrypted backup: {e}"))?;
+    let envelope =
+        fs::read(encrypted_path).map_err(|e| format!("cannot read encrypted backup: {e}"))?;
     let plaintext = decrypt_bytes(key_hex, &envelope)?;
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("cannot create restore directory: {e}"))?;
