@@ -38,6 +38,21 @@ fn mini_app_ships_the_user_flows_and_admin_broadcast_controls() {
 }
 
 #[test]
+fn mini_app_ships_the_crypto_topup_flow() {
+    for route in ["/api/crypto", "/api/crypto/invoice", "/api/crypto/check"] {
+        assert!(HTML.contains(route), "Mini App must call {route}");
+    }
+    for hook in [
+        "id=\"cryptoPanel\"",
+        "data-crypto-pack",
+        "data-crypto-check",
+        "walletBalance",
+    ] {
+        assert!(HTML.contains(hook), "Mini App is missing {hook}");
+    }
+}
+
+#[test]
 fn mini_app_ships_the_button_and_menu_editor() {
     for hook in [
         "/api/admin/buttons",

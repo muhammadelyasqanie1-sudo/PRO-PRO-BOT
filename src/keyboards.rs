@@ -119,10 +119,10 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
             "menu_numbers",
             lang,
             &t(lang, "menu_numbers"),
-            Some("success"),
+            Some("danger"),
         )],
         vec![
-            custom_button("menu_app", lang, &t(lang, "menu_app"), Some("success")),
+            custom_button("menu_app", lang, &t(lang, "menu_app"), Some("primary")),
             custom_button(
                 "menu_sessions",
                 lang,
@@ -132,23 +132,23 @@ pub fn menu_keyboard(lang: Option<&str>, admin: bool) -> Value {
         ],
         vec![
             custom_button(
-                "menu_profile",
-                lang,
-                &t(lang, "menu_profile"),
-                Some("primary"),
-            ),
-            custom_button(
                 "menu_language",
                 lang,
                 &t(lang, "menu_language"),
-                Some("primary"),
+                Some("success"),
             ),
-        ],
-        vec![
             custom_button(
                 "menu_support",
                 lang,
                 &t(lang, "menu_support"),
+                Some("success"),
+            ),
+        ],
+        vec![
+            custom_button(
+                "menu_profile",
+                lang,
+                &t(lang, "menu_profile"),
                 Some("primary"),
             ),
             custom_button("menu_about", lang, &t(lang, "menu_about"), Some("primary")),
@@ -513,7 +513,8 @@ impl<'a> InlineSpec<'a> {
     }
 }
 
-/// Two-column service/country grid with pagination and a red Close row.
+/// Two-column service/country grid with pagination, a Refresh button and a
+/// blue Back button, styled like the Nexus number bot.
 pub fn number_choice_keyboard(
     items: &[String],
     prefix: &str,
@@ -522,6 +523,7 @@ pub fn number_choice_keyboard(
     lang: Option<&str>,
     counts: Option<&HashMap<String, i64>>,
 ) -> Value {
+    let _ = counts;
     let start = page * page_size;
     let shown: Vec<&String> = items.iter().skip(start).take(page_size).collect();
     let mut rows: Vec<Vec<Value>> = Vec::new();
@@ -533,7 +535,7 @@ pub fn number_choice_keyboard(
                 break;
             }
             let item = shown[index + offset];
-            let style;
+            let style: Option<&str>;
             let label = if prefix == "service" {
                 let lower = item.to_lowercase();
                 let icon = [
@@ -551,27 +553,27 @@ pub fn number_choice_keyboard(
                 .find(|(name, _)| lower.contains(name))
                 .map(|(_, emoji)| *emoji)
                 .unwrap_or("📱");
-                style = if lower.contains("whatsapp") {
-                    "success"
+                style = if lower.contains("facebook") || lower.contains("telegram") {
+                    Some("danger")
                 } else {
-                    "primary"
+                    Some("primary")
                 };
-                let truncated: String = item.chars().take(24).collect();
-                format!("{icon} {}", truncated.to_uppercase())
+                let name: String = item.trim().chars().take(24).collect();
+                let mut chars = name.chars();
+                let name = match chars.next() {
+                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                    None => String::new(),
+                };
+                format!("{icon} {name}")
             } else {
-                style = "success";
-                let stock = counts
-                    .and_then(|c| c.get(item))
-                    .filter(|n| **n > 0)
-                    .map(|n| format!(" · x{n}"))
-                    .unwrap_or_default();
-                let truncated: String = item.chars().take(22).collect();
-                format!("{} {}{}", crate::ui::country_flag(item), truncated, stock)
+                style = None;
+                let name: String = item.trim().chars().take(22).collect();
+                format!("{} {}", crate::ui::country_flag(item), name)
             };
             let label: String = label.chars().take(60).collect();
             row.push(ib(
                 &label,
-                Some(style),
+                style,
                 &[(
                     "callback_data",
                     json!(format!("number:{prefix}:{}", start + index + offset)),
@@ -652,7 +654,26 @@ pub fn number_choice_keyboard(
             rows.push(navigation);
         }
     }
-    rows.push(vec![close_button(lang, None)]);
+    let back_data = if prefix == "country" {
+        "number:back:services"
+    } else {
+        "bm:open:main"
+    };
+    rows.push(vec![
+        ib(
+            &t(lang, "refresh_btn"),
+            Some("primary"),
+            &[(
+                "callback_data",
+                json!(format!("number:{prefix}_page:{page}")),
+            )],
+        ),
+        ib(
+            &t(lang, "back_btn"),
+            Some("primary"),
+            &[("callback_data", json!(back_data))],
+        ),
+    ]);
     inline(rows)
 }
 

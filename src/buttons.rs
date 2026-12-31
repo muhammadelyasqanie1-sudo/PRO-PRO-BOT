@@ -128,11 +128,13 @@ fn menu(id: &str, en: &str, dr: &str, kind: &str, buttons: Vec<Button>) -> Menu 
 
 fn main_buttons(admin: bool) -> Vec<Button> {
     let mut buttons = Vec::new();
+    // Red primary action first, then blue utility row, green language/help
+    // row and the remaining blue shortcuts (Nexus-style layout).
     buttons.push(b(
         "menu_numbers",
-        "📲 Get Number",
-        "📲 دریافت شماره",
-        "success",
+        "⚡ GET NUMBER",
+        "⚡ دریافت شماره",
+        "danger",
         "text",
         "menu_numbers",
     ));
@@ -141,7 +143,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
             "menu_app",
             "📱 Mini App",
             "📱 مینی‌اپ",
-            "success",
+            "primary",
             "text",
             "menu_app",
         ),
@@ -156,30 +158,30 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     ));
     buttons.extend(pair(
         b(
+            "menu_language",
+            "🌐 LANGUAGE",
+            "🌐 زبان",
+            "success",
+            "text",
+            "menu_language",
+        ),
+        b(
+            "menu_support",
+            "❓ HELP",
+            "❓ راهنما",
+            "success",
+            "text",
+            "menu_support",
+        ),
+    ));
+    buttons.extend(pair(
+        b(
             "menu_profile",
             "👤 Profile",
             "👤 پروفایل",
             "primary",
             "text",
             "menu_profile",
-        ),
-        b(
-            "menu_language",
-            "🌐 Language",
-            "🌐 زبان",
-            "primary",
-            "text",
-            "menu_language",
-        ),
-    ));
-    buttons.extend(pair(
-        b(
-            "menu_support",
-            "❓ Help",
-            "❓ راهنما",
-            "primary",
-            "text",
-            "menu_support",
         ),
         b(
             "menu_about",
@@ -1169,9 +1171,9 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "copy_number",
-                    "📋 {number}",
-                    "📋 {number}",
-                    "success",
+                    "{flag} 📋 {number}",
+                    "{flag} 📋 {number}",
+                    "primary",
                     "copy",
                     "{number}",
                 )],
@@ -1197,9 +1199,9 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "num_change",
-                    "🔄 Change number",
-                    "🔄 تغییر شماره",
-                    "success",
+                    "♻ Change",
+                    "♻ تغییر شماره",
+                    "primary",
                     "callback",
                     "number:get:0",
                 )],
@@ -1597,6 +1599,56 @@ pub fn init(db: &Db) {
             db.set_setting(SETTING_KEY, &text);
         }
         db.set_setting("button_layout_emoji_v3", "1");
+    }
+    // One-time upgrade to the Nexus-style main menu: red Get Number button on
+    // top, blue utility row, green Language/Help row and blue shortcuts.
+    let redesign = db.get_setting("button_layout_redesign_v4", "") != "1";
+    if redesign {
+        if let Some(main_def) = defaults.menus.iter().find(|m| m.id == "main") {
+            if let Some(menu) = layout.menus.iter_mut().find(|m| m.id == "main") {
+                let old = menu.buttons.clone();
+                let mut next = Vec::new();
+                for mut fresh in main_def.buttons.clone() {
+                    if let Some(prev) = old.iter().find(|b| b.key == fresh.key) {
+                        fresh.enabled = prev.enabled;
+                        fresh.admin_only = prev.admin_only;
+                        fresh.owner_only = prev.owner_only;
+                        fresh.emoji = prev.emoji.clone();
+                        fresh.emoji_id = prev.emoji_id.clone();
+                    }
+                    next.push(fresh);
+                }
+                let custom: Vec<Button> = old
+                    .into_iter()
+                    .filter(|b| b.custom && !next.iter().any(|fresh| fresh.key == b.key))
+                    .collect();
+                next.extend(custom);
+                menu.buttons = next;
+            }
+        }
+        for menu in layout.menus.iter_mut().filter(|m| m.builtin) {
+            for button in menu.buttons.iter_mut().filter(|b| !b.custom) {
+                match (menu.id.as_str(), button.key.as_str()) {
+                    ("copy_number", "copy_number") => {
+                        button.en = "{flag} 📋 {number}".into();
+                        button.dr = "{flag} 📋 {number}".into();
+                        button.fa = "{flag} 📋 {number}".into();
+                        button.style = "primary".into();
+                    }
+                    ("number_change", "num_change") => {
+                        button.en = "♻ Change".into();
+                        button.fa = "♻ تغییر شماره".into();
+                        button.style = "primary".into();
+                    }
+                    _ => {}
+                }
+            }
+        }
+        sync_builtin_labels(&mut layout);
+        if let Ok(text) = serde_json::to_string(&layout) {
+            db.set_setting(SETTING_KEY, &text);
+        }
+        db.set_setting("button_layout_redesign_v4", "1");
     }
     *LAYOUT.write().unwrap_or_else(|e| e.into_inner()) = layout;
 }

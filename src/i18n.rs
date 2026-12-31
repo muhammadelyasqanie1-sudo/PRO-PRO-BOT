@@ -49,9 +49,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "welcome",
-        "🔐 <b>WELCOME, {name}</b>\n<i>Numbers &amp; OTP, delivered simply.</i>\n\n🪙 <b>{points}</b> Buy Coin  ·  👥 <b>{referrals}</b> referrals\n\nChoose an option below.",
-        "🔐 <b>خوش آمدید، {name}</b>\n<i>شماره و کد تأیید، ساده و سریع</i>\n\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\n\nیکی از گزینه‌های زیر را انتخاب کنید.",
-        "🔐 <b>خوش آمدید، {name}</b>\n<i>شماره و کد تأیید، ساده و سریع</i>\n\n🪙 <b>{points}</b> بای‌کوین  ·  👥 <b>{referrals}</b> دعوت\n\nیک گزینه از منوی زیر انتخاب کنید.",
+        "⚡  <b>PRO PRO BOT</b>\n💳  Numbers &amp; OTP — delivered in seconds\n<blockquote>🚀  Note: Pick a service and a country. The code arrives here automatically.</blockquote>\n<blockquote>🪙  Receive more OTPs to earn more.</blockquote>\n🪙  Balance: <b>{points}</b>   ·   👥  Invites: <b>{referrals}</b>\n•  <i>Choose an option below to begin:</i>",
+        "⚡  <b>PRO PRO BOT</b>\n💳  شماره و کد تأیید — تحویل در چند ثانیه\n<blockquote>🚀  توجه: سرویس و کشور را انتخاب کنید. کد خودکار همین‌جا می‌آید.</blockquote>\n<blockquote>🪙  هرچه بیشتر کد بگیرید، بیشتر کسب می‌کنید.</blockquote>\n🪙  موجودی: <b>{points}</b>   ·   👥  دعوت‌ها: <b>{referrals}</b>\n•  <i>برای شروع یک گزینه از منوی زیر را انتخاب کنید:</i>",
+        "⚡  <b>PRO PRO BOT</b>\n💳  شماره و کد تأیید — تحویل در چند ثانیه\n<blockquote>🚀  توجه: سرویس و کشور را انتخاب کنید. کد به‌صورت خودکار همین‌جا می‌آید.</blockquote>\n<blockquote>🪙  هرچه کد بیشتری بگیرید، بیشتر کسب می‌کنید.</blockquote>\n🪙  موجودی: <b>{points}</b>   ·   👥  دعوت‌ها: <b>{referrals}</b>\n•  <i>یک گزینه از منوی زیر انتخاب کنید:</i>",
     ),
     ("menu_profile", "👤 Profile", "👤 پروفایل", "👤 پروفایل"),
     (
@@ -65,9 +65,9 @@ const STRINGS: &[Entry] = &[
     ("menu_language", "🌐 Language", "🌐 زبان", "🌐 زبان"),
     (
         "menu_numbers",
-        "📲 Get Number",
-        "📲 دریافت شماره",
-        "📲 دریافت شماره",
+        "⚡ GET NUMBER",
+        "⚡ دریافت شماره",
+        "⚡ دریافت شماره",
     ),
     ("menu_app", "📱 Mini App", "📱 مینی‌اپ", "📱 مینی‌اپ"),
     (
@@ -412,16 +412,23 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "choose_number_service",
-        "🔐 <b>Choose a service</b>",
-        "🔐 <b>سرویس را انتخاب کنید</b>",
-        "🔐 <b>سرویس را انتخاب کنید</b>",
+        "⚡  <b>Select Service:</b>",
+        "⚡  <b>یک سرویس انتخاب کنید:</b>",
+        "⚡  <b>یک سرویس انتخاب کنید:</b>",
     ),
     (
         "choose_number_country",
-        "🌍 <b>Choose a country for {service}</b>",
-        "🌍 <b>کشور موردنظر برای {service} را انتخاب کنید</b>",
-        "🌍 <b>کشور موردنظر برای {service} را انتخاب کنید</b>",
+        "🌍  <b>Select Country:</b>",
+        "🌍  <b>یک کشور انتخاب کنید:</b>",
+        "🌍  <b>یک کشور انتخاب کنید:</b>",
     ),
+    (
+        "refresh_btn",
+        "🔄 Refresh",
+        "🔄 تازه‌سازی",
+        "🔄 تازه‌سازی",
+    ),
+    ("back_btn", "❌ Back", "❌ بازگشت", "❌ بازگشت"),
     (
         "confirm_get_number",
         "🌐 Country: <b>{country}</b>\nPress the button below to get up to two numbers.",
@@ -478,9 +485,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "assigned_waiting",
-        "⏳ Waiting for OTP…",
-        "⏳ در انتظار کد تأیید…",
-        "⏳ در انتظار کد تأیید…",
+        "⏳  Waiting OTP...... ➕",
+        "⏳  در انتظار کد...... ➕",
+        "⏳  در انتظار کد...... ➕",
+    ),
+    (
+        "assigned_card",
+        "{flag}  <b>{country}</b>  ·  <b>{service}</b>\n🪙  OTP RATE : $0.00\n{waiting}\n🍇  PREFIX : <code>{prefix}</code>",
+        "{flag}  <b>{country}</b>  ·  <b>{service}</b>\n🪙  نرخ کد : \u{200E}$0.00\u{200E}\n{waiting}\n🍇  پیش‌شماره : <code>{prefix}</code>",
+        "{flag}  <b>{country}</b>  ·  <b>{service}</b>\n🪙  نرخ کد : \u{200E}$0.00\u{200E}\n{waiting}\n🍇  پیش‌شماره : <code>{prefix}</code>",
     ),
     (
         "assigned_footer",
@@ -490,9 +503,33 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "assigned_change",
-        "🔄 Get new numbers",
-        "🔄 دریافت شماره‌های جدید",
-        "🔄 دریافت شماره‌های جدید",
+        "♻  CHANGE",
+        "♻  تغییر شماره",
+        "♻  تغییر شماره",
+    ),
+    (
+        "assigned_country",
+        "{flag}  COUNTRY",
+        "{flag}  کشور",
+        "{flag}  کشور",
+    ),
+    (
+        "assigned_services_btn",
+        "📱  SERVICES",
+        "📱  سرویس‌ها",
+        "📱  سرویس‌ها",
+    ),
+    (
+        "assigned_my_numbers",
+        "📋  MY NUMBERS",
+        "📋  شماره‌های من",
+        "📋  شماره‌های من",
+    ),
+    (
+        "assigned_release_short",
+        "RELEASE",
+        "آزادسازی",
+        "آزادسازی",
     ),
     (
         "assigned_expiry",

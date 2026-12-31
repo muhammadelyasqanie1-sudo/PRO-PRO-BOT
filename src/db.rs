@@ -3427,6 +3427,19 @@ impl Db {
         .unwrap_or(0)
     }
 
+    /// The caller's own unsettled invoices, newest first, so the Mini App can
+    /// show a deposit address again after it was closed.
+    pub fn client_crypto_invoices(&self, user_id: i64, limit: i64) -> Vec<CryptoInvoice> {
+        self.all(
+            &format!(
+                "SELECT {} FROM crypto_invoices WHERE user_id=? AND status IN ('waiting','confirming','underpaid') ORDER BY id DESC LIMIT ?",
+                Db::CRYPTO_COLUMNS
+            ),
+            params![user_id, limit.clamp(1, 20)],
+            crypto_invoice_from_row,
+        )
+    }
+
     pub fn last_crypto_invoice_at(&self, user_id: i64) -> Option<String> {
         self.one(
             "SELECT created_at FROM crypto_invoices WHERE user_id=? ORDER BY id DESC LIMIT 1",

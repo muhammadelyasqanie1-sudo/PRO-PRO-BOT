@@ -14,7 +14,9 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::app::SharedApp;
-use crate::db::{digits, User};
+use crate::crypto;
+use crate::db::{digits, CryptoInvoice, User};
+use crate::handlers::crypto_pay::{self, InvoiceError};
 use crate::i18n::DEFAULT_OTP_TEMPLATE;
 use crate::ui::html_escape;
 
@@ -161,8 +163,8 @@ fn session_json(row: &User) -> Value {
     crate::db::Db::user_json(row)
 }
 
-pub async fn run(app: SharedApp) -> Result<(), String> {
-    let router = Router::new()
+fn build_router(app: SharedApp) -> Router {
+    Router::new()
         .route("/", get(index))
         .route("/health", get(health))
         .route("/ready", get(ready))
@@ -172,6 +174,9 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         .route("/api/lang", post(set_language))
         .route("/api/catalog", get(catalog))
         .route("/api/sessions", get(sessions))
+        .route("/api/crypto", get(crypto_overview))
+        .route("/api/crypto/invoice", post(crypto_create_invoice))
+        .route("/api/crypto/check", post(crypto_check_invoice))
         .route("/api/bots", get(tenant_bots))
         .route("/api/bots/menu", get(tenant_menu).post(save_tenant_menu))
         .route("/api/bots/orders", get(tenant_orders))
@@ -204,7 +209,11 @@ pub async fn run(app: SharedApp) -> Result<(), String> {
         // request, so the cap is 256 KB rather than the 64 KB used elsewhere.
         .layer(axum::extract::DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn(crate::observability::track_request))
-        .with_state(app.clone());
+        .with_state(app)
+}
+
+pub async fn run(app: SharedApp) -> Result<(), String> {
+    let router = build_router(app.clone());
 
     let address = format!("{}:{}", app.settings.web_host, app.settings.port);
     let listener = tokio::net::TcpListener::bind(&address)
@@ -357,6 +366,230 @@ async fn sessions(State(app): State<SharedApp>, headers: HeaderMap) -> impl Into
 
 fn body_json(body: &Bytes) -> Option<Value> {
     serde_json::from_slice::<Value>(body).ok()
+}
+
+fn crypto_invoice_json(app: &SharedApp, invoice: &CryptoInvoice) -> Value {
+    let rate = crypto_pay::points_per_usd(app);
+    json!({
+        "reference": invoice.reference,
+        "status": invoice.status,
+        "price_cents": invoice.price_cents,
+        "price_usd": crypto::price_usd(invoice.price_cents),
+        "points": crypto_pay::expected_points(invoice.price_cents, rate),
+        "credited_points": invoice.credited_points,
+        "pay_amount": invoice.pay_amount,
+        "pay_currency": invoice.pay_currency,
+        "pay_address": invoice.pay_address,
+        "created_at": invoice.created_at,
+        "expires_at": invoice.expires_at,
+    })
+}
+
+fn user_balance(app: &SharedApp, user_id: i64) -> i64 {
+    app.db.get_user(user_id).map(|u| u.points).unwrap_or(0)
+}
+
+/// Public crypto top-up settings for the signed-in user: packages, the current
+/// rate and the user's own unpaid invoices.
+async fn crypto_overview(State(app): State<SharedApp>, headers: HeaderMap) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(session) => session,
+        Err(error) => return error,
+    };
+    let rate = crypto_pay::points_per_usd(&app);
+    let packages: Vec<Value> = crypto_pay::packages(&app)
+        .iter()
+        .map(|cents| {
+            json!({
+                "price_cents": cents,
+                "usd": crypto::price_usd(*cents),
+                "points": crypto_pay::expected_points(*cents, rate),
+            })
+        })
+        .collect();
+    let invoices: Vec<Value> = app
+        .db
+        .client_crypto_invoices(session.row.id, 5)
+        .iter()
+        .map(|invoice| crypto_invoice_json(&app, invoice))
+        .collect();
+    json_response(
+        StatusCode::OK,
+        json!({
+            "ok": true,
+            "enabled": crypto::enabled(&app.settings),
+            "pay_currency": app.settings.crypto_pay_currency.trim().to_lowercase(),
+            "points_per_usd": rate,
+            "packages": packages,
+            "invoices": invoices,
+            "balance": user_balance(&app, session.row.id),
+        }),
+    )
+}
+
+/// Create a crypto deposit invoice for the signed-in user. The amount must be
+/// one of the server-side packages; all limits match the Telegram bot flow.
+async fn crypto_create_invoice(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(session) => session,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "code": "bad_request", "error": "Invalid request body."}),
+        );
+    };
+    let Some(price_cents) = payload.get("price_cents").and_then(Value::as_i64) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "code": "invalid_amount", "error": "Unsupported deposit amount."}),
+        );
+    };
+    match crypto_pay::create_invoice(&app, session.row.id, price_cents).await {
+        Ok(invoice) => json_response(
+            StatusCode::OK,
+            json!({
+                "ok": true,
+                "invoice": crypto_invoice_json(&app, &invoice),
+                "balance": user_balance(&app, session.row.id),
+            }),
+        ),
+        Err(InvoiceError::Unavailable) => json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "code": "unavailable", "error": "Crypto top-up is not available."}),
+        ),
+        Err(InvoiceError::InvalidAmount) => json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "code": "invalid_amount", "error": "Unsupported deposit amount."}),
+        ),
+        Err(InvoiceError::Cooldown { seconds }) => json_response(
+            StatusCode::TOO_MANY_REQUESTS,
+            json!({
+                "ok": false,
+                "code": "cooldown",
+                "seconds": seconds,
+                "error": "Please wait before creating another invoice.",
+            }),
+        ),
+        Err(InvoiceError::OpenLimit { count }) => json_response(
+            StatusCode::TOO_MANY_REQUESTS,
+            json!({
+                "ok": false,
+                "code": "open_limit",
+                "count": count,
+                "error": "You already have open invoices.",
+            }),
+        ),
+        Err(InvoiceError::Provider) => json_response(
+            StatusCode::BAD_GATEWAY,
+            json!({"ok": false, "code": "provider", "error": "The payment provider did not create the invoice."}),
+        ),
+        Err(InvoiceError::Storage) => {
+            log::error!(
+                "Could not create a crypto invoice for user {}",
+                session.row.id
+            );
+            json_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"ok": false, "code": "failed", "error": "Could not create the invoice."}),
+            )
+        }
+    }
+}
+
+/// Ask the provider about one of the user's own invoices and settle it when it
+/// is paid. A missing invoice and another user's invoice get the same answer.
+async fn crypto_check_invoice(
+    State(app): State<SharedApp>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let session = match telegram_user(&app, &headers).await {
+        Ok(session) => session,
+        Err(error) => return error,
+    };
+    let Some(payload) = body_json(&body) else {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "code": "bad_request", "error": "Invalid request body."}),
+        );
+    };
+    let reference = payload
+        .get("reference")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if reference.is_empty() || reference.len() > 64 {
+        return json_response(
+            StatusCode::BAD_REQUEST,
+            json!({"ok": false, "code": "bad_request", "error": "Invalid invoice reference."}),
+        );
+    }
+    let not_found = || {
+        json_response(
+            StatusCode::NOT_FOUND,
+            json!({"ok": false, "code": "expired", "error": "This invoice is expired or unknown."}),
+        )
+    };
+    let Some(invoice) = app.db.crypto_invoice(reference) else {
+        return not_found();
+    };
+    if invoice.user_id != session.row.id {
+        return not_found();
+    }
+    if !crypto::enabled(&app.settings) {
+        return json_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({"ok": false, "code": "unavailable", "error": "Crypto top-up is not available."}),
+        );
+    }
+    let settled = matches!(
+        invoice.status.as_str(),
+        "credited" | "failed" | "expired" | "held"
+    );
+    if !settled {
+        let now = chrono::Utc::now();
+        let expired = chrono::DateTime::parse_from_rfc3339(&invoice.expires_at)
+            .map(|at| at.with_timezone(&chrono::Utc) < now)
+            .unwrap_or(false);
+        if expired || invoice.status == "expired" {
+            app.db
+                .set_crypto_invoice_status(&invoice.reference, "expired");
+        } else if !invoice.provider_payment_id.is_empty() {
+            match crypto::fetch_payment_status(&app.settings, &invoice.provider_payment_id).await {
+                Ok(status) => {
+                    crypto_pay::settle_invoice(&app, &invoice, &status).await;
+                }
+                Err(error) => {
+                    log::warn!("Mini App crypto check failed for {reference}: {error}");
+                    return json_response(
+                        StatusCode::BAD_GATEWAY,
+                        json!({
+                            "ok": false,
+                            "code": "provider",
+                            "error": "Could not check the payment status right now.",
+                        }),
+                    );
+                }
+            }
+        }
+    }
+    let Some(invoice) = app.db.crypto_invoice(reference) else {
+        return not_found();
+    };
+    json_response(
+        StatusCode::OK,
+        json!({
+            "ok": true,
+            "invoice": crypto_invoice_json(&app, &invoice),
+            "balance": user_balance(&app, session.row.id),
+        }),
+    )
 }
 
 /// List only the caller's customer-owned bots. Bot tokens are never serialized.
@@ -2163,4 +2396,300 @@ async fn ksi_webhook(
         StatusCode::OK,
         json!({"ok": true, "event": event, "relayed": !assigned.is_empty()}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+    use axum::response::Response;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    fn test_settings(db_path: std::path::PathBuf) -> crate::config::Settings {
+        crate::config::Settings {
+            bot_token: "123456:TEST".into(),
+            telegram_api_base: "http://127.0.0.1:1".into(),
+            owner_id: 1,
+            db_path,
+            log_level: "WARN".into(),
+            broadcast_rate: 20.0,
+            join_cache_seconds: 120,
+            port: 0,
+            web_host: "127.0.0.1".into(),
+            mini_app_url: String::new(),
+            augestel_api_base: "http://127.0.0.1:1".into(),
+            augestel_api_key: String::new(),
+            augestel_messages_path: "/messages".into(),
+            otp_channel_id: String::new(),
+            ksi_webhook_secret: String::new(),
+            bot_token_encryption_key: String::new(),
+            crypto_api_base: crate::crypto::DEFAULT_API_BASE.into(),
+            crypto_api_key: String::new(),
+            crypto_pay_currency: "usdttrc20".into(),
+        }
+    }
+
+    fn test_app() -> (tempfile::TempDir, SharedApp) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("miniapp-test.db");
+        let db = Arc::new(crate::db::Db::open(&path).expect("open db"));
+        let tg = crate::api::Tg::test_bot("123456:TEST");
+        let app: SharedApp = Arc::new(crate::app::App::new(test_settings(path), db, tg));
+        (dir, app)
+    }
+
+    fn signed_init_data(user_id: i64) -> String {
+        let auth_date = now_seconds();
+        let user = format!(r#"{{"id":{user_id},"first_name":"Test"}}"#);
+        let values = [("auth_date", auth_date.to_string()), ("user", user)];
+        let check_string = values
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut secret = HmacSha256::new_from_slice(b"WebAppData").expect("hmac");
+        secret.update(b"123456:TEST");
+        let secret_key = secret.finalize().into_bytes();
+        let mut mac = HmacSha256::new_from_slice(&secret_key).expect("hmac");
+        mac.update(check_string.as_bytes());
+        let hash = hex::encode(mac.finalize().into_bytes());
+        url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("auth_date", &auth_date.to_string())
+            .append_pair("user", &values[1].1)
+            .append_pair("hash", &hash)
+            .finish()
+    }
+
+    fn test_app_with_provider(base: &str) -> (tempfile::TempDir, SharedApp) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("miniapp-crypto.db");
+        let mut settings = test_settings(path.clone());
+        settings.crypto_api_base = base.to_string();
+        settings.crypto_api_key = "test-key".into();
+        let db = Arc::new(crate::db::Db::open(&path).expect("open db"));
+        let tg = crate::api::Tg::test_bot("123456:TEST");
+        let app: SharedApp = Arc::new(crate::app::App::new(settings, db, tg));
+        (dir, app)
+    }
+
+    async fn fake_provider_create() -> Json<Value> {
+        Json(json!({
+            "payment_id": "50771234",
+            "pay_address": "TXyzTestAddress",
+            "pay_amount": "10.0",
+            "pay_currency": "usdttrc20",
+        }))
+    }
+
+    async fn fake_provider_status() -> Json<Value> {
+        Json(json!({
+            "payment_status": "finished",
+            "actually_paid": 10.0,
+            "pay_amount": 10.0,
+            "pay_currency": "usdttrc20",
+        }))
+    }
+
+    async fn fake_provider() -> (String, tokio::task::JoinHandle<()>) {
+        let router = Router::new()
+            .route("/v1/payment", post(fake_provider_create))
+            .route("/v1/payment/{id}", get(fake_provider_status));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind fake provider");
+        let addr = listener.local_addr().expect("local addr");
+        let handle = tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        (format!("http://{addr}/v1"), handle)
+    }
+
+    fn get_auth(uri: &str, user_id: i64) -> HttpRequest<Body> {
+        HttpRequest::builder()
+            .uri(uri)
+            .header("X-Telegram-Init-Data", signed_init_data(user_id))
+            .body(Body::empty())
+            .expect("request")
+    }
+
+    fn post_auth(uri: &str, user_id: i64, body: Value) -> HttpRequest<Body> {
+        HttpRequest::builder()
+            .method("POST")
+            .uri(uri)
+            .header("content-type", "application/json")
+            .header("X-Telegram-Init-Data", signed_init_data(user_id))
+            .body(Body::from(body.to_string()))
+            .expect("request")
+    }
+
+    async fn response_json(response: Response) -> Value {
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        serde_json::from_slice(&bytes).expect("json body")
+    }
+
+    #[tokio::test]
+    async fn crypto_topup_api_requires_login_and_is_off_without_a_key() {
+        let (_dir, app) = test_app();
+        app.db.touch_user(42, "Test", "test", None);
+        let router = build_router(app);
+
+        let response = router
+            .clone()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/api/crypto")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+        let response = router
+            .clone()
+            .oneshot(get_auth("/api/crypto", 42))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response_json(response).await;
+        assert_eq!(body["enabled"], json!(false));
+
+        let response = router
+            .oneshot(post_auth(
+                "/api/crypto/invoice",
+                42,
+                json!({"price_cents": 500}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(response_json(response).await["code"], json!("unavailable"));
+    }
+
+    #[tokio::test]
+    async fn crypto_topup_creates_an_invoice_and_credits_it_once() {
+        let (base, provider) = fake_provider().await;
+        let (_dir, app) = test_app_with_provider(&base);
+        app.db.touch_user(42, "Test", "test", None);
+        app.db.touch_user(43, "Other", "other", None);
+        let router = build_router(app.clone());
+
+        // The overview lists packages from the server list and the current rate.
+        let response = router
+            .clone()
+            .oneshot(get_auth("/api/crypto", 42))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response_json(response).await;
+        assert_eq!(body["enabled"], json!(true));
+        assert_eq!(body["points_per_usd"], json!(100));
+        assert_eq!(body["packages"][0]["price_cents"], json!(500));
+        assert!(body["invoices"].as_array().expect("invoices").is_empty());
+
+        // An amount outside the package list is rejected before any provider call.
+        let response = router
+            .clone()
+            .oneshot(post_auth(
+                "/api/crypto/invoice",
+                42,
+                json!({"price_cents": 123}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(
+            response_json(response).await["code"],
+            json!("invalid_amount")
+        );
+
+        // A whitelisted package creates an invoice with a deposit address.
+        let response = router
+            .clone()
+            .oneshot(post_auth(
+                "/api/crypto/invoice",
+                42,
+                json!({"price_cents": 500}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response_json(response).await;
+        assert_eq!(body["invoice"]["pay_address"], json!("TXyzTestAddress"));
+        assert_eq!(body["invoice"]["points"], json!(500));
+        assert_eq!(body["invoice"]["status"], json!("waiting"));
+        let reference = body["invoice"]["reference"]
+            .as_str()
+            .expect("reference")
+            .to_string();
+
+        // The overview shows the caller's unpaid invoice.
+        let response = router
+            .clone()
+            .oneshot(get_auth("/api/crypto", 42))
+            .await
+            .expect("response");
+        let body = response_json(response).await;
+        assert_eq!(body["invoices"][0]["reference"], json!(reference));
+
+        // The cooldown blocks a second invoice right away.
+        let response = router
+            .clone()
+            .oneshot(post_auth(
+                "/api/crypto/invoice",
+                42,
+                json!({"price_cents": 500}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(response_json(response).await["code"], json!("cooldown"));
+
+        // Another user cannot check this invoice.
+        let response = router
+            .clone()
+            .oneshot(post_auth(
+                "/api/crypto/check",
+                43,
+                json!({"reference": reference}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+
+        // The owner checks it; the provider reports it paid and points are added.
+        let response = router
+            .clone()
+            .oneshot(post_auth(
+                "/api/crypto/check",
+                42,
+                json!({"reference": reference}),
+            ))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response_json(response).await;
+        assert_eq!(body["invoice"]["status"], json!("credited"));
+        assert_eq!(body["balance"], json!(500));
+        assert_eq!(app.db.get_user(42).expect("user").points, 500);
+
+        // Checking a credited invoice again never credits it twice.
+        let response = router
+            .oneshot(post_auth(
+                "/api/crypto/check",
+                42,
+                json!({"reference": reference}),
+            ))
+            .await
+            .expect("response");
+        let body = response_json(response).await;
+        assert_eq!(body["balance"], json!(500));
+        assert_eq!(app.db.get_user(42).expect("user").points, 500);
+        assert_eq!(app.db.get_user(43).expect("other").points, 0);
+        provider.abort();
+    }
 }
