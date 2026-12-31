@@ -1,7 +1,7 @@
 //! Shared presentation helpers for user-facing chat cards.
 
-pub const WIDE: &str = "━━━━━━━━━━━━━━━━━━";
-pub const THIN: &str = "──────────────";
+pub const WIDE: &str = "";
+pub const THIN: &str = "";
 
 pub fn html_escape(value: &str) -> String {
     value
@@ -11,18 +11,17 @@ pub fn html_escape(value: &str) -> String {
 }
 
 pub fn header(icon: &str, title: &str, subtitle: Option<&str>) -> String {
-    let mut lines = vec![format!("{icon}  <b>{}</b>", title.to_uppercase())];
+    let mut lines = vec![format!("{icon} <b>{title}</b>")];
     if let Some(sub) = subtitle {
         lines.push(format!("<i>{sub}</i>"));
     }
-    lines.push(WIDE.to_string());
     lines.join("\n")
 }
 
 pub fn footer(note: Option<&str>) -> String {
     match note {
-        Some(n) => format!("{WIDE}\n<i>{n}</i>"),
-        None => WIDE.to_string(),
+        Some(n) => format!("<i>{n}</i>"),
+        None => String::new(),
     }
 }
 
