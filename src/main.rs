@@ -466,7 +466,11 @@ async fn main() {
             let interval =
                 Duration::from_secs(backup::interval_hours(&backup_app.db) as u64 * 3600);
             if backup::is_due(&dir, interval) {
-                match backup::create(&dir, &backup_app.db) {
+                match backup::create(
+                    &dir,
+                    &backup_app.db,
+                    &backup_app.settings.bot_token_encryption_key,
+                ) {
                     Ok(path) => {
                         let removed = backup::rotate(&dir, backup::keep_count(&backup_app.db));
                         log::info!(
