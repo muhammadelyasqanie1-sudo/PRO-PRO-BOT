@@ -80,7 +80,7 @@ fn api_keys_view(ctx: &Ctx) -> (String, Value) {
     ));
     (
         format!(
-            "🔑 <b>API key management</b>\n\n{body}\n\nKeys are never shown in full. Active keys are tried in order."
+            "🔑 <b>API keys</b>\n{body}\n\n<i>Keys stay hidden. Active keys are tried in order.</i>"
         ),
         json!({"inline_keyboard": rows}),
     )
