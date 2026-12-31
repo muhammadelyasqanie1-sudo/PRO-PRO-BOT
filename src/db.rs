@@ -3765,3 +3765,37 @@ impl Db {
         })
     }
 }
+
+
+#[cfg(test)]
+mod otp_retention_tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn prunes_old_otp_records_but_keeps_recent_deduplication_keys() {
+        let dir = tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+        assert!(db.save_otp_once(
+            "old-provider-event",
+            "+15550000001",
+            "old code",
+            "2020-01-01T00:00:00+00:00",
+        ));
+        assert!(db.save_otp_once(
+            "recent-provider-event",
+            "+15550000002",
+            "recent code",
+            &now_iso(),
+        ));
+
+        assert_eq!(db.prune_otp_messages(7), 1);
+        assert_eq!(db.count("otp_messages"), 1);
+        assert!(!db.save_otp_once(
+            "recent-provider-event",
+            "+15550000002",
+            "duplicate",
+            &now_iso(),
+        ));
+    }
+}
