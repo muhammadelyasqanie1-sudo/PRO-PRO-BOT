@@ -2066,8 +2066,8 @@ impl Db {
     /// Keep at least one day so delayed provider retries do not create duplicates.
     pub fn prune_otp_messages(&self, retention_days: i64) -> usize {
         let days = retention_days.clamp(1, 90);
-        let cutoff = (Utc::now() - Duration::days(days))
-            .to_rfc3339_opts(SecondsFormat::Secs, false);
+        let cutoff =
+            (Utc::now() - Duration::days(days)).to_rfc3339_opts(SecondsFormat::Secs, false);
         self.exec(
             "DELETE FROM otp_messages WHERE received_at < ?",
             params![cutoff],
@@ -3766,7 +3766,6 @@ impl Db {
         })
     }
 }
-
 
 #[cfg(test)]
 mod otp_retention_tests {
