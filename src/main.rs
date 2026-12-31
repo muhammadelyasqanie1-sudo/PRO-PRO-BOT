@@ -226,9 +226,15 @@ async fn main() {
                                 [{"text":"➕ Add","callback_data":format!("adm:provider_country_add:{pending_id}")}],
                                 [{"text":"❌ Reject","callback_data":format!("adm:provider_country_reject:{pending_id}")}]
                             ]});
-                            if let Err(error) = inventory_app.tg.send_message(
-                                &serde_json::json!(inventory_app.settings.owner_id), &message, Some(&markup)
-                            ).await {
+                            if let Err(error) = inventory_app
+                                .tg
+                                .send_message(
+                                    &serde_json::json!(inventory_app.settings.owner_id),
+                                    &message,
+                                    Some(&markup),
+                                )
+                                .await
+                            {
                                 log::warn!("Could not notify owner about pending IVASMS country batch: {error}");
                             }
                         }
