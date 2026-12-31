@@ -519,10 +519,9 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 .collect();
             rows.push(vec![close_button(Some(&lang), None)]);
             let text = format!(
-                "{}\n{}\n{}",
+                "{}\n{}",
                 t(Some(&lang), "sessions_title"),
-                blocks.join(&format!("\n{THIN}\n")),
-                WIDE
+                blocks.join("\n\n")
             );
             ctx.reply_markup(&text, Some(&json!({"inline_keyboard": rows})))
                 .await;
