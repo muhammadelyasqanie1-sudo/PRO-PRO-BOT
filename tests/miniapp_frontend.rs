@@ -90,3 +90,19 @@ fn tenant_otp_webhook_reports_actual_channel_delivery_result() {
         "webhook response must report the actual channel delivery result"
     );
 }
+
+#[test]
+fn mini_app_has_unified_mobile_first_visual_system() {
+    for rule in [
+        "Unified Mini App refresh",
+        "--bg:#080d19",
+        "--brand:#318cf5",
+        "@media(max-width:600px)",
+        "overflow-x:auto",
+        "scrollbar-width:none",
+        "min-height:44px",
+        "prefers-reduced-motion:reduce",
+    ] {
+        assert!(HTML.contains(rule), "Mini App visual system is missing {rule}");
+    }
+}
