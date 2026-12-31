@@ -3,6 +3,8 @@ use std::time::{Duration, SystemTime};
 use proprob::backup;
 use proprob::db::Db;
 
+const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
 #[test]
 fn snapshots_are_consistent_and_rotate() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -17,11 +19,13 @@ fn snapshots_are_consistent_and_rotate() {
         "a missing snapshot is always due"
     );
 
-    let snapshot = backup::create(&backups, &db).expect("snapshot");
+    let snapshot = backup::create(&backups, &db, KEY).expect("snapshot");
     assert!(snapshot.exists());
 
     // The snapshot must open as a normal database and carry the data.
-    let copy = Db::open(&snapshot).expect("open the snapshot");
+    let restored_path = dir.path().join("snapshot-restored.db");
+    backup::restore(&snapshot, &restored_path, KEY).expect("decrypt snapshot");
+    let copy = Db::open(&restored_path).expect("open the restored snapshot");
     let numbers = copy.list_available_numbers(None, None, None);
     assert_eq!(numbers.len(), 1);
     assert_eq!(numbers[0].number, "+12025550123");
@@ -34,8 +38,9 @@ fn snapshots_are_consistent_and_rotate() {
     // Older files are pruned; the newest snapshot survives.
     let old = SystemTime::now() - Duration::from_secs(7200);
     for hour in 0..3 {
-        let path = backups.join(format!("bot-2026010{hour}-000000.db"));
-        let file = std::fs::File::create(&path).expect("old snapshot");
+        let path = backups.join(format!("bot-2026010{hour}-000000.db.enc"));
+        std::fs::write(&path, b"encrypted fixture").expect("old snapshot");
+        let file = std::fs::File::open(&path).expect("open old snapshot");
         file.set_times(std::fs::FileTimes::new().set_modified(old))
             .expect("backdate");
     }
@@ -82,7 +87,7 @@ fn a_failed_snapshot_leaves_the_live_database_alone() {
     let db = Db::open(&db_path).expect("open db");
     db.add_phone_number("WhatsApp", "United States", "+12025550124");
 
-    let taken = backup::create(&dir.path().join("backups"), &db).expect("snapshot");
+    let taken = backup::create(&dir.path().join("backups"), &db, KEY).expect("snapshot");
     // The same second would overwrite the file, so a second call in the same
     // second must fail instead of clobbering the first snapshot.
     let again = backup::create(&dir.path().join("backups"), &db);
@@ -108,7 +113,7 @@ fn restore_drill_recovers_snapshot_into_an_isolated_staging_database() {
     assert!(live.add_phone_number("WhatsApp", "United States", "+12025550125"));
     live.set_setting("restore_drill_sentinel", "source-data-survived");
     let backups = backup::backup_dir(&live_path);
-    let snapshot = backup::create(&backups, &live).expect("create source snapshot");
+    let snapshot = backup::create(&backups, &live, KEY).expect("create source snapshot");
     drop(live);
 
     // Restore by copying the self-contained snapshot to a DIFFERENT database
@@ -116,7 +121,7 @@ fn restore_drill_recovers_snapshot_into_an_isolated_staging_database() {
     let staging_dir = dir.path().join("staging");
     std::fs::create_dir_all(&staging_dir).expect("create staging dir");
     let restored_path = staging_dir.join("restored.db");
-    std::fs::copy(&snapshot, &restored_path).expect("copy snapshot into staging");
+    backup::restore(&snapshot, &restored_path, KEY).expect("decrypt snapshot into staging");
 
     let restored = Db::open(&restored_path).expect("open restored staging database");
     assert_eq!(
