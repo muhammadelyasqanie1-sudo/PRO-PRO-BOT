@@ -591,18 +591,11 @@ fn assigned_payload(
         .iter()
         .map(|item| {
             vec![
-                crate::buttons::render_button(
-                    "copy_number",
-                    Some(lang),
-                    &[("number", item.number.clone())],
-                )
-                .unwrap_or_else(|| {
-                    ib(
-                        &format!("{}  ▢  {}", country_flag(&item.country), item.number),
-                        Some("success"),
-                        &[("copy_text", json!({"text": item.number}))],
-                    )
-                }),
+                ib(
+                    &format!("{}  ▢  {}", country_flag(&item.country), item.number),
+                    Some("success"),
+                    &[("copy_text", json!({"text": item.number}))],
+                ),
                 ib(
                     "✖",
                     Some("danger"),
