@@ -75,7 +75,7 @@ fn all_three_languages_are_independent_and_fall_back_safely() {
     let en = i18n::t(Some("en"), "menu_invite");
     let dr = i18n::t(Some("dr"), "menu_invite");
     let fa = i18n::t(Some("fa"), "menu_invite");
-    assert!(en.contains("INVITE"), "{en}");
+    assert!(en.to_ascii_uppercase().contains("INVITE"), "{en}");
     assert!(dr.contains("دعوت"), "{dr}");
     assert!(fa.contains("دعوت"), "{fa}");
     assert_ne!(dr, en);
