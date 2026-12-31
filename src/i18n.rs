@@ -28,6 +28,13 @@ Tap below to copy</blockquote>
 type Entry = (&'static str, &'static str, &'static str, &'static str);
 
 const STRINGS: &[Entry] = &[
+    ("admin_title", "⚙️ <b>Admin dashboard</b>", "⚙️ <b>داشبورد مدیریت</b>", "⚙️ <b>داشبورد مدیریت</b>"),
+    ("admin_users", "👥 Users", "👥 کاربران", "👥 کاربران"),
+    ("admin_active", "🟢 Active", "🟢 فعال", "🟢 فعال"),
+    ("admin_maintenance", "🛠 Maintenance", "🛠 حالت تعمیر", "🛠 حالت تعمیر"),
+    ("admin_on", "ON", "روشن", "روشن"),
+    ("admin_off", "OFF", "خاموش", "خاموش"),
+    ("admin_select", "Choose a section below.", "یکی از بخش‌های زیر را انتخاب کنید.", "یکی از بخش‌های زیر را انتخاب کنید."),
     (
         "choose_lang",
         "Please choose your language:",
@@ -132,9 +139,9 @@ const STRINGS: &[Entry] = &[
     ("close", "CLOSE", "بستن", "بستن"),
     (
         "traffic_title",
-        "📊 <b>TRAFFIC</b>\n",
-        "📊 <b>ترافیک</b>\n",
-        "📊 <b>ترافیک</b>\n",
+        "📊 <b>Available stock</b>",
+        "📊 <b>موجودی شماره‌ها</b>",
+        "📊 <b>موجودی شماره‌ها</b>",
     ),
     (
         "traffic_footer",
@@ -156,9 +163,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "profile",
-        "👤  <b>PROFILE</b>\n<i>Your account at a glance</i>\n\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  Friends   <b>{referrals}</b>\n🪙  Buy Coin  <b>{points}</b>\n📅  Member since  {joined}\n",
-        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n",
-        "👤  <b>پروفایل</b>\n<i>حساب شما در یک نگاه</i>\n\n<b>{name}</b>\n<blockquote>🆔  <code>{uid}</code>\n🌐  {username}\n🌐  {language}</blockquote>\n🏅  <b>{rank}</b>  ·  {level}\n{progress}  {percent}%\n👥  دوستان   <b>{referrals}</b>\n🪙  بای‌کوین  <b>{points}</b>\n📅  عضو از  {joined}\n",
+        "👤 <b>Profile</b>\n<i>Your account at a glance</i>\n\n<b>{name}</b>\n<blockquote>🆔 <code>{uid}</code>\n👤 {username}\n🌐 {language}</blockquote>\n🏅 {rank} · {level}\n{progress} {percent}%\n\n👥 Referrals: <b>{referrals}</b>\n🪙 Buy Coin: <b>{points}</b>\n📅 Joined: {joined}",
+        "👤 <b>پروفایل</b>\n<i>خلاصهٔ حساب شما</i>\n\n<b>{name}</b>\n<blockquote>🆔 <code>{uid}</code>\n👤 {username}\n🌐 {language}</blockquote>\n🏅 {rank} · {level}\n{progress} {percent}%\n\n👥 دعوت‌ها: <b>{referrals}</b>\n🪙 بای‌کوین: <b>{points}</b>\n📅 عضویت: {joined}",
+        "👤 <b>پروفایل</b>\n<i>خلاصهٔ حساب شما</i>\n\n<b>{name}</b>\n<blockquote>🆔 <code>{uid}</code>\n👤 {username}\n🌐 {language}</blockquote>\n🏅 {rank} · {level}\n{progress} {percent}%\n\n👥 دعوت‌ها: <b>{referrals}</b>\n🪙 بای‌کوین: <b>{points}</b>\n📅 عضویت: {joined}",
     ),
     ("level", "Level {level}", "سطح {level}", "سطح {level}"),
     ("rank_1", "🏅 Rookie", "🏅 تازه‌کار", "🏅 تازه‌کار"),
@@ -174,15 +181,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "points",
-        "🪙  <b>BUY COIN WALLET</b>\n<i>Earn · transfer · track</i>\n\n<blockquote>🪙  <b>{points}</b>\nBuy Coin available</blockquote>",
-        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n\n<blockquote>🪙  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
-        "🪙  <b>کیف پول بای‌کوین</b>\n<i>کسب · انتقال · پیگیری</i>\n\n<blockquote>🪙  <b>{points}</b>\nبای‌کوین در دسترس</blockquote>",
+        "🪙 <b>Buy Coin Wallet</b>\n<i>Your balance and recent activity</i>\n\n<blockquote><b>{points}</b>\nBuy Coin available</blockquote>",
+        "🪙 <b>کیف پول بای‌کوین</b>\n<i>موجودی و فعالیت‌های اخیر</i>\n\n<blockquote><b>{points}</b>\nبای‌کوین موجود</blockquote>",
+        "🪙 <b>کیف پول بای‌کوین</b>\n<i>موجودی و فعالیت‌های اخیر</i>\n\n<blockquote><b>{points}</b>\nبای‌کوین موجود</blockquote>",
     ),
     (
         "activity_title",
-        "📜  <b>RECENT ACTIVITY</b>",
-        "📜  <b>معاملات اخیر</b>",
-        "📜  <b>تراکنش‌های اخیر</b>",
+        "📜 <b>Recent activity</b>",
+        "📜 <b>فعالیت‌های اخیر</b>",
+        "📜 <b>فعالیت‌های اخیر</b>",
     ),
     (
         "activity_empty",
@@ -405,15 +412,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "choose_number_service",
-        "🔐  <b>Select a service:</b>",
-        "🔐  <b>یک سرویس را انتخاب کنید:</b>",
-        "🔐  <b>یک سرویس را انتخاب کنید:</b>",
+        "🔐 <b>Choose a service</b>",
+        "🔐 <b>سرویس را انتخاب کنید</b>",
+        "🔐 <b>سرویس را انتخاب کنید</b>",
     ),
     (
         "choose_number_country",
-        "🌐  <b>Select a Country for {service}</b>",
-        "🌐  <b>کشور را برای {service} انتخاب کنید</b>",
-        "🌐  <b>کشور را برای {service} انتخاب کنید</b>",
+        "🌍 <b>Choose a country for {service}</b>",
+        "🌍 <b>کشور موردنظر برای {service} را انتخاب کنید</b>",
+        "🌍 <b>کشور موردنظر برای {service} را انتخاب کنید</b>",
     ),
     (
         "confirm_get_number",
@@ -435,15 +442,15 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "number_added",
-        "Number added to your session:\nService: <b>{service}</b>\nCountry: <b>{country}</b>\nNumber: <code>{number}</code>\n\nWaiting for the OTP from the provider. It will be sent here when received.",
-        "شماره برای شما ثبت شد:\nسرویس: <b>{service}</b>\nکشور: <b>{country}</b>\nشماره: <code>{number}</code>\n\nمنتظر کد تأیید از ارائه‌دهنده باشید؛ پس از دریافت، همین‌جا فرستاده می‌شود.",
-        "شماره برای شما ثبت شد:\nسرویس: <b>{service}</b>\nکشور: <b>{country}</b>\nشماره: <code>{number}</code>\n\nمنتظر کد تأیید از ارائه‌دهنده باشید؛ پس از دریافت، همین‌جا فرستاده می‌شود.",
+        "✅ <b>Number added</b>\n\n📱 Service: <b>{service}</b>\n🌍 Country: <b>{country}</b>\n📞 Number: <code>{number}</code>\n\n⏳ Waiting for the verification code. It will arrive in this chat.",
+        "✅ <b>شماره اضافه شد</b>\n\n📱 سرویس: <b>{service}</b>\n🌍 کشور: <b>{country}</b>\n📞 شماره: <code>{number}</code>\n\n⏳ منتظر کد تأیید باشید؛ کد در همین گفتگو می‌رسد.",
+        "✅ <b>شماره اضافه شد</b>\n\n📱 سرویس: <b>{service}</b>\n🌍 کشور: <b>{country}</b>\n📞 شماره: <code>{number}</code>\n\n⏳ منتظر کد تأیید باشید؛ کد در همین گفتگو می‌رسد.",
     ),
     (
         "sessions_title",
-        "📋  <b>YOUR NUMBERS</b>\n<i>Newest first · tap a button below to copy</i>\n",
-        "📋  <b>شماره‌های شما</b>\n<i>جدیدترین اول · برای کاپی روی دکمه بزنید</i>\n",
-        "📋  <b>شماره‌های شما</b>\n<i>جدیدترین اول · برای کپی روی دکمه بزنید</i>\n",
+        "📋 <b>My numbers</b>\n<i>Newest first · tap a number to copy</i>",
+        "📋 <b>شماره‌های من</b>\n<i>جدیدترین شماره‌ها در ابتدا · برای کاپی بزنید</i>",
+        "📋 <b>شماره‌های من</b>\n<i>جدیدترین شماره‌ها در ابتدا · برای کپی بزنید</i>",
     ),
     (
         "sessions_empty",
@@ -471,21 +478,21 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "assigned_waiting",
-        "⏳  WAITING OTP…",
-        "⏳  در انتظار کد…",
-        "⏳  در انتظار کد…",
+        "⏳ Waiting for OTP…",
+        "⏳ در انتظار کد تأیید…",
+        "⏳ در انتظار کد تأیید…",
     ),
     (
         "assigned_footer",
-        "<i>• Keep this chat open — the code appears here automatically.</i>",
-        "<i>• این چت را باز نگه دارید — کد به‌طور خودکار همین‌جا نمایش داده می‌شود.</i>",
-        "<i>• این چت را باز نگه دارید — کد به‌محض رسیدن همین‌جا نمایش داده می‌شود.</i>",
+        "<i>Keep this chat open. The code will appear here automatically.</i>",
+        "<i>این گفتگو را باز نگه دارید؛ کد به‌صورت خودکار همین‌جا نمایش داده می‌شود.</i>",
+        "<i>این گفتگو را باز نگه دارید؛ کد به‌صورت خودکار همین‌جا نمایش داده می‌شود.</i>",
     ),
     (
         "assigned_change",
-        "🔄  NEW NUMBERS (10s)",
-        "🔄  شماره‌های جدید (۱۰ ثانیه)",
-        "🔄  شماره‌های جدید (۱۰ ثانیه)",
+        "🔄 Get new numbers",
+        "🔄 دریافت شماره‌های جدید",
+        "🔄 دریافت شماره‌های جدید",
     ),
     (
         "assigned_expiry",
