@@ -216,13 +216,21 @@ async fn main() {
                 Ok(result) => {
                     let added = result.get("added").and_then(Value::as_u64).unwrap_or(0);
                     if added > 0 {
-                        let message = format!(
-                            "📥 <b>New IVASMS inventory awaiting approval</b>\\nNew numbers: <b>{added}</b>\\nThese numbers are not public yet. Open Admin → Provider → Review pending to approve or reject them."
-                        );
-                        if let Err(error) = inventory_app.tg.send_message(
-                            &serde_json::json!(inventory_app.settings.owner_id), &message, None
-                        ).await {
-                            log::warn!("Could not notify owner about pending IVASMS inventory: {error}");
+                        let groups = inventory_app.db.list_pending_provider_country_groups(200);
+                        for (country, count, pending_id) in groups {
+                            let message = format!(
+                                "🌍 <b>{}</b>\\n📥 Pending numbers: <b>{}</b>\\n\\nChoose whether to add this batch. If you add it, you will type the country name + emoji and service name + emoji yourself.",
+                                proprob::ui::html_escape(&country), count
+                            );
+                            let markup = serde_json::json!({"inline_keyboard": [
+                                [{"text":"➕ Add","callback_data":format!("adm:provider_country_add:{pending_id}")}],
+                                [{"text":"❌ Reject","callback_data":format!("adm:provider_country_reject:{pending_id}")}]
+                            ]});
+                            if let Err(error) = inventory_app.tg.send_message(
+                                &serde_json::json!(inventory_app.settings.owner_id), &message, Some(&markup)
+                            ).await {
+                                log::warn!("Could not notify owner about pending IVASMS country batch: {error}");
+                            }
                         }
                     }
                 }
