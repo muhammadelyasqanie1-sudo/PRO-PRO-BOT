@@ -68,7 +68,7 @@ async fn render_panel(ctx: &Ctx) -> (String, Value) {
     let maintenance = ctx.app.db.get_setting("maintenance", "") == "1";
     let stats = ctx.app.db.stats();
     let text = format!(
-        "⚙️ <b>Admin</b>\\n👥 <b>{}</b> users  ·  🟢 <b>{}</b> active\\n🛠 Maintenance: <b>{}</b>\\n\\nSelect a section.",
+        "⚙️ <b>Admin</b>\n👥 <b>{}</b> users  ·  🟢 <b>{}</b> active\n🛠 Maintenance: <b>{}</b>\n\nSelect a section.",
         stats.total,
         stats.active,
         if maintenance { "ON" } else { "OFF" }
