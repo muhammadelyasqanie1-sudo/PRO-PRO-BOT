@@ -29,6 +29,7 @@ pub struct Session {
 /// The parts of a session worth keeping across a restart. `last_request` stays
 /// in memory: a number cooldown should not outlive the process.
 #[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
 struct PersistedSession {
     state: Option<String>,
     services: Vec<String>,
