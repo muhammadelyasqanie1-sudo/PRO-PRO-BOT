@@ -131,9 +131,9 @@ const STRINGS: &[Entry] = &[
     ("menu_withdraw", "💸 Withdraw", "💸 برداشت", "💸 برداشت"),
     (
         "refer_card",
-        "\n« 🎁 <b>REFER &amp; EARN</b> »\n\n🔗 <b>YOUR LINK:</b>\n<code>{link}</code>\n\n👤 <b>TOTAL REFERS:</b> {referrals}\n\n🎁 <b>PER REFER:</b> {per} Buy Coin\n",
-        "\n« 🎁 <b>دعوت و عاید</b> »\n\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n\n🏅 <b>برای هر دعوت:</b> {per} بای‌کوین\n",
-        "\n« 🎁 <b>دعوت و درآمد</b> »\n\n🔗 <b>لینک شما:</b>\n<code>{link}</code>\n\n👤 <b>مجموع دعوت‌ها:</b> {referrals}\n\n🏅 <b>برای هر دعوت:</b> {per} بای‌کوین\n",
+        "🎁 <b>Invite friends</b>\n<i>Share your link and earn Buy Coin</i>\n\n🔗 Your personal link\n<code>{link}</code>\n\n👥 Friends invited: <b>{referrals}</b>\n🪙 Reward per valid invite: <b>{per}</b> Buy Coin",
+        "🎁 <b>دعوت دوستان</b>\n<i>لینک خود را شریک کنید و بای‌کوین بگیرید</i>\n\n🔗 لینک اختصاصی شما\n<code>{link}</code>\n\n👥 دوستان دعوت‌شده: <b>{referrals}</b>\n🪙 پاداش هر دعوت معتبر: <b>{per}</b> بای‌کوین",
+        "🎁 <b>دعوت دوستان</b>\n<i>لینک خود را به اشتراک بگذارید و بای‌کوین بگیرید</i>\n\n🔗 لینک اختصاصی شما\n<code>{link}</code>\n\n👥 دوستان دعوت‌شده: <b>{referrals}</b>\n🪙 پاداش هر دعوت معتبر: <b>{per}</b> بای‌کوین",
     ),
     ("copy_link", "COPY LINK", "کاپی لینک", "کپی لینک"),
     ("close", "CLOSE", "بستن", "بستن"),
@@ -157,9 +157,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "withdraw_note",
-        "💸 <b>WITHDRAWAL</b>\nWithdrawals are not enabled yet. Buy Coin are in-bot points for now.",
-        "💸 <b>برداشت</b>\nبرداشت هنوز فعال نیست. فعلاً بای‌کوین امتیاز داخل ربات است.",
-        "💸 <b>برداشت</b>\nبرداشت هنوز فعال نیست. فعلاً بای‌کوین امتیاز داخل ربات است.",
+        "💸 <b>Withdrawals</b>\n<i>Withdrawal is not available yet.</i>\n\nYour current Buy Coin balance: <b>{points}</b>",
+        "💸 <b>برداشت</b>\n<i>امکان برداشت هنوز فعال نشده است.</i>\n\nموجودی فعلی بای‌کوین شما: <b>{points}</b>",
+        "💸 <b>برداشت</b>\n<i>امکان برداشت هنوز فعال نشده است.</i>\n\nموجودی فعلی بای‌کوین شما: <b>{points}</b>",
     ),
     (
         "profile",
@@ -211,9 +211,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_title",
-        "💳  <b>CRYPTO TOP-UP</b>\n<i>Pay in crypto · credited automatically</i>\n\n<blockquote>🔒  A fresh deposit address for every invoice\n🕒  Invoice stays valid for 60 minutes\n🪙  Rate: {rate} Buy Coin per 1 USD\n✅  Credited only after the network confirms</blockquote>\n•  <i>Choose an amount:</i>",
-        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n🕒  فاکتور ۶۰ دقیقه اعتبار دارد\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دالر\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n•  <i>یک مبلغ انتخاب کنید:</i>",
-        "💳  <b>شارژ با کریپتو</b>\n<i>پرداخت با کریپتو · شارژ خودکار</i>\n\n<blockquote>🔒  برای هر فاکتور آدرس واریز تازه ساخته می‌شود\n🕒  فاکتور ۶۰ دقیقه معتبر است\n🪙  نرخ: {rate} بای‌کوین برای هر ۱ دلار\n✅  شارژ فقط بعد از تأیید شبکه</blockquote>\n•  <i>یک مبلغ انتخاب کنید:</i>",
+        "💳 <b>Crypto top-up</b>\n<i>Pay securely and receive Buy Coin automatically.</i>\n\n<blockquote>🔒 A unique address is created for each invoice\n🕒 Each invoice is valid for 60 minutes\n🪙 Rate: {rate} Buy Coin per USD\n✅ Credit is added after network confirmation</blockquote>\nChoose a package below.",
+        "💳 <b>شارژ با کریپتو</b>\n<i>پرداخت امن و دریافت خودکار بای‌کوین</i>\n\n<blockquote>🔒 برای هر فاکتور آدرس جداگانه ساخته می‌شود\n🕒 اعتبار فاکتور ۶۰ دقیقه است\n🪙 نرخ: {rate} بای‌کوین برای هر دالر\n✅ شارژ پس از تأیید شبکه انجام می‌شود</blockquote>\nیکی از بسته‌ها را انتخاب کنید.",
+        "💳 <b>شارژ با کریپتو</b>\n<i>پرداخت امن و دریافت خودکار بای‌کوین</i>\n\n<blockquote>🔒 برای هر فاکتور آدرس جداگانه ساخته می‌شود\n🕒 اعتبار فاکتور ۶۰ دقیقه است\n🪙 نرخ: {rate} بای‌کوین برای هر دلار\n✅ شارژ پس از تأیید شبکه انجام می‌شود</blockquote>\nیکی از بسته‌ها را انتخاب کنید.",
     ),
     (
         "crypto_unavailable",
@@ -223,9 +223,9 @@ const STRINGS: &[Entry] = &[
     ),
     (
         "crypto_invoice",
-        "🧾  <b>DEPOSIT INVOICE</b>\n<i>Send the exact amount shown</i>\n\n<b>AMOUNT</b>\n<code>{amount} {asset}</code>\n<b>ADDRESS</b>\n<code>{address}</code>\n\n🪙  Credit: <b>{points}</b> Buy Coin\n🕒  Expires: {expires}\n🆔  <code>{reference}</code>\n\n⚠️  <i>Send only {asset} on its own network. A different coin or network can be lost for good.</i>",
-        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n\n🪙  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
-        "🧾  <b>فاکتور واریز</b>\n<i>دقیقاً همان مبلغ را بفرستید</i>\n\n<b>مبلغ</b>\n<code>{amount} {asset}</code>\n<b>آدرس</b>\n<code>{address}</code>\n\n🪙  شارژ: <b>{points}</b> بای‌کوین\n🕒  انقضا: {expires}\n🆔  <code>{reference}</code>\n\n⚠️  <i>فقط {asset} را روی شبکهٔ خودش بفرستید. ارز یا شبکهٔ دیگر ممکن است برای همیشه از دست برود.</i>",
+        "🧾 <b>Deposit invoice</b>\n<i>Send the exact amount shown below.</i>\n\nAmount\n<code>{amount} {asset}</code>\nAddress\n<code>{address}</code>\n\n🪙 Credit: <b>{points}</b> Buy Coin\n🕒 Expires: {expires}\n🆔 Reference: <code>{reference}</code>\n\n⚠️ <i>Use only {asset} on its correct network. Other assets or networks may be lost.</i>",
+        "🧾 <b>فاکتور واریز</b>\n<i>دقیقاً همین مبلغ را ارسال کنید.</i>\n\nمبلغ\n<code>{amount} {asset}</code>\nآدرس\n<code>{address}</code>\n\n🪙 شارژ: <b>{points}</b> بای‌کوین\n🕒 انقضا: {expires}\n🆔 شناسه: <code>{reference}</code>\n\n⚠️ <i>فقط {asset} را در شبکهٔ درست آن ارسال کنید؛ ارز یا شبکهٔ دیگر ممکن است از دست برود.</i>",
+        "🧾 <b>فاکتور واریز</b>\n<i>دقیقاً همین مبلغ را ارسال کنید.</i>\n\nمبلغ\n<code>{amount} {asset}</code>\nآدرس\n<code>{address}</code>\n\n🪙 شارژ: <b>{points}</b> بای‌کوین\n🕒 انقضا: {expires}\n🆔 شناسه: <code>{reference}</code>\n\n⚠️ <i>فقط {asset} را در شبکهٔ درست آن ارسال کنید؛ ارز یا شبکهٔ دیگر ممکن است از دست برود.</i>",
     ),
     (
         "crypto_copy_address",
