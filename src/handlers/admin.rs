@@ -569,7 +569,12 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "provider_country_reject" => {
             let pending_id = arg.parse::<i64>().unwrap_or(0);
             let Some(item) = db.get_pending_provider_number(pending_id) else {
-                edit(ctx, "This pending batch has already been reviewed.", Some(&back_keyboard())).await;
+                edit(
+                    ctx,
+                    "This pending batch has already been reviewed.",
+                    Some(&back_keyboard()),
+                )
+                .await;
                 return;
             };
             let rejected = db.reject_pending_provider_country(&item.country);
