@@ -9,6 +9,11 @@ use crate::api::Tg;
 use crate::app::SharedApp;
 use crate::ui::html_escape;
 
+const TENANT_CALLBACK_WINDOW: Duration = Duration::from_secs(5);
+const TENANT_CALLBACK_LIMIT: u32 = 20;
+const TENANT_MESSAGE_WINDOW: Duration = Duration::from_secs(10);
+const TENANT_MESSAGE_LIMIT: u32 = 20;
+
 pub fn start(app: SharedApp, bot_record_id: i64, tenant_id: i64, bot: Tg) {
     if matches!(
         app.db.tenant_bot_status(bot_record_id).as_deref(),
@@ -180,6 +185,34 @@ async fn handle_update(
         if user_id <= 0 || chat_id <= 0 {
             return;
         }
+        // Number-selection callbacks must reach the transactional idempotency
+        // lookup even when Telegram redelivers an update after a partial failure.
+        // The database enforces the active-order cap and returns the original
+        // result for a replayed update key. Other callbacks remain rate-limited.
+        let is_idempotent_number_request = data.starts_with("tn:c:");
+        if !is_idempotent_number_request {
+            // Keep each customer's bot and tenant on an independent user budget.
+            let (allowed, first_refusal) = app.tenant_rate_ok(
+                bot_record_id,
+                tenant_id,
+                "callback",
+                user_id,
+                TENANT_CALLBACK_WINDOW,
+                TENANT_CALLBACK_LIMIT,
+            );
+            if !allowed {
+                if first_refusal {
+                    let _ = bot
+                        .answer_callback(
+                            callback_id,
+                            Some("Too many taps. Wait a moment and try again."),
+                            true,
+                        )
+                        .await;
+                }
+                return;
+            }
+        }
         app.db
             .touch_tenant_user(tenant_id, user_id, first_name, username);
         let _ = bot.answer_callback(callback_id, None, false).await;
@@ -220,6 +253,19 @@ async fn handle_update(
     }
     let first_name = from.get("first_name").and_then(Value::as_str).unwrap_or("");
     let username = from.get("username").and_then(Value::as_str).unwrap_or("");
+    if !app
+        .tenant_rate_ok(
+            bot_record_id,
+            tenant_id,
+            "message",
+            user_id,
+            TENANT_MESSAGE_WINDOW,
+            TENANT_MESSAGE_LIMIT,
+        )
+        .0
+    {
+        return;
+    }
     app.db
         .touch_tenant_user(tenant_id, user_id, first_name, username);
 

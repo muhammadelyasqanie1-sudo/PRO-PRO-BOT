@@ -118,6 +118,8 @@ pub struct App {
     pub callback_hits: Mutex<HashMap<i64, (Instant, u32)>>,
     /// Sliding-window counter for ordinary text messages and commands per user.
     pub message_hits: Mutex<HashMap<i64, (Instant, u32)>>,
+    /// Isolated sliding-window counters for customer-bot traffic.
+    pub tenant_rate_hits: Mutex<HashMap<String, (Instant, u32)>>,
     pub request_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     pub membership_cache: Mutex<HashMap<i64, (Instant, bool)>>,
     /// Bot IDs whose tenant polling tasks are already running in this process.
@@ -142,6 +144,7 @@ impl App {
             api_hits: Mutex::new(HashMap::new()),
             callback_hits: Mutex::new(HashMap::new()),
             message_hits: Mutex::new(HashMap::new()),
+            tenant_rate_hits: Mutex::new(HashMap::new()),
             request_locks: Mutex::new(HashMap::new()),
             membership_cache: Mutex::new(HashMap::new()),
             tenant_bots_running: Mutex::new(HashSet::new()),
@@ -271,6 +274,34 @@ impl App {
         limit: u32,
     ) -> (bool, bool) {
         window_hit(&self.message_hits, user_id, window, limit)
+    }
+
+    /// Per-customer-bot rate limit. The full string key prevents traffic for
+    /// separate customer bots/tenants from sharing a user's budget.
+    pub fn tenant_rate_ok(
+        &self,
+        bot_record_id: i64,
+        tenant_id: i64,
+        kind: &str,
+        user_id: i64,
+        window: std::time::Duration,
+        limit: u32,
+    ) -> (bool, bool) {
+        let key = format!("{bot_record_id}:{tenant_id}:{kind}:{user_id}");
+        let mut hits = self
+            .tenant_rate_hits
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if hits.len() > 20_000 {
+            let now = Instant::now();
+            hits.retain(|_, (started, _)| now.duration_since(*started) < window);
+        }
+        let entry = hits.entry(key).or_insert_with(|| (Instant::now(), 0));
+        if entry.0.elapsed() >= window {
+            *entry = (Instant::now(), 0);
+        }
+        entry.1 = entry.1.saturating_add(1);
+        (entry.1 <= limit, entry.1 == limit.saturating_add(1))
     }
 
     pub fn clear_join_cache(&self) {
