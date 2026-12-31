@@ -104,7 +104,13 @@ fn all_three_languages_are_independent_and_fall_back_safely() {
     }
 
     // Shared admin and number screens stay fully localized and compact.
-    for key in ["admin_title", "admin_users", "admin_active", "admin_maintenance", "admin_select"] {
+    for key in [
+        "admin_title",
+        "admin_users",
+        "admin_active",
+        "admin_maintenance",
+        "admin_select",
+    ] {
         let en = i18n::t(Some("en"), key);
         let dr = i18n::t(Some("dr"), key);
         let fa = i18n::t(Some("fa"), key);
