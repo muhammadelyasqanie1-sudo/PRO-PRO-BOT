@@ -13,7 +13,7 @@ use crate::keyboards::{
     refer_keyboard, url_keyboard, wallet_keyboard,
 };
 use crate::telegram::Ctx;
-use crate::ui::{bar, country_flag, html_escape, mask_number, number_prefix, THIN, WIDE};
+use crate::ui::{bar, country_flag, html_escape, mask_number, number_prefix};
 
 pub const REFER_REWARD: i64 = 10;
 const NUMBER_COOLDOWN_SECS: u64 = 10;
@@ -364,7 +364,6 @@ pub async fn run_menu_key(ctx: &Ctx, key: &str) {
                 ),
                 t(Some(&lang), "activity_title"),
                 history_body,
-                WIDE,
                 fill(
                     &t(Some(&lang), "wallet_tip"),
                     &[("per", REFER_REWARD.to_string())]
