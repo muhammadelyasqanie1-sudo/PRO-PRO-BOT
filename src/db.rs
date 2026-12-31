@@ -1890,6 +1890,49 @@ impl Db {
         (approved, duplicates)
     }
 
+    /// Approve a source-country batch while using the administrator's manually entered
+    /// display country and service labels for public inventory.
+    pub fn approve_pending_provider_country_as(
+        &self,
+        source_country: &str,
+        display_country: &str,
+        service: &str,
+    ) -> (usize, usize) {
+        let source_country = source_country.trim();
+        let display_country: String = display_country.trim().chars().take(60).collect();
+        let service: String = service.trim().chars().take(40).collect();
+        if source_country.is_empty() || display_country.is_empty() || service.is_empty() {
+            return (0, 0);
+        }
+        let mut conn = self.lock();
+        let tx = match conn.transaction() { Ok(tx) => tx, Err(_) => return (0, 0) };
+        let items: Vec<(i64, String)> = match tx.prepare(
+            "SELECT id, number FROM pending_provider_numbers WHERE status='pending' AND country=? COLLATE NOCASE ORDER BY id"
+        ) {
+            Ok(mut stmt) => match stmt.query_map(params![source_country], |r| Ok((r.get(0)?, r.get(1)?))) {
+                Ok(rows) => rows.filter_map(Result::ok).collect(),
+                Err(_) => return (0, 0),
+            },
+            Err(_) => return (0, 0),
+        };
+        let now = now_iso();
+        let mut approved = 0usize;
+        let mut duplicates = 0usize;
+        for (id, number) in items {
+            let inserted = tx.execute(
+                "INSERT OR IGNORE INTO phone_numbers(service,country,number,status,created_at) VALUES(?,?,?,'available',?)",
+                params![service, display_country, number, now],
+            ).unwrap_or(0) == 1;
+            let status = if inserted { approved += 1; "approved" } else { duplicates += 1; "duplicate" };
+            let _ = tx.execute(
+                "UPDATE pending_provider_numbers SET status=?,service=?,reviewed_at=? WHERE id=? AND status='pending'",
+                params![status, service, now, id],
+            );
+        }
+        if tx.commit().is_err() { return (0, 0); }
+        (approved, duplicates)
+    }
+
     pub fn reject_pending_provider_country(&self, country: &str) -> usize {
         self.exec(
             "UPDATE pending_provider_numbers SET status='rejected', reviewed_at=? WHERE status='pending' AND country=? COLLATE NOCASE",
