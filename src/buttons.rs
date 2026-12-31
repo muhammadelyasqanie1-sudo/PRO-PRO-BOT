@@ -130,7 +130,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     let mut buttons = Vec::new();
     buttons.push(b(
         "menu_numbers",
-        "📲 GET NUMBER",
+        "📲 Get Number",
         "📲 دریافت شماره",
         "success",
         "text",
@@ -139,7 +139,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_app",
-            "📱 MINI APP",
+            "📱 Mini App",
             "📱 مینی‌اپ",
             "success",
             "text",
@@ -147,7 +147,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_sessions",
-            "📋 MY NUMBERS",
+            "📋 My Numbers",
             "📋 شماره‌های من",
             "primary",
             "text",
@@ -157,7 +157,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_profile",
-            "👤 PROFILE",
+            "👤 Profile",
             "👤 پروفایل",
             "primary",
             "text",
@@ -165,7 +165,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_language",
-            "🌐 LANGUAGE",
+            "🌐 Language",
             "🌐 زبان",
             "primary",
             "text",
@@ -175,7 +175,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_support",
-            "❓ HELP",
+            "❓ Help",
             "❓ راهنما",
             "primary",
             "text",
@@ -183,7 +183,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
         ),
         b(
             "menu_about",
-            "📢 CHANNEL",
+            "📢 Channel",
             "📢 کانال",
             "primary",
             "text",
@@ -193,7 +193,7 @@ fn main_buttons(admin: bool) -> Vec<Button> {
     if admin {
         let mut admin_btn = b(
             "menu_admin",
-            "🛠 ADMIN PANEL",
+            "🛠 Admin Panel",
             "🛠 پنل مدیریت",
             "danger",
             "text",
@@ -210,7 +210,7 @@ fn profile_buttons() -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_points",
-            "🪙 BUY COINS",
+            "🪙 Buy Coin",
             "🪙 بای‌کوین",
             "success",
             "text",
@@ -218,7 +218,7 @@ fn profile_buttons() -> Vec<Button> {
         ),
         b(
             "menu_invite",
-            "🎁 INVITE FRIENDS",
+            "🎁 Invite Friends",
             "🎁 دعوت دوستان",
             "success",
             "text",
@@ -228,7 +228,7 @@ fn profile_buttons() -> Vec<Button> {
     buttons.extend(pair(
         b(
             "menu_daily_points",
-            "📅 DAILY REWARD",
+            "📅 Daily Reward",
             "📅 پاداش روزانه",
             "primary",
             "text",
@@ -236,7 +236,7 @@ fn profile_buttons() -> Vec<Button> {
         ),
         b(
             "menu_traffic",
-            "📊 TRAFFIC",
+            "📊 Stock Overview",
             "📊 ترافیک",
             "primary",
             "text",
@@ -245,7 +245,7 @@ fn profile_buttons() -> Vec<Button> {
     ));
     buttons.push(b(
         "menu_wallet_back",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "danger",
         "text",
@@ -261,7 +261,7 @@ fn default_layout() -> Layout {
     wallet_buttons.extend(pair(
         b(
             "menu_daily_points",
-            "📅 DAILY REWARD",
+            "📅 Daily Reward",
             "📅 پاداش روزانه",
             "success",
             "text",
@@ -278,7 +278,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_send_points",
-        "🔁 TRANSFER",
+        "🔁 Transfer",
         "🔁 انتقال",
         "primary",
         "text",
@@ -286,7 +286,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_crypto",
-        "💳 TOP UP",
+        "💳 Add Balance",
         "💳 شارژ کیف پول",
         "success",
         "text",
@@ -294,7 +294,7 @@ fn default_layout() -> Layout {
     ));
     wallet_buttons.push(b(
         "menu_wallet_back",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "danger",
         "text",
@@ -561,7 +561,7 @@ fn default_layout() -> Layout {
     )];
     refer_buttons.push(b(
         "refer_close",
-        "🏠 MAIN MENU",
+        "⌂ Main Menu",
         "🏠 منوی اصلی",
         "primary",
         "callback",
@@ -1530,7 +1530,7 @@ pub fn init(db: &Db) {
                 .iter_mut()
                 .find(|button| button.key == "refer_close")
             {
-                back.en = "🏠 MAIN MENU".into();
+                back.en = "⌂ Main Menu".into();
                 back.dr = "🏠 منوی اصلی".into();
                 back.fa = "🏠 منوی اصلی".into();
                 back.action = "callback".into();
