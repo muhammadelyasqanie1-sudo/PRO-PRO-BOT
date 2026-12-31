@@ -64,9 +64,8 @@ pub async fn open_root(ctx: &Ctx) {
         return;
     }
     let layout = buttons::snapshot();
-    let mut text = say("🔘 <b>Universal button editor</b>\n\
-Every bot keyboard is listed here. Pick a menu to edit its buttons, or create a new menu/submenu.\n\
-Changes are saved to the database immediately and survive restarts.\n\n\
+    let mut text = say("🔘 <b>Button editor</b>\n\
+Manage bot menus and their buttons. Changes are saved automatically.\n\n\
 Choose a menu:");
     let mut rows: Vec<Vec<Value>> = Vec::new();
     for menu in &layout.menus {
