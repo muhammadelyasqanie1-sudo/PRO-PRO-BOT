@@ -506,7 +506,10 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 owner,
                 &[],
                 vec![
-                    vec![crate::keyboards::btn("🔄 Provider sync", "adm:provider_sync")],
+                    vec![crate::keyboards::btn(
+                        "🔄 Provider sync",
+                        "adm:provider_sync",
+                    )],
                     vec![crate::keyboards::btn("⬅️ Admin panel", "adm:home")],
                 ],
             ));
@@ -520,15 +523,27 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "provider_country" => {
             let country = arg.trim();
             let count = db.count_pending_provider_country(country);
-            let group = db.list_pending_provider_country_groups(200).into_iter().find(|(name, _, _)| name.eq_ignore_ascii_case(country));
+            let group = db
+                .list_pending_provider_country_groups(200)
+                .into_iter()
+                .find(|(name, _, _)| name.eq_ignore_ascii_case(country));
             let Some((_, _, pending_id)) = group else {
                 edit(ctx, "No pending numbers remain for this country.", Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Country list", "adm:provider_pending")]]}))).await;
                 return;
             };
             let rows = vec![
-                vec![crate::keyboards::btn("➕ Add this batch", &format!("adm:provider_country_add:{pending_id}"))],
-                vec![crate::keyboards::btn("❌ Reject this batch", &format!("adm:provider_country_reject:{pending_id}"))],
-                vec![crate::keyboards::btn("⬅️ Country list", "adm:provider_pending")],
+                vec![crate::keyboards::btn(
+                    "➕ Add this batch",
+                    &format!("adm:provider_country_add:{pending_id}"),
+                )],
+                vec![crate::keyboards::btn(
+                    "❌ Reject this batch",
+                    &format!("adm:provider_country_reject:{pending_id}"),
+                )],
+                vec![crate::keyboards::btn(
+                    "⬅️ Country list",
+                    "adm:provider_pending",
+                )],
             ];
             let body = format!("🌍 <b>{}</b>\n📥 Pending numbers: <b>{}</b>\n\nAdd this batch, then type the country name + emoji and service name + emoji yourself. Or reject the whole batch.", esc(country), count);
             edit(ctx, &body, Some(&json!({"inline_keyboard": rows}))).await;
@@ -536,7 +551,12 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
         "provider_country_add" => {
             let pending_id = arg.parse::<i64>().unwrap_or(0);
             let Some(item) = db.get_pending_provider_number(pending_id) else {
-                edit(ctx, "This pending batch has already been reviewed.", Some(&back_keyboard())).await;
+                edit(
+                    ctx,
+                    "This pending batch has already been reviewed.",
+                    Some(&back_keyboard()),
+                )
+                .await;
                 return;
             };
             let mut session = app.session(ctx.user_id);
@@ -553,7 +573,11 @@ pub async fn on_callback(ctx: &Ctx, action: &str, arg: &str) {
                 return;
             };
             let rejected = db.reject_pending_provider_country(&item.country);
-            let msg = format!("❌ Rejected <b>{}</b> pending numbers for <b>{}</b>.", rejected, esc(&item.country));
+            let msg = format!(
+                "❌ Rejected <b>{}</b> pending numbers for <b>{}</b>.",
+                rejected,
+                esc(&item.country)
+            );
             edit(ctx, &msg, Some(&json!({"inline_keyboard": [[crate::keyboards::btn("📥 Review other countries", "adm:provider_pending")], [crate::keyboards::btn("⬅️ Admin panel", "adm:home")]]}))).await;
         }
         "provider_review" => {
@@ -1285,33 +1309,41 @@ pub async fn handle_state(ctx: &Ctx, state: &str) {
         }
         "provider_country_name" => {
             if !(2..=60).contains(&text.chars().count()) {
-                ctx.reply("Send a country name with its emoji (2–60 characters).").await;
+                ctx.reply("Send a country name with its emoji (2–60 characters).")
+                    .await;
                 return;
             }
             let mut session = app.session(ctx.user_id);
             session.selected_country = text.clone();
             session.state = Some("provider_service_name".into());
             app.save_session(ctx.user_id, session);
-            ctx.reply("Now type the service name with its emoji (example: 📱 WhatsApp).").await;
+            ctx.reply("Now type the service name with its emoji (example: 📱 WhatsApp).")
+                .await;
         }
         "provider_service_name" => {
             if !(2..=40).contains(&text.chars().count()) {
-                ctx.reply("Send a service name with its emoji (2–40 characters).").await;
+                ctx.reply("Send a service name with its emoji (2–40 characters).")
+                    .await;
                 return;
             }
             let mut session = app.session(ctx.user_id);
             let Some(source_country) = session.provider_pending_country.clone() else {
                 clear_state(ctx);
-                ctx.reply("Approval session expired. Open Provider → Review pending and start again.").await;
+                ctx.reply(
+                    "Approval session expired. Open Provider → Review pending and start again.",
+                )
+                .await;
                 return;
             };
             let display_country = session.selected_country.trim().to_string();
             if display_country.is_empty() {
                 clear_state(ctx);
-                ctx.reply("Country name is missing. Start the approval again.").await;
+                ctx.reply("Country name is missing. Start the approval again.")
+                    .await;
                 return;
             }
-            let (approved, duplicates) = db.approve_pending_provider_country_as(&source_country, &display_country, &text);
+            let (approved, duplicates) =
+                db.approve_pending_provider_country_as(&source_country, &display_country, &text);
             session.state = None;
             session.provider_pending_country = None;
             session.selected_country.clear();
