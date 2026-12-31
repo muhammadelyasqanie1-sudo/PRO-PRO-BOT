@@ -1840,6 +1840,63 @@ impl Db {
         )
     }
 
+    /// Pending inventory grouped by country. The representative id is retained for stable display/debugging.
+    pub fn list_pending_provider_country_groups(&self, limit: i64) -> Vec<(String, i64, i64)> {
+        let limit = limit.clamp(1, 200);
+        self.all(
+            "SELECT country, COUNT(*) AS total, MIN(id) AS representative_id FROM pending_provider_numbers WHERE status='pending' GROUP BY country ORDER BY country LIMIT ?",
+            params![limit],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+    }
+
+    pub fn count_pending_provider_country(&self, country: &str) -> i64 {
+        self.one(
+            "SELECT COUNT(*) FROM pending_provider_numbers WHERE status='pending' AND country=? COLLATE NOCASE",
+            params![country],
+            |r| r.get(0),
+        ).unwrap_or(0)
+    }
+
+    /// Approve every currently-pending number for a country in one SQLite transaction.
+    /// Returns (inserted, duplicates); no pending row is made public before this call.
+    pub fn approve_pending_provider_country(&self, country: &str, service: &str) -> (usize, usize) {
+        let mut conn = self.lock();
+        let tx = match conn.transaction() { Ok(tx) => tx, Err(_) => return (0, 0) };
+        let items: Vec<(i64, String)> = match tx.prepare(
+            "SELECT id, number FROM pending_provider_numbers WHERE status='pending' AND country=? COLLATE NOCASE ORDER BY id"
+        ) {
+            Ok(mut stmt) => match stmt.query_map(params![country], |r| Ok((r.get(0)?, r.get(1)?))) {
+                Ok(rows) => rows.filter_map(Result::ok).collect(),
+                Err(_) => return (0, 0),
+            },
+            Err(_) => return (0, 0),
+        };
+        let now = now_iso();
+        let mut approved = 0usize;
+        let mut duplicates = 0usize;
+        for (id, number) in items {
+            let inserted = tx.execute(
+                "INSERT OR IGNORE INTO phone_numbers(service,country,number,status,created_at) VALUES(?,?,?,'available',?)",
+                params![service.chars().take(40).collect::<String>(), country.chars().take(60).collect::<String>(), number, now],
+            ).unwrap_or(0) == 1;
+            let status = if inserted { approved += 1; "approved" } else { duplicates += 1; "duplicate" };
+            let _ = tx.execute(
+                "UPDATE pending_provider_numbers SET status=?,service=?,reviewed_at=? WHERE id=? AND status='pending'",
+                params![status, service.chars().take(40).collect::<String>(), now, id],
+            );
+        }
+        if tx.commit().is_err() { return (0, 0); }
+        (approved, duplicates)
+    }
+
+    pub fn reject_pending_provider_country(&self, country: &str) -> usize {
+        self.exec(
+            "UPDATE pending_provider_numbers SET status='rejected', reviewed_at=? WHERE status='pending' AND country=? COLLATE NOCASE",
+            params![now_iso(), country],
+        ) as usize
+    }
+
     pub fn get_pending_provider_number(&self, pending_id: i64) -> Option<PendingNumber> {
         self.one(
             "SELECT * FROM pending_provider_numbers WHERE id=? AND status='pending'",
