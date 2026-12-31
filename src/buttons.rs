@@ -14,7 +14,7 @@ use crate::db::Db;
 use crate::i18n::norm_lang;
 
 pub const SETTING_KEY: &str = "button_layout_v1";
-pub const BACK_EN: &str = "⬅️ BACK";
+pub const BACK_EN: &str = "⬅️ Back";
 pub const BACK_DR: &str = "⬅️ بازگشت";
 pub const BACK_FA: &str = "⬅️ بازگشت";
 
@@ -432,8 +432,8 @@ fn default_layout() -> Layout {
     owner_rows.extend(pair(
         b(
             "adm_otp_template",
-            "📝 OTP message",
-            "📝 OTP message",
+            "📝 OTP template",
+            "📝 OTP template",
             "primary",
             "callback",
             "adm:otp_template",
@@ -553,7 +553,7 @@ fn default_layout() -> Layout {
 
     let mut refer_buttons = vec![b(
         "refer_copy",
-        "📋 COPY LINK",
+        "📋 Copy Link",
         "📋 کاپی لینک",
         "success",
         "copy",
@@ -1097,7 +1097,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "join_verify",
-                    "✅ VERIFY",
+                    "✅ Verify",
                     "✅ تأیید",
                     "success",
                     "callback",
@@ -1112,7 +1112,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "close",
-                    "❌ CLOSE",
+                    "✕ Close",
                     "❌ بستن",
                     "danger",
                     "callback",
@@ -1231,7 +1231,7 @@ fn default_layout() -> Layout {
                 vec![
                     b(
                         "otp_channel_link_btn",
-                        "📢 OTP channel",
+                        "📢 OTP Channel",
                         "📢 کانال OTP",
                         "primary",
                         "url",
@@ -1254,7 +1254,7 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_link",
-                    "🔗 OPEN LINK",
+                    "🔗 Open Link",
                     "🔗 باز کردن لینک",
                     "primary",
                     "url",
@@ -1268,8 +1268,8 @@ fn default_layout() -> Layout {
                 "inline",
                 vec![b(
                     "open_mini_app",
-                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
-                    "📱 Open NUM BOT Mini App / باز کردن مینی‌اپ",
+                    "📱 Open Mini App",
+                    "📱 Open Mini App",
                     "success",
                     "webapp",
                     "{url}",
@@ -1283,7 +1283,7 @@ fn default_layout() -> Layout {
                 vec![
                     b(
                         "num_prev",
-                        "⬅️ PREV",
+                        "⬅️ Previous",
                         "⬅️ قبلی",
                         "primary",
                         "callback",
@@ -1299,7 +1299,7 @@ fn default_layout() -> Layout {
                     ),
                     b(
                         "num_next",
-                        "NEXT ➡️",
+                        "Next ➡️",
                         "بعدی ➡️",
                         "primary",
                         "callback",
@@ -2387,7 +2387,7 @@ pub fn menu_view(
         match render_inline(id, lang, admin, owner, &[]) {
             Some(markup) => markup,
             None => json!({"inline_keyboard": [[{
-                "text": label(&Button { key: "close".into(), en: "❌ CLOSE".into(), dr: "❌ بستن".into(), fa: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
+                "text": label(&Button { key: "close".into(), en: "✕ Close".into(), dr: "❌ بستن".into(), fa: "❌ بستن".into(), emoji: String::new(), emoji_id: String::new(), style: "danger".into(), action: "callback".into(), value: "ui:close".into(), enabled: true, admin_only: false, owner_only: false, full: true, custom: false }, lang),
                 "callback_data": "ui:close"
             }]]}),
         }
