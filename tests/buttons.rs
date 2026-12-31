@@ -120,7 +120,7 @@ fn end_user_keyboards_read_the_layout_and_keep_callbacks() {
     let markup = proprob::keyboards::url_keyboard(Some("en"), "https://t.me/support");
     let text = markup.to_string();
     assert!(text.contains("https://t.me/support"), "{text}");
-    assert!(text.contains("OPEN LINK"), "{text}");
+    assert!(text.contains("Open Link"), "{text}");
 
     // The Mini App button stays a web_app button fed from the layout.
     let markup = buttons::render_inline(
