@@ -288,7 +288,10 @@ impl App {
         limit: u32,
     ) -> (bool, bool) {
         let key = format!("{bot_record_id}:{tenant_id}:{kind}:{user_id}");
-        let mut hits = self.tenant_rate_hits.lock().unwrap_or_else(|e| e.into_inner());
+        let mut hits = self
+            .tenant_rate_hits
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         if hits.len() > 20_000 {
             let now = Instant::now();
             hits.retain(|_, (started, _)| now.duration_since(*started) < window);
