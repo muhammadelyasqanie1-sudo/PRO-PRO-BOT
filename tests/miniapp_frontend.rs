@@ -103,6 +103,9 @@ fn mini_app_has_unified_mobile_first_visual_system() {
         "min-height:44px",
         "prefers-reduced-motion:reduce",
     ] {
-        assert!(HTML.contains(rule), "Mini App visual system is missing {rule}");
+        assert!(
+            HTML.contains(rule),
+            "Mini App visual system is missing {rule}"
+        );
     }
 }
