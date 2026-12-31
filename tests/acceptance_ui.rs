@@ -103,6 +103,18 @@ fn all_three_languages_are_independent_and_fall_back_safely() {
         assert_ne!(fa, en, "{key} Persian matches English");
     }
 
+    // Shared admin and number screens stay fully localized and compact.
+    for key in ["admin_title", "admin_users", "admin_active", "admin_maintenance", "admin_select"] {
+        let en = i18n::t(Some("en"), key);
+        let dr = i18n::t(Some("dr"), key);
+        let fa = i18n::t(Some("fa"), key);
+        assert!(!en.is_empty() && !dr.is_empty() && !fa.is_empty(), "{key}");
+        assert_ne!(dr, en, "{key} Dari matches English");
+        assert_ne!(fa, en, "{key} Persian matches English");
+    }
+    assert!(i18n::t(Some("en"), "assigned_waiting").contains("Waiting"));
+    assert!(i18n::t(Some("dr"), "assigned_waiting").contains("در انتظار"));
+
     // Unsupported language codes fall back to the default language.
     assert_eq!(i18n::t(Some("zz"), "menu_invite"), en);
     assert_eq!(i18n::t(None, "menu_invite"), en);
