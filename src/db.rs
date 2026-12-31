@@ -1930,6 +1930,14 @@ impl Db {
             );
         }
         if tx.commit().is_err() { return (0, 0); }
+        // The owner explicitly selected this service during approval. Public
+        // inventory is filtered by active_services, so enable it here as well.
+        drop(conn);
+        let mut active_services = self.list_active_services();
+        if !active_services.iter().any(|value| value.eq_ignore_ascii_case(&service)) {
+            active_services.push(service);
+            self.set_setting("active_services", &active_services.join("\n"));
+        }
         (approved, duplicates)
     }
 
